@@ -51,15 +51,19 @@ if [ ! -d "$STANDALONE_VENV" ] || [ ! -f "$STANDALONE_PYTHON" ]; then
     chmod 700 "$STANDALONE_VENV" 2>/dev/null || true
 fi
 
-# 4. Install package dari source tree ke venv standalone.
-#    Console scripts 'baa' dan 'brave-automation-arwaky' ikut dibuat dari
-#    [project.scripts] di pyproject.toml.
-#    (Cara lama menyalin site-packages dev venv secara diam-diam dan
-#    melewatkan dependency yang tidak terdeclare di pyproject.toml.)
-echo "📦 [install] pip install package dari source tree..."
+# 4. Install package dari source tree ke venv standalone (Immutable Copy Mode).
+#    Package di-copy secara fisik ke site-packages standalone venv.
+#    Perubahan kode di $PROJECT_ROOT TIDAK AKAN mempengaruhi aplikasi yang terpasang
+#    sampai './install.sh' dijalankan kembali.
+echo "📦 [install] Membangun dan meng-install package ke standalone venv (immutable copy)..."
+rm -rf "$PROJECT_ROOT/build" "$PROJECT_ROOT"/*.egg-info 2>/dev/null || true
+find "$STANDALONE_VENV" -name "__editable__*.pth" -delete 2>/dev/null || true
+find "$STANDALONE_VENV" -name "*.egg-link" -delete 2>/dev/null || true
+
 "$STANDALONE_PYTHON" -m pip install --quiet --upgrade pip
+"$STANDALONE_PYTHON" -m pip install --quiet --upgrade --force-reinstall --no-deps "$PROJECT_ROOT"
 "$STANDALONE_PYTHON" -m pip install --quiet "$PROJECT_ROOT"
-echo "✅ [install] Package ter-install ke $STANDALONE_VENV (deps per pyproject.toml)"
+echo "✅ [install] Package ter-install ke $STANDALONE_VENV (immutable physical copy)"
 
 # 5. Hubungkan ke ~/.local/bin via symlink
 for CMD in baa brave-automation-arwaky; do
