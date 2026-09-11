@@ -1,12 +1,12 @@
 # Brave Profile & Native Password Manager Automation (`bwc`)
 
-> Cross-platform CLI to provision local Brave browser profiles and generate native Chromium Password Manager CSVs for zero-master-password autofill.
+> Linux CLI to provision local Brave browser profiles and generate native Chromium Password Manager CSVs for zero-master-password autofill.
 
 ## Prerequisites
 
 - **Python**: `>= 3.10`
 - **Brave Browser**: Native, Flatpak, or Snap installation
-- **Operating System**: Linux (tested), macOS, or Windows
+- **Operating System**: Linux
 
 ## Quick Start
 
@@ -20,12 +20,13 @@ pip install -e .
 # or using uv:
 uv pip install -e .
 
-# 3. Initialize workspace (creates .bwc/ symlinks and .env template)
+# 3. Initialize workspace (creates .bwc/ symlinks, template profile.csv, and .gitignore)
 bwc init
 
-# 4. Configure credentials in .env
+# 4. Configure credentials in profile.csv
 # Example format:
-# BWC_PROFILE_1=work|user@example.com|securepassword|https://accounts.google.com
+# no,profile,username,password
+# 1,profile1,user1@gmail.com,securepassword
 
 # 5. Discover existing profiles and check missing ones
 bwc profile list
@@ -42,7 +43,7 @@ bwc password generate
 `bwc` operates directly on Chromium's native state files and implements strict separation of concerns across dedicated modules:
 
 ```text
-[ .env Configuration ]
+[ profile.csv / passwords.csv ]
           │
           ▼
 ┌──────────────────┐       ┌────────────────────────┐
@@ -81,13 +82,14 @@ modules/
 | Command | Description |
 | ------- | ----------- |
 | `bwc --list` | Quick list of detected Brave profiles |
-| `bwc init [--dir PATH]` | Initialize workspace with XDG symlinks, `.env`, and `.gitignore` |
-| `bwc profile list [--browser BROWSER]` | Show user-data directory, mapped profiles, and missing `.env` profiles |
-| `bwc profile ensure [NAMES] [--browser BROWSER] [--dry-run] [--yes]` | Register profiles into Chromium/Brave `Local State` |
-| `bwc password list` | List configured profile credentials from environment |
-| `bwc password generate [--all-dir DIR] [--profile-dir DIR]` | Generate consolidated and per-profile password CSVs |
-| `bwc google login [--csv FILE] [--profile NAME] [--headless]` | Automated Google login with 2FA/TOTP and session cookie caching |
-| `bwc google logout --profile NAME [--headless]` | Automated Google logout & session cookie purge |
+| `bwc init [--dir PATH]` | Initialize workspace with XDG symlinks, `profile.csv`, and `.gitignore` |
+| `bwc profile list [--csv FILE]` | Show user-data directory, mapped profiles, and compare with `profile.csv` |
+| `bwc profile ensure [NAMES] [--csv FILE]` | Register profiles from `profile.csv` into Chromium/Brave `Local State` |
+| `bwc password list [--csv FILE]` | List configured credentials from `profile.csv` or `passwords.csv` |
+| `bwc password generate [--csv FILE]` | Generate consolidated and per-profile password CSVs |
+| `bwc password import [--csv FILE]` | Validate and inspect Chromium native password CSV |
+| `bwc google login [--csv FILE]` | Automated Google login with 2FA/TOTP and session cookie caching |
+| `bwc google logout --profile NAME` | Automated Google logout & session cookie purge |
 | `bwc google session list` | List profiles with persisted Google session cookies |
 | `bwc google session clear [--profile NAME]` | Clear saved Google session cookies |
 | `pytest` | Run automated test suite |
@@ -95,12 +97,22 @@ modules/
 
 ## Configuration
 
-Credentials are read from `.env` in the current working directory or `$XDG_CONFIG_HOME/bwc/.env`:
+Credentials and profile definitions are strictly managed via CSV files (`0600` permissions):
 
-```bash
-# Syntax: BWC_PROFILE_<INDEX>=<NAME>|<USERNAME>|<PASSWORD>|<URL>[|<TOTP_SECRET>]
-BWC_PROFILE_1=arwaky001|arwaky001@gmail.com|secretpass1|https://accounts.google.com|JBSWY3DPEHPK3PXP
-BWC_PROFILE_2=arwaky002|arwaky002@gmail.com|secretpass2|https://accounts.google.com
+### 1. `profile.csv` (Profile Management & Google Login)
+
+```csv
+no,profile,username,password
+1,arwaky001,arwaky001@gmail.com,secretpass1
+2,arwaky002,arwaky002@gmail.com,secretpass2
+```
+
+### 2. `passwords.csv` (Native Chromium Password Manager Import/Export)
+
+```csv
+name,url,username,password,note
+Google (arwaky001),https://accounts.google.com,arwaky001@gmail.com,secretpass1,
+Google (arwaky002),https://accounts.google.com,arwaky002@gmail.com,secretpass2,
 ```
 
 ### Environment Overrides

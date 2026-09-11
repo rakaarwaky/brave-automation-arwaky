@@ -28,7 +28,7 @@ The module follows the **1 FR = 1 Capability** design, where each Functional Req
 
 ### FR-001: Browser User-Data Directory Discovery
 
-- **Description**: Probes standard system locations across Linux (Native, Flatpak, Snap), macOS, and Windows to locate the browser user-data directory and inspect existing registered profile directories.
+- **Description**: Probes standard system locations across Linux (Native, Flatpak, Snap) to locate the browser user-data directory and inspect existing registered profile directories.
 - **Input**:
   - `user_data_dir`: Optional manual override path (`Path | str | None`).
   - `browser`: Browser engine name (`str`, default: `"brave"`, supports `"brave"`, `"chrome"`, `"chromium"`, `"edge"`).

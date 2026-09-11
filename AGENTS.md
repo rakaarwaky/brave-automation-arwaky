@@ -4,7 +4,7 @@ Context file for AI agents working in this repository. Read before editing.
 
 ## Project Overview
 
-`bwc` is a cross-platform Python CLI that **provisions local Brave profiles** and
+`bwc` is a Linux Python CLI that **provisions local Brave profiles** and
 **generates native Chromium Password Manager imports** (CSV format) for seamless,
 zero-master-password autofill across all profiles.
 
@@ -58,18 +58,19 @@ tests/
   test_cli.py             # CLI command invocation & argument parsing tests
 install.sh                # Standalone XDG install into $XDG_DATA_HOME/bwc/venv
 pyproject.toml            # Metadata, deps, console scripts, pytest & mypy configs
-.env.example              # Profile format documentation (chmod 0600)
+profile.csv               # Master identity profile CSV (chmod 0600)
 ```
 
 ## Common Commands
 
 ```bash
 bwc --list                         # print discovered Brave profiles
-bwc init [--dir PATH]              # create .bwc/ symlinks, path-only .env, .gitignore entries
+bwc init [--dir PATH]              # create .bwc/ symlinks, template profile.csv, .gitignore entries
 bwc profile list [--csv PATH]      # show user-data dir, registered profiles, missing profiles from profile.csv
 bwc profile ensure [NAMES] [--csv] # create Brave profiles for profile.csv entries (dry-run/--yes supported)
 bwc password list [--csv PATH]     # list credentials loaded from profile.csv or passwords.csv
 bwc password generate [--csv PATH] # generate password_manager/all_passwords.csv & profile_passwords/<name>.csv
+bwc password import [--csv PATH]   # validate and inspect Chromium native password CSV
 bwc google login [--csv PATH]      # automate Google login for profiles in profile.csv
 bwc google logout [NAME]           # automate Google logout for target profile
 ```

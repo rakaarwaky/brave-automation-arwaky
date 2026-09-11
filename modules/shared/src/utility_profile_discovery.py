@@ -45,7 +45,7 @@ def brave_user_data_dir() -> Path:
         return path
     candidates = candidate_user_data_dirs()
     if not candidates:
-        raise ConfigurationError("Could not determine a Brave user-data directory on this platform.")
+        raise ConfigurationError("Could not determine a Brave user-data directory on Linux.")
     for base in candidates:
         if (base / "Local State").exists():
             return base

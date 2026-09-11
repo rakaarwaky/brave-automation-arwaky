@@ -140,7 +140,7 @@ The module follows the **1 FR = 1 Capability** design, where each Functional Req
 
 ## Test Scenarios / QA Checklist
 
-- [x] Resolves native, Snap, and Flatpak binaries correctly across Linux environments.
+- [x] Resolves native, Snap, and Flatpak binaries correctly on Linux.
 - [x] Finds an available port starting from 9222 and constructs valid URL.
 - [x] Spawns browser subprocess with required flags and verifies PID liveness.
 - [x] Waits for `/json/version` readiness before returning.
@@ -149,7 +149,7 @@ The module follows the **1 FR = 1 Capability** design, where each Functional Req
 
 ## Assumptions & Constraints
 
-- Requires at least one Chromium-based browser installed (Brave, Chrome, Chromium, or Edge).
+- Requires at least one Chromium-based browser installed on Linux.
 - Playwright Python package must be installed in the runtime environment.
 - TCP loopback (`127.0.0.1`) must be available for socket binding.
 

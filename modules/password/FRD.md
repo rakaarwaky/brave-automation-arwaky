@@ -111,7 +111,7 @@ The module follows the **1 FR = 1 Capability** design, where each Functional Req
 ## Assumptions & Constraints
 
 - Target browser must support Chromium standard password CSV imports.
-- Filesystem must support POSIX permission bits for `0600`/`0700` enforcement (Windows gracefully skips chmod).
+- Filesystem must support POSIX permission bits for `0600`/`0700` enforcement (Linux-only).
 
 ## Glossary
 

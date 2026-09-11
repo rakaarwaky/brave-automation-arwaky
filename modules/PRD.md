@@ -64,7 +64,7 @@ This project strictly adheres to a **Capability-Based Specification** hierarchy:
 - **In scope**:
   - CSV as the sole input format (`profile.csv`) for profiles and accounts.
   - CSV as the sole export/import format (`passwords.csv`, `all_passwords.csv`, `profile_passwords/<name>.csv`) for password management.
-  - Automated detection of Brave user-data directories across Linux (Native, Flatpak, Snap), macOS, and Windows.
+  - Automated detection of Brave user-data directories across Linux (Native, Flatpak, Snap).
   - Safe discovery and provisioning of Brave profiles in `Local State` and `Preferences`.
   - Process running and lock file (`SingletonLock`, `SingletonSocket`) detection.
   - XDG-compliant workspace initialization (`bwc init`).
@@ -88,7 +88,7 @@ Every product feature corresponds to a dedicated Feature Module, where each Func
 | **Google**     | **FR-001** | Login Automation       | Automated Google authentication from`profile.csv` with 2FA/TOTP and session verification | `capabilities_google_login.py` (`GoogleLoginAutomation`)         |  [FRD](google/FRD.md)  |
 | **Google**     | **FR-002** | Logout Automation      | Invalidate Google session and clear local session cookies                                | `capabilities_google_logout.py` (`GoogleLogoutAutomation`)       |  [FRD](google/FRD.md)  |
 | **Google**     | **FR-003** | Session Storage        | Persist, restore, list, and purge Google session cookies (mode`0600`)                    | `capabilities_google_session.py` (`GoogleSessionStorage`)        |  [FRD](google/FRD.md)  |
-| **Profile**    | **FR-001** | Directory Discovery    | Probes system locations for browser user-data across Linux, macOS, Windows               | `utility_profile_discovery.py`                                   |  [FRD](profile/FRD.md)  |
+| **Profile**    | **FR-001** | Directory Discovery    | Probes system locations for browser user-data across Linux (Native, Flatpak, Snap)     | `utility_profile_discovery.py`                                   |  [FRD](profile/FRD.md)  |
 | **Profile**    | **FR-002** | Process Safety Guard   | Verifies browser running state via sockets & locks before mutations                      | `guard.py` (`brave_is_running`)                                  |  [FRD](profile/FRD.md)  |
 | **Profile**    | **FR-003** | Profile Provisioning   | Provisions profiles from`profile.csv` and updates `Local State` atomically               | `manager.py` (`ensure_profiles`)                                 |  [FRD](profile/FRD.md)  |
 | **Password**   | **FR-001** | CSV Exporter           | Generates Chromium password CSVs from`profile.csv` (consolidated & per-profile, `0600`)  | `capabilities_password_exporter.py` (`PasswordCsvExporter`)      | [FRD](password/FRD.md) |
@@ -135,7 +135,7 @@ Every product feature corresponds to a dedicated Feature Module, where each Func
 - **Performance**: Profile discovery and CSV generation execute in `< 100ms`.
 - **Security**: All state directories created with `0700` (POSIX); all credential files, cookie sessions, and `.env` created with `0600`. Secrets never logged in plaintext.
 - **Reliability**: Atomic file writes for `Local State` and automated timestamped backups prevent corruption during sudden termination.
-- **Compatibility**: Supports Python 3.10+ across Linux, macOS, and Windows.
+- **Compatibility**: Supports Python 3.10+ on Linux.
 
 ---
 

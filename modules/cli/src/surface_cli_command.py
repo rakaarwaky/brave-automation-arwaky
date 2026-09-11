@@ -12,16 +12,11 @@ import traceback
 from pathlib import Path
 from typing import Any
 
-from dotenv import load_dotenv
-
 from modules.shared.src.contract_google_aggregate import IGoogleAggregate
 from modules.shared.src.contract_password_aggregate import IPasswordAggregate
 from modules.shared.src.contract_profile_aggregate import IProfileAggregate
 from modules.shared.src.contract_workspace_aggregate import IWorkspaceAggregate
-from modules.shared.src.taxonomy_common_constant import (
-    DEFAULT_CONFIG,
-    SUPPORTED_BROWSERS,
-)
+from modules.shared.src.taxonomy_common_constant import SUPPORTED_BROWSERS
 from modules.shared.src.taxonomy_common_error import (
     BraveAutomationError,
     ConfigurationError,
@@ -30,7 +25,6 @@ from modules.shared.src.taxonomy_common_vo import ProfileName
 from modules.shared.src.utility_common_logger import logger
 from modules.shared.src.utility_profile_credential import (
     load_profile_credentials_from_csv,
-    parse_profile_credentials,
     validate_profile_name,
 )
 from modules.shared.src.utility_profile_discovery import (
@@ -38,10 +32,6 @@ from modules.shared.src.utility_profile_discovery import (
     discover_profiles,
     get_existing_brave_profiles,
 )
-
-if (DEFAULT_CONFIG / ".env").exists():
-    load_dotenv(DEFAULT_CONFIG / ".env")
-load_dotenv()
 
 
 def handle_sigint(signum: Any, frame: Any) -> None:
@@ -91,19 +81,14 @@ class CliCommandSurface:
             logger.info("Mapping", folder=folder, display_name=display)
 
         csv_path = getattr(args, "csv", None)
-        if csv_path:
-            csv_file = Path(csv_path).expanduser()
-            wanted = load_profile_credentials_from_csv(csv_file)
-        else:
-            env_creds = parse_profile_credentials()
-            if env_creds:
-                wanted = env_creds
-            else:
-                csv_file = Path("profile.csv")
-                wanted = load_profile_credentials_from_csv(csv_file) if csv_file.is_file() else {}
+        csv_file = Path(csv_path).expanduser() if csv_path else Path("profile.csv")
+        if not csv_file.is_file():
+            logger.info("No profile variables defined in CSV.", path=str(csv_file))
+            return
 
+        wanted = load_profile_credentials_from_csv(csv_file)
         if not wanted:
-            logger.info("No profile variables defined in CSV or environment.")
+            logger.info("No profile variables defined in CSV.", path=str(csv_file))
             return
 
         known = {f.lower() for f in info} | {
@@ -127,19 +112,12 @@ class CliCommandSurface:
         names = list(args.names) if args.names else None
         csv_path = getattr(args, "csv", None)
         if names is None:
-            if csv_path:
-                csv_file = Path(csv_path).expanduser()
-                names = list(load_profile_credentials_from_csv(csv_file).keys())
-            else:
-                env_creds = parse_profile_credentials()
-                if env_creds:
-                    names = list(env_creds.keys())
-                else:
-                    csv_file = Path("profile.csv")
-                    if csv_file.is_file():
-                        names = list(load_profile_credentials_from_csv(csv_file).keys())
-                    else:
-                        names = []
+            csv_file = Path(csv_path).expanduser() if csv_path else Path("profile.csv")
+            if not csv_file.is_file():
+                raise ConfigurationError(
+                    f"No profile entries found. File {csv_file} does not exist."
+                )
+            names = list(load_profile_credentials_from_csv(csv_file).keys())
         if not names:
             raise ConfigurationError(
                 f"No profile entries found. Provide {csv_path or 'profile.csv'} or pass names explicitly."
@@ -181,7 +159,7 @@ class CliCommandSurface:
         csv_path = getattr(args, "csv", None)
         creds = self._password.list_credentials(csv_path=csv_path)
         if not creds:
-            logger.info("No profile credentials found in CSV or environment.")
+            logger.info("No profile credentials found in CSV.")
             return
         logger.info(f"Configured Credentials ({len(creds)}):")
         for name, c in creds.items():

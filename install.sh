@@ -69,14 +69,7 @@ for CMD in bwc brave-automation; do
     echo "🔗 [install] Symlinked: $DST -> $SRC"
 done
 
-# 6. Sinkronisasi konfigurasi default ke XDG Config (~/.config/bwc/.env)
-#    File .env memuat kredensial → wajib 0600, bukan default umask.
-if [ ! -f "$XDG_CONFIG_HOME/.env" ] && [ -f "$PROJECT_ROOT/.env" ]; then
-    install -m 600 "$PROJECT_ROOT/.env" "$XDG_CONFIG_HOME/.env"
-    echo "📄 [install] Konfigurasi disinkronkan (mode 600) ke $XDG_CONFIG_HOME/.env"
-fi
-
-# 7. Inisialisasi workspace symlink (.bwc/) di source repo
+# 6. Inisialisasi workspace symlink (.bwc/) di source repo
 "$STANDALONE_PYTHON" -c "from modules.workspace import WorkspaceProvisioner; WorkspaceProvisioner().init_workspace('$PROJECT_ROOT')"
 
 # 9. Pastikan ~/.local/bin terdaftar di PATH

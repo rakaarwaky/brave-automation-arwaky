@@ -15,7 +15,6 @@ from modules.shared.src.utility_common_fs import ensure_private_dir
 from modules.shared.src.utility_common_logger import logger
 from modules.shared.src.utility_profile_credential import (
     load_profile_credentials_from_csv,
-    parse_profile_credentials,
     validate_profile_name,
 )
 
@@ -173,13 +172,13 @@ def export_password_csvs(
     elif csv_path is not None:
         credentials = load_profile_credentials_from_csv(csv_path)
     else:
-        env_creds = parse_profile_credentials()
-        if env_creds:
-            credentials = env_creds
-        elif Path("profile.csv").is_file():
-            credentials = load_profile_credentials_from_csv("profile.csv")
+        target_csv = Path("profile.csv")
+        if target_csv.is_file():
+            credentials = load_profile_credentials_from_csv(target_csv)
         else:
-            raise ConfigurationError("No profile credentials found to generate password CSV.")
+            raise ConfigurationError(
+                "No profile credentials found to generate password CSV. Please provide profile.csv or specify --csv."
+            )
 
     if not credentials:
         raise ConfigurationError("No profile credentials found to generate password CSV.")

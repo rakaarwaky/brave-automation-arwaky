@@ -9,7 +9,7 @@ symlinks (.bwc/ pointing to XDG paths), sample environment setup, and
 XDG spec compliance notes:
   * All application directories are created 0700 (spec mandates 0700 for
     auto-created directories; plain mkdir would inherit a 0775 umask).
-  * Secret-bearing files (.env) are created 0600, never the umask default.
+  * Secret-bearing files (profile.csv) are created 0600, never the umask default.
   * A stale regular directory inside .bwc/ is NEVER deleted silently: it is
     renamed to <name>.stale-<timestamp> next to the link so data recovery
     stays possible.
@@ -39,7 +39,6 @@ from modules.shared.src.taxonomy_common_constant import (
 )
 from modules.shared.src.taxonomy_common_vo import ProfileDirectory
 from modules.shared.src.utility_common_fs import (
-    copy_private_file,
     ensure_private_dir,
     ensure_private_file,
     write_private_text,
@@ -47,9 +46,8 @@ from modules.shared.src.utility_common_fs import (
 from modules.shared.src.utility_common_logger import logger
 from modules.shared.src.utility_common_path import resolve_base_dir
 
-_ENV_TEMPLATE = (
-    "# Brave Automation Path Configuration (Credentials are managed via profile.csv)\n"
-    "# BWC_BRAVE_USER_DATA_DIR=\n"
+_PROFILE_CSV_TEMPLATE = (
+    "no,profile,username,password\n"
 )
 
 
@@ -65,7 +63,7 @@ class WorkspaceProvisioner(IWorkspaceProvisionerProtocol):
         self,
         target_dir: Path | str | ProfileDirectory = ".",
     ) -> dict[str, Any]:
-        """Bootstrap workspace directory, symlinks, .env, and .gitignore."""
+        """Bootstrap workspace directory, symlinks, profile.csv, and .gitignore."""
         path_arg = target_dir.value if isinstance(target_dir, ProfileDirectory) else target_dir
         return self.init_workspace(path_arg)
 
@@ -76,9 +74,8 @@ class WorkspaceProvisioner(IWorkspaceProvisionerProtocol):
 
         Step 1: Ensure standard XDG directories exist as private (0700).
         Step 2: Provision .bwc directory with symlinks to XDG paths.
-        Step 3: Provision workspace templates (.env.example -> .env if missing,
-                created 0600).
-        Step 4: Update .gitignore with .bwc/ entry.
+        Step 3: Provision workspace profile.csv template if missing (created 0600).
+        Step 4: Update .gitignore with .bwc/ and CSV entries.
 
         Args:
             target_dir: Workspace directory to provision.
@@ -126,15 +123,11 @@ class WorkspaceProvisioner(IWorkspaceProvisionerProtocol):
                 link_path.symlink_to(xdg_target)
                 created_links[link_name] = str(xdg_target)
 
-        # Step 3: Provision workspace template (.env if missing, private from birth)
-        env_dest = target_path / ".env"
-        env_example = target_path / ".env.example"
-        if not env_dest.exists():
-            if env_example.exists():
-                copy_private_file(env_example, env_dest)
-            else:
-                write_private_text(env_dest, _ENV_TEMPLATE)
-        ensure_private_file(env_dest)
+        # Step 3: Provision profile.csv template if missing (private 0600)
+        profile_csv_dest = target_path / "profile.csv"
+        if not profile_csv_dest.exists():
+            write_private_text(profile_csv_dest, _PROFILE_CSV_TEMPLATE)
+        ensure_private_file(profile_csv_dest)
 
 
         # Step 4: Add ignored entries to .gitignore

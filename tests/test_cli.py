@@ -44,35 +44,40 @@ class TestCLICommands:
     def test_cli_profile_ensure_dry_run(self, tmp_path: Path) -> None:
         user_data = tmp_path / "user_data"
         user_data.mkdir()
+        csv_file = tmp_path / "profile.csv"
+        csv_file.write_text("no,profile,username,password\n1,testuser,user@gmail.com,pass123\n")
         with patch.dict(
             os.environ,
-            {
-                "BWC_BRAVE_USER_DATA_DIR": str(user_data),
-                "BWC_PROFILE_1": "testuser|user@gmail.com|pass123",
-            },
-        ), patch("sys.argv", ["bwc", "profile", "ensure", "--dry-run"]):
+            {"BWC_BRAVE_USER_DATA_DIR": str(user_data)},
+        ), patch("sys.argv", ["bwc", "profile", "ensure", "--csv", str(csv_file), "--dry-run"]):
             main()
 
-    def test_cli_password_list(self) -> None:
-        fake_env = {
-            "BWC_PROFILE_1": "alice|alice@gmail.com|secretpass|https://accounts.google.com",
-        }
-        with patch.dict(os.environ, fake_env):
-            with patch("sys.argv", ["bwc", "password", "list"]):
-                main()
+    def test_cli_password_list(self, tmp_path: Path) -> None:
+        csv_file = tmp_path / "profile.csv"
+        csv_file.write_text("no,profile,username,password\n1,alice,alice@gmail.com,secretpass\n")
+        with patch("sys.argv", ["bwc", "password", "list", "--csv", str(csv_file)]):
+            main()
 
     def test_cli_password_generate(self, tmp_path: Path) -> None:
-        fake_env = {
-            "BWC_PROFILE_1": "bob|bob@gmail.com|bobpass|https://accounts.google.com",
-        }
+        csv_file = tmp_path / "profile.csv"
+        csv_file.write_text("no,profile,username,password\n1,bob,bob@gmail.com,bobpass\n")
         all_dir = tmp_path / "all_csv"
         prof_dir = tmp_path / "prof_csv"
-        with patch.dict(os.environ, fake_env):
-            with patch(
-                "sys.argv",
-                ["bwc", "password", "generate", "--all-dir", str(all_dir), "--profile-dir", str(prof_dir)],
-            ):
-                main()
+        with patch(
+            "sys.argv",
+            [
+                "bwc",
+                "password",
+                "generate",
+                "--csv",
+                str(csv_file),
+                "--all-dir",
+                str(all_dir),
+                "--profile-dir",
+                str(prof_dir),
+            ],
+        ):
+            main()
 
         assert (all_dir / "all_passwords.csv").is_file()
         assert (prof_dir / "bob.csv").is_file()

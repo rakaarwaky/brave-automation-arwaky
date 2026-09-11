@@ -17,7 +17,7 @@ The Shared Foundation module provides the foundational primitives, type models, 
 
 ### FR-001: Strict XDG Base Directory Resolution
 
-- **Description**: Resolves application base directories strictly adhering to the Linux XDG Base Directory Specification (v0.8) with cross-platform fallbacks (macOS and Windows).
+- **Description**: Resolves application base directories strictly adhering to the Linux XDG Base Directory Specification (v0.8).
 - **Input**: Environment variable name (`XDG_DATA_HOME`, `XDG_CONFIG_HOME`, `XDG_STATE_HOME`, `XDG_CACHE_HOME`), optional environment mapping.
 - **Output**: Absolute `pathlib.Path` pointing to the vendor subdirectory (`bwc/`).
 - **Business Rules**:
@@ -37,7 +37,7 @@ The Shared Foundation module provides the foundational primitives, type models, 
   - Created directories and new parent directories are created with `mode=0700` and tightened to `0700`.
   - Secret files created via `write_private_text` use a temporary file created mode `0600` and committed atomically via `os.replace` to prevent torn reads/writes.
   - File copying via `copy_private_file` streams in 64KB chunks to prevent RAM exhaustion and applies `O_NOFOLLOW` to prevent symlink traversal attacks.
-- **Edge Cases**: Windows platform skips POSIX permission chmod cleanly.
+- **Edge Cases**: Permission operations are enforced via strict POSIX chmod on Linux.
 - **Error Handling**: Non-fatal directory and file permission failures emit structured warnings rather than silently swallowing errors.
 
 ### FR-003: Structured Observability & Sensitive Data Redaction

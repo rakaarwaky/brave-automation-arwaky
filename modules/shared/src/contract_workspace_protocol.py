@@ -16,5 +16,5 @@ class IWorkspaceProvisionerProtocol(ABC):
         self,
         target_dir: Path | str | ProfileDirectory = ".",
     ) -> dict[str, Any]:
-        """Bootstrap workspace directory, symlinks, .env, and .gitignore."""
+        """Bootstrap workspace directory, symlinks, profile.csv, and .gitignore."""
         ...

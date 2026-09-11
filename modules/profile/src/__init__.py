@@ -21,9 +21,9 @@ from . import capabilities_profile_manager as manager
 from .capabilities_profile_guard import brave_is_running
 from .capabilities_profile_manager import (
     ensure_profiles,
-    parse_profile_credentials,
     validate_profile_name,
 )
+from modules.shared.src.utility_profile_credential import parse_profile_credentials
 
 __all__ = [
     "SUPPORTED_BROWSERS",

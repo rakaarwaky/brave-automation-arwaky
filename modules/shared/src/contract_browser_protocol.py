@@ -8,7 +8,7 @@ from modules.shared.src.taxonomy_common_vo import BrowserKind, PortNumber, Profi
 
 
 class IBrowserResolverProtocol(ABC):
-    """Protocol for resolving browser binary paths across platforms."""
+    """Protocol for resolving browser binary paths on Linux."""
 
     @abstractmethod
     def resolve_binary(self, browser_type: BrowserKind | str = "brave") -> tuple[str, list[str]]:

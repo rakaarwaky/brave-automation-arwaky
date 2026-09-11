@@ -191,7 +191,7 @@ Utility may depend only on Taxonomy.
 | File discovery          | Walk directories, detect files, apply ignore        |
 | External tool execution | Run linters, compilers, formatters, analyzers       |
 | Parsing and matching    | Parse text, match patterns, extract structured data |
-| Path normalization      | Normalize paths across platforms                    |
+| Path normalization      | Normalize paths on Linux                            |
 | System operations       | Handle process or environment mechanics             |
 
 ### Special Rules

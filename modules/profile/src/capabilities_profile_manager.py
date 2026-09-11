@@ -26,7 +26,6 @@ from modules.shared.src.utility_common_fs import (
 from modules.shared.src.utility_common_logger import logger
 from modules.shared.src.utility_profile_credential import (
     load_profile_credentials_from_csv,
-    parse_profile_credentials,
     validate_profile_name,
 )
 from modules.shared.src.utility_profile_discovery import (
@@ -244,7 +243,7 @@ def ensure_profiles(
         if csv_file.is_file():
             names = list(load_profile_credentials_from_csv(csv_file).keys())
         else:
-            names = list(parse_profile_credentials().keys())
+            names = []
     if not names:
         return []
 
