@@ -291,7 +291,7 @@ def main(argv: list[str] | None = None) -> None:
     sub = parser.add_subparsers(dest="command")
 
     init_cmd = sub.add_parser(
-        "init", help="Initialize workspace (.baa symlinks to XDG paths, .env, .gitignore)"
+        "init", help="Initialize workspace (.baa symlinks to XDG paths, profile.csv, .gitignore)"
     )
     init_cmd.add_argument(
         "--dir", dest="target_dir", default=None, help="Target directory (default: cwd)"
