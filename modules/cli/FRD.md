@@ -35,6 +35,15 @@ The CLI module serves as the primary user-facing orchestrator for `baa`. It tran
 
 - **Description**: Intercepts `SIGINT` (Ctrl+C) and `SIGTERM` for clean process termination without stack traces.
 
+### FR-003: Interactive Menu Mode
+
+- **Description**: Provides an interactive terminal menu when `baa` is run without subcommands in an interactive TTY session, or explicitly via `baa -i` / `baa interactive`.
+- **Features**:
+  - Menu navigation for Profiles, Passwords, Google Automation, and Workspace Init.
+  - Interactive prompts with sensible default values (paths, browser types, flags).
+  - Graceful exit on `Ctrl+C` or `Ctrl+D` (`_MenuExit`).
+  - Fallback to standard `argparse` help in non-interactive/piped environments.
+
 ## API Contract
 
 | Operation | Input | Output | Description |

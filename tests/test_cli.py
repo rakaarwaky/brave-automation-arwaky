@@ -175,4 +175,51 @@ class TestCLICommands:
         assert (all_dir / "all_passwords.csv").is_file()
         assert (prof_dir / "p1.csv").is_file()
 
+    def test_cli_interactive_exit(self) -> None:
+        with patch("sys.argv", ["baa", "interactive"]), patch("builtins.input", side_effect=["0"]):
+            main()
+
+    def test_cli_interactive_flag(self) -> None:
+        with patch("sys.argv", ["baa", "-i"]), patch("builtins.input", side_effect=["q"]):
+            main()
+
+    def test_cli_interactive_help_and_exit(self) -> None:
+        with patch("sys.argv", ["baa", "interactive"]), patch("builtins.input", side_effect=["6", "", "0"]):
+            main()
+
+    def test_cli_interactive_quick_list(self) -> None:
+        with patch("sys.argv", ["baa", "interactive"]), patch("builtins.input", side_effect=["5", "", "0"]):
+            main()
+
+    def test_cli_interactive_eof_handling(self) -> None:
+        with patch("sys.argv", ["baa", "interactive"]), patch("builtins.input", side_effect=EOFError):
+            main()
+
+    def test_cli_no_args_isatty(self) -> None:
+        with patch("sys.argv", ["baa"]), patch("sys.stdin.isatty", return_value=True), patch("builtins.input", side_effect=["0"]):
+            main()
+
+    def test_cli_interactive_profile_menu(self, tmp_path: Path) -> None:
+        user_data = tmp_path / "user_data"
+        user_data.mkdir()
+        with patch.dict(os.environ, {"BAA_BRAVE_USER_DATA_DIR": str(user_data)}):
+            # 1: Profile Menu -> 1: List Profiles -> default csv -> default browser -> enter pause -> 0: Back -> 0: Exit
+            with patch("sys.argv", ["baa", "interactive"]), patch(
+                "builtins.input",
+                side_effect=["1", "1", "", "", "", "0", "0"],
+            ):
+                main()
+
+    def test_build_cli_parser(self) -> None:
+        from modules.cli.src.surface_cli_parser import build_cli_parser
+
+        parser = build_cli_parser("1.0.0")
+        assert parser.prog == "baa"
+        args = parser.parse_args(["--list"])
+        assert args.list is True
+        args_init = parser.parse_args(["init", "--dir", "/tmp"])
+        assert args_init.target_dir == "/tmp"
+
+
+
 

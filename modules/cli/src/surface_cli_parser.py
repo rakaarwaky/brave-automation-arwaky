@@ -1,0 +1,160 @@
+"""CLI Argument Parser Definition for Brave Automation (baa).
+
+Declares all commands, options, and subparsers.
+"""
+from __future__ import annotations
+
+import argparse
+
+from modules.shared.src.taxonomy_common_constant import SUPPORTED_BROWSERS
+
+
+def build_cli_parser(version: str = "0.3.0") -> argparse.ArgumentParser:
+    """Construct and configure the argparse router for the baa CLI."""
+    parser = argparse.ArgumentParser(
+        prog="baa",
+        description="Brave Profile & Native Password Manager Automation",
+    )
+    parser.add_argument("--version", action="version", version=f"%(prog)s {version}")
+    parser.add_argument(
+        "-i",
+        "--interactive",
+        action="store_true",
+        help="Launch interactive menu mode",
+    )
+    parser.add_argument("--list", action="store_true", help="List all detected Brave profiles")
+    sub = parser.add_subparsers(dest="command")
+
+    sub.add_parser("interactive", help="Launch interactive menu mode")
+
+    init_cmd = sub.add_parser(
+        "init", help="Initialize workspace (.baa symlinks to XDG paths, profile.csv, .gitignore)"
+    )
+    init_cmd.add_argument(
+        "--dir", dest="target_dir", default=None, help="Target directory (default: cwd)"
+    )
+
+    prof = sub.add_parser("profile", help="Manage browser profiles")
+    prof_sub = prof.add_subparsers(dest="profile_action")
+    list_cmd = prof_sub.add_parser(
+        "list", help="Show browser profiles and which profile.csv entries are missing"
+    )
+    list_cmd.add_argument(
+        "--csv",
+        default=None,
+        help="Path to profile.csv (default: profile.csv)",
+    )
+    list_cmd.add_argument(
+        "--browser",
+        choices=SUPPORTED_BROWSERS,
+        default="brave",
+        help=f"Target browser (default: brave; choices: {', '.join(SUPPORTED_BROWSERS)})",
+    )
+    ensure_cmd = prof_sub.add_parser("ensure", help="Create missing Brave profiles from profile.csv")
+    ensure_cmd.add_argument(
+        "names",
+        nargs="*",
+        default=[],
+        help="Profile names to ensure (defaults to profile.csv entries)",
+    )
+    ensure_cmd.add_argument(
+        "--csv",
+        default=None,
+        help="Path to profile.csv (default: profile.csv)",
+    )
+    ensure_cmd.add_argument(
+        "--browser",
+        choices=SUPPORTED_BROWSERS,
+        default="brave",
+        help=f"Target browser (default: brave; choices: {', '.join(SUPPORTED_BROWSERS)})",
+    )
+    ensure_cmd.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Print what would be created without touching Local State",
+    )
+    ensure_cmd.add_argument(
+        "-y",
+        "--yes",
+        action="store_true",
+        help="Proceed without safety prompt even if Brave appears to be running",
+    )
+
+    pwd = sub.add_parser("password", help="Manage browser passwords")
+    pwd_sub = pwd.add_subparsers(dest="password_action")
+    pwd_list = pwd_sub.add_parser(
+        "list", help="List configured credentials from profile.csv or passwords.csv"
+    )
+    pwd_list.add_argument(
+        "--csv",
+        default=None,
+        help="Path to profile.csv or passwords.csv (default: profile.csv)",
+    )
+    gen_cmd = pwd_sub.add_parser(
+        "generate", help="Export native Chromium password CSV files from profile.csv"
+    )
+    gen_cmd.add_argument(
+        "--csv",
+        default=None,
+        help="Path to profile.csv (default: profile.csv)",
+    )
+    gen_cmd.add_argument(
+        "--all-dir",
+        default="password_manager",
+        help="Directory for all_passwords.csv (default: password_manager)",
+    )
+    gen_cmd.add_argument(
+        "--profile-dir",
+        default="profile_passwords",
+        help="Directory for per-profile CSVs (default: profile_passwords)",
+    )
+    import_cmd = pwd_sub.add_parser("import", help="Validate and inspect Chromium password CSV file")
+    import_cmd.add_argument(
+        "--csv",
+        default="passwords.csv",
+        help="Path to passwords.csv (default: passwords.csv)",
+    )
+
+    google_p = sub.add_parser("google", help="Google login & logout automation")
+    google_sub = google_p.add_subparsers(dest="google_action")
+    g_login = google_sub.add_parser("login", help="Automate Google login from profile.csv")
+    g_login.add_argument("--csv", default="profile.csv", help="Path to profile.csv")
+    g_login.add_argument(
+        "--profile", dest="profile_name", default=None, help="Target a single profile"
+    )
+    g_login.add_argument("--headless", action="store_true", help="Run in headless browser mode")
+    g_login.add_argument(
+        "--delay", type=float, default=2.0, help="Delay between profiles in seconds"
+    )
+    g_login.add_argument("--no-session", action="store_true", help="Do not save session cookies")
+
+    g_logout = google_sub.add_parser("logout", help="Automate Google logout for a profile")
+    g_logout.add_argument(
+        "--profile", dest="profile_name", default=None, help="Profile name to logout"
+    )
+    g_logout.add_argument(
+        "profile_name_pos", nargs="?", default=None, help="Profile name to logout"
+    )
+    g_logout.add_argument("--headless", action="store_true", help="Run in headless browser mode")
+
+    g_sess = google_sub.add_parser("session", help="Manage saved Google session cookies")
+    g_sess_sub = g_sess.add_subparsers(dest="session_action")
+    g_sess_sub.add_parser("list", help="List saved session cookies")
+    g_clear = g_sess_sub.add_parser("clear", help="Clear saved session cookies")
+    g_clear.add_argument(
+        "--profile",
+        dest="profile_name",
+        default=None,
+        help="Specific profile session to clear (default: all)",
+    )
+    g_clear.add_argument(
+        "profile_name_pos", nargs="?", default=None, help="Profile to clear (default: all)"
+    )
+    g_clear.add_argument(
+        "-y",
+        "--yes",
+        action="store_true",
+        help="Proceed without confirmation prompt when clearing all sessions",
+    )
+
+    return parser

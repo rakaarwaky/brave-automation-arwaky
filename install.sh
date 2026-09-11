@@ -13,7 +13,8 @@ LOCAL_BIN="$HOME/.local/bin"
 # 1. Definisi Direktori Standar XDG
 #    Spec: nilai harus absolut; jika relatif/invalid, abaikan dan pakai default.
 _xdg_base() {
-    local var="$1" default="$2" value="${!1}"
+    local var="$1" default="$2"
+    local value="${!var:-}"
     case "$value" in
         /*) printf '%s' "$value" ;;
         "") printf '%s' "$default" ;;
