@@ -2,12 +2,12 @@
 
 Stateless functions only.
 """
-from __future__ import annotations
-
+import csv
 import os
 import re
 import warnings
 from collections.abc import Mapping
+from pathlib import Path
 from typing import Final
 
 from modules.shared.src.taxonomy_common_error import ConfigurationError
@@ -83,10 +83,6 @@ def validate_profile_name(name: str) -> str:
     return stripped
 
 
-import csv
-from pathlib import Path
-
-
 def load_profile_credentials_from_csv(
     csv_path: Path | str = "profile.csv",
 ) -> dict[str, ProfileCreds]:
@@ -121,6 +117,10 @@ def load_profile_credentials_from_csv(
                 if not raw_prof or not username or not password:
                     continue
                 safe_name = validate_profile_name(raw_prof)
+                if safe_name in profiles:
+                    raise ConfigurationError(
+                        f"Duplicate profile name {safe_name!r} found in {path}"
+                    )
                 entry: ProfileCreds = ProfileCreds(
                     username=username,
                     password=password,

@@ -23,7 +23,21 @@ import structlog
 
 from . import taxonomy_common_constant as constants
 
-_SENSITIVE_KEYS = frozenset({"password", "secret", "token", "key", "authorization", "auth", "passwd"})
+_SENSITIVE_KEYS = frozenset({
+    "password",
+    "secret",
+    "token",
+    "key",
+    "authorization",
+    "auth",
+    "passwd",
+    "username",
+    "email",
+    "totp_secret",
+    "totp",
+    "2fa",
+    "otp",
+})
 
 
 def _redact_sensitive_data(
@@ -33,7 +47,8 @@ def _redact_sensitive_data(
 ) -> MutableMapping[str, Any]:
     """Scrub potential sensitive values from the log event dictionary."""
     for k in list(event_dict.keys()):
-        if any(sens in k.lower() for sens in _SENSITIVE_KEYS):
+        k_lower = k.lower()
+        if k_lower in _SENSITIVE_KEYS or any(sens in k_lower for sens in _SENSITIVE_KEYS):
             event_dict[k] = "[REDACTED]"
     return event_dict
 
