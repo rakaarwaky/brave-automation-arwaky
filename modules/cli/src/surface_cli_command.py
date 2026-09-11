@@ -189,7 +189,10 @@ class CliCommandSurface:
         logger.info("Workspace initialized successfully", target_dir=res["target_dir"])
         logger.info("XDG Locations:", **res["xdg"])
         for name, target in res["symlinks"].items():
-            logger.info(f"  Linked .baa/{name} -> {target}")
+            if name.startswith("."):
+                logger.info(f"  Linked {name} -> {target}")
+            else:
+                logger.info(f"  Linked .baa/{name} -> {target}")
 
     def cmd_google_login(self, args: argparse.Namespace) -> None:
         """Execute automated Google login using credentials from profile.csv."""

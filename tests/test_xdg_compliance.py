@@ -15,6 +15,8 @@ from modules.shared import (
     DEFAULT_LOG,
     DEFAULT_OUTPUT,
     DEFAULT_SESSION,
+    DEFAULT_VENV,
+    XDG_DATA_HOME,
     copy_private_file,
     ensure_private_dir,
     ensure_private_file,
@@ -29,6 +31,9 @@ class TestXDGConstants:
 
     def test_app_name(self) -> None:
         assert APP_NAME == "baa"
+
+    def test_default_venv_path(self) -> None:
+        assert DEFAULT_VENV == XDG_DATA_HOME / "venv"
 
     def test_resolve_base_dir_absolute(self) -> None:
         custom_dir = "/tmp/my_custom_xdg"
@@ -105,6 +110,7 @@ class TestWorkspaceProvisioner:
         session_link = dot_baa / "session"
         config_link = dot_baa / "config"
         cache_link = dot_baa / "cache"
+        venv_link = dot_baa / "venv"
 
         for link, target in [
             (log_link, DEFAULT_LOG),
@@ -112,16 +118,23 @@ class TestWorkspaceProvisioner:
             (session_link, DEFAULT_SESSION),
             (config_link, DEFAULT_CONFIG),
             (cache_link, DEFAULT_CACHE),
+            (venv_link, DEFAULT_VENV),
         ]:
             assert link.is_symlink() or link.exists()
             if link.is_symlink():
                 assert link.resolve() == target.resolve()
+
+        # Check .venv symlink in workspace root
+        cwd_venv = tmp_path / ".venv"
+        assert cwd_venv.is_symlink()
+        assert cwd_venv.resolve() == DEFAULT_VENV.resolve()
 
         # Check .gitignore
         gitignore = tmp_path / ".gitignore"
         assert gitignore.exists()
         content = gitignore.read_text(encoding="utf-8")
         assert ".baa/" in content
+        assert ".venv" in content
 
     def test_init_workspace_is_idempotent(self, tmp_path: Path) -> None:
         provisioner = WorkspaceProvisioner()
@@ -131,6 +144,7 @@ class TestWorkspaceProvisioner:
         assert res1["dot_baa"] == res2["dot_baa"]
         dot_baa = tmp_path / ".baa"
         assert (dot_baa / "log").exists() or (dot_baa / "log").is_symlink()
+        assert (tmp_path / ".venv").is_symlink()
 
     def test_init_workspace_replaces_stale_regular_dir(self, tmp_path: Path) -> None:
         dot_baa = tmp_path / ".baa"
@@ -143,3 +157,18 @@ class TestWorkspaceProvisioner:
 
         assert stale_log.is_symlink()
         assert stale_log.resolve() == DEFAULT_LOG.resolve()
+
+    def test_init_workspace_replaces_stale_cwd_venv(self, tmp_path: Path) -> None:
+        stale_venv = tmp_path / ".venv"
+        stale_venv.mkdir(parents=True, exist_ok=True)
+        (stale_venv / "dummy.txt").write_text("dummy", encoding="utf-8")
+
+        provisioner = WorkspaceProvisioner()
+        provisioner.init_workspace(tmp_path)
+
+        assert stale_venv.is_symlink()
+        assert stale_venv.resolve() == DEFAULT_VENV.resolve()
+        # Verify stale directory was moved aside and not destroyed
+        stale_dirs = list(tmp_path.glob(".venv.stale-*"))
+        assert len(stale_dirs) == 1
+        assert (stale_dirs[0] / "dummy.txt").read_text(encoding="utf-8") == "dummy"

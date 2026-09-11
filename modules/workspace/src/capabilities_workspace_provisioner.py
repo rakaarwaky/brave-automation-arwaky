@@ -32,6 +32,7 @@ from modules.shared.src.taxonomy_common_constant import (
     DEFAULT_LOG,
     DEFAULT_OUTPUT,
     DEFAULT_SESSION,
+    DEFAULT_VENV,
     XDG_CACHE_HOME,
     XDG_CONFIG_HOME,
     XDG_DATA_HOME,
@@ -88,7 +89,7 @@ class WorkspaceProvisioner(IWorkspaceProvisionerProtocol):
         # Step 1: Ensure XDG base directories exist with spec permissions
         resolve_base_dir("XDG_DATA_HOME")
         for directory in (DEFAULT_OUTPUT, DEFAULT_LOG, DEFAULT_SESSION,
-                          DEFAULT_CONFIG, DEFAULT_CACHE):
+                          DEFAULT_CONFIG, DEFAULT_CACHE, DEFAULT_VENV):
             ensure_private_dir(directory)
 
         # Step 2: Create .baa directory with symlinks to XDG paths
@@ -101,6 +102,7 @@ class WorkspaceProvisioner(IWorkspaceProvisionerProtocol):
             "session": DEFAULT_SESSION,
             "config": DEFAULT_CONFIG,
             "cache": DEFAULT_CACHE,
+            "venv": DEFAULT_VENV,
         }
 
         created_links: dict[str, str] = {}
@@ -123,6 +125,24 @@ class WorkspaceProvisioner(IWorkspaceProvisionerProtocol):
                 link_path.symlink_to(xdg_target)
                 created_links[link_name] = str(xdg_target)
 
+        # Step 2b: Symlink .venv in target_path to DEFAULT_VENV
+        dot_venv = target_path / ".venv"
+        if dot_venv.resolve() != DEFAULT_VENV.resolve():
+            if dot_venv.is_symlink() or dot_venv.exists():
+                if dot_venv.is_dir() and not dot_venv.is_symlink():
+                    moved = self._stash_stale_directory(dot_venv)
+                    logger.warning(
+                        "Stale workspace .venv directory moved aside before linking",
+                        path=str(dot_venv),
+                        moved_to=str(moved),
+                    )
+                else:
+                    dot_venv.unlink(missing_ok=True)
+
+            if not dot_venv.exists() and not dot_venv.is_symlink():
+                dot_venv.symlink_to(DEFAULT_VENV)
+                created_links[".venv"] = str(DEFAULT_VENV)
+
         # Step 3: Provision profile.csv template if missing (private 0600)
         profile_csv_dest = target_path / "profile.csv"
         profile_csv_created = not profile_csv_dest.exists()
@@ -136,6 +156,8 @@ class WorkspaceProvisioner(IWorkspaceProvisionerProtocol):
             ".baa/",
             ".baa",
             ".env",
+            ".venv",
+            ".venv/",
             "profile.csv",
             "passwords.csv",
             "all_passwords.csv",
@@ -165,6 +187,7 @@ class WorkspaceProvisioner(IWorkspaceProvisionerProtocol):
                 "state": str(XDG_STATE_HOME),
                 "config": str(XDG_CONFIG_HOME),
                 "cache": str(XDG_CACHE_HOME),
+                "venv": str(DEFAULT_VENV),
             },
             "symlinks": created_links,
             "profile_csv_created": profile_csv_created,

@@ -44,17 +44,18 @@ chmod 700 "$XDG_DATA_HOME" "$XDG_DATA_HOME/output" "$XDG_DATA_HOME/session" \
           "$XDG_STATE_HOME" "$XDG_STATE_HOME/log" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" 2>/dev/null || true
 
 # 3. Setup Standalone Python Virtual Environment di XDG
-if [ ! -d "$STANDALONE_VENV" ]; then
+STANDALONE_PYTHON="$STANDALONE_VENV/bin/python"
+if [ ! -d "$STANDALONE_VENV" ] || [ ! -f "$STANDALONE_PYTHON" ]; then
     echo "🐍 [install] Membuat standalone virtual environment di $STANDALONE_VENV..."
     python3 -m venv "$STANDALONE_VENV"
+    chmod 700 "$STANDALONE_VENV" 2>/dev/null || true
 fi
-STANDALONE_PYTHON="$STANDALONE_VENV/bin/python"
 
 # 4. Install package dari source tree ke venv standalone.
 #    Console scripts 'baa' dan 'brave-automation-arwaky' ikut dibuat dari
 #    [project.scripts] di pyproject.toml.
 #    (Cara lama menyalin site-packages dev venv secara diam-diam dan
-#    MeLEWATKAN dependency yang tidak terdeclare di pyproject.toml.)
+#    melewatkan dependency yang tidak terdeclare di pyproject.toml.)
 echo "📦 [install] pip install package dari source tree..."
 "$STANDALONE_PYTHON" -m pip install --quiet --upgrade pip
 "$STANDALONE_PYTHON" -m pip install --quiet "$PROJECT_ROOT"
@@ -69,8 +70,9 @@ for CMD in baa brave-automation-arwaky; do
     echo "🔗 [install] Symlinked: $DST -> $SRC"
 done
 
-# 6. Inisialisasi workspace symlink (.baa/) di source repo
+# 6. Inisialisasi workspace symlink (.baa/ dan .venv) di source repo
 "$STANDALONE_PYTHON" -c "from modules.workspace import WorkspaceProvisioner; WorkspaceProvisioner().init_workspace('$PROJECT_ROOT')"
+echo "🔗 [install] Symlinked workspace venv: $PROJECT_ROOT/.venv -> $STANDALONE_VENV"
 
 # 9. Pastikan ~/.local/bin terdaftar di PATH
 BASHRC="$HOME/.bashrc"

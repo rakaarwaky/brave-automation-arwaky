@@ -35,6 +35,7 @@ DEFAULT_LOG: Path = XDG_STATE_HOME / "log"
 DEFAULT_SESSION: Path = XDG_DATA_HOME / "session"
 DEFAULT_CONFIG: Path = XDG_CONFIG_HOME
 DEFAULT_CACHE: Path = XDG_CACHE_HOME
+DEFAULT_VENV: Path = XDG_DATA_HOME / "venv"
 
 # Standard log file location
 LOG_FILE: Path = DEFAULT_LOG / "app.log"
