@@ -4,6 +4,7 @@ Launches, monitors, and terminates isolated Chromium browser processes.
 """
 from __future__ import annotations
 
+import os
 import subprocess
 import time
 import urllib.request
@@ -18,8 +19,17 @@ _STANDARD_BROWSER_FLAGS: Final[list[str]] = [
     "--no-first-run",
     "--no-default-browser-check",
     "--disable-blink-features=AutomationControlled",
-    "--password-store=basic",
 ]
+
+
+def _resolve_password_store_flags() -> list[str]:
+    """Auto-detect OS keyring by default; allow explicit opt-in to basic store."""
+    if os.environ.get("BAA_INSECURE_PASSWORD_STORE") == "1":
+        logger.warning(
+            "Using basic (plaintext SQLite) password store via BAA_INSECURE_PASSWORD_STORE=1"
+        )
+        return ["--password-store=basic"]
+    return []
 
 
 # ─── Block 1: Class Definition & Constructor ──────────────
@@ -51,6 +61,7 @@ class BrowserProcessExecutor(IBrowserExecutorProtocol):
             f"--remote-debugging-port={port}",
             f"--profile-directory={prof_name}",
             *_STANDARD_BROWSER_FLAGS,
+            *_resolve_password_store_flags(),
         ]
         if headless:
             cmd.append("--headless=new")
@@ -58,7 +69,7 @@ class BrowserProcessExecutor(IBrowserExecutorProtocol):
 
         logger.info("Executing browser process", binary=binary, port=port, profile=prof_name, headless=headless)
         try:
-            proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+            proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         except FileNotFoundError as exc:
             raise BraveBrowserError(f"Browser executable not found: {binary}") from exc
         except Exception as exc:
@@ -71,15 +82,9 @@ class BrowserProcessExecutor(IBrowserExecutorProtocol):
 
         for i in range(attempts):
             if proc.poll() is not None:
-                stderr_out = ""
-                if proc.stderr:
-                    try:
-                        stderr_out = proc.stderr.read().decode(errors="replace")
-                    except Exception:
-                        pass
                 raise BraveBrowserError(
                     f"Browser process exited prematurely with code {proc.returncode} "
-                    f"before CDP became ready (port {port}): {stderr_out[:200]}"
+                    f"before CDP became ready (port {port})."
                 )
 
             time.sleep(self._poll_interval)
@@ -105,6 +110,8 @@ class BrowserProcessExecutor(IBrowserExecutorProtocol):
         if proc is None:
             return
         if not isinstance(proc, subprocess.Popen):
+            return
+        if proc.poll() is not None:
             return
 
         pid = proc.pid
