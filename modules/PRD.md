@@ -1,8 +1,8 @@
-# PRD — Brave Automation (`bwc`)
+# PRD — Brave Automation (`baa`)
 
 ## Problem Statement
 
-Managing dozens of browser profiles manually for automated tasks, multi-account operations, or isolated workflows is tedious, error-prone, and insecure. Traditional approaches rely on third-party password manager extensions (e.g., Bitwarden) that suffer from frequent device-verification OTPs, master password locks upon browser restart, and cumbersome UI popups. Furthermore, manual editing of browser profile configuration files risks state corruption if performed while the browser is running. `bwc` provides a deterministic, zero-master-password local provisioning CLI that configures native Brave profiles directly into Chromium's registry and generates native Chromium password manager CSV files for instantaneous, 1-click autofill.
+Managing dozens of browser profiles manually for automated tasks, multi-account operations, or isolated workflows is tedious, error-prone, and insecure. Traditional approaches rely on third-party password manager extensions (e.g., Bitwarden) that suffer from frequent device-verification OTPs, master password locks upon browser restart, and cumbersome UI popups. Furthermore, manual editing of browser profile configuration files risks state corruption if performed while the browser is running. `baa` provides a deterministic, zero-master-password local provisioning CLI that configures native Brave profiles directly into Chromium's registry and generates native Chromium password manager CSV files for instantaneous, 1-click autofill.
 
 ### Strict CSV Input / Output Data Standard
 
@@ -67,7 +67,7 @@ This project strictly adheres to a **Capability-Based Specification** hierarchy:
   - Automated detection of Brave user-data directories across Linux (Native, Flatpak, Snap).
   - Safe discovery and provisioning of Brave profiles in `Local State` and `Preferences`.
   - Process running and lock file (`SingletonLock`, `SingletonSocket`) detection.
-  - XDG-compliant workspace initialization (`bwc init`).
+  - XDG-compliant workspace initialization (`baa init`).
   - Headless/CDP browser subprocess management with Playwright.
   - Google account login automation, dynamic RFC 6238 TOTP 2FA handling, and session cookie persistence driven by `profile.csv`.
 - **Out of scope**:
@@ -97,7 +97,7 @@ Every product feature corresponds to a dedicated Feature Module, where each Func
 | **Browser**    | **FR-002** | Port Selector          | Dynamic TCP port scanning for CDP debugging                                              | `capabilities_browser_selector.py` (`BrowserSelector`)           |  [FRD](browser/FRD.md)  |
 | **Browser**    | **FR-003** | Process Executor       | Spawns and manages browser subprocess lifecycle with isolation flags                     | `capabilities_browser_executor.py` (`BrowserExecutor`)           |  [FRD](browser/FRD.md)  |
 | **Browser**    | **FR-004** | CDP Connector          | Connects Playwright over CDP to active debugging sessions                                | `capabilities_browser_connector.py` (`BrowserConnector`)         |  [FRD](browser/FRD.md)  |
-| **Workspace**  | **FR-001** | Workspace Provisioner  | Inits`.bwc/` symlinks, sets up `.env` (paths only), configures `.gitignore`              | `capabilities_workspace_provisioner.py` (`WorkspaceProvisioner`) | [FRD](workspace/FRD.md) |
+| **Workspace**  | **FR-001** | Workspace Provisioner  | Inits`.baa/` symlinks, sets up `.env` (paths only), configures `.gitignore`              | `capabilities_workspace_provisioner.py` (`WorkspaceProvisioner`) | [FRD](workspace/FRD.md) |
 | **Shared**     | **FR-001** | XDG Directory Resolver | Strict resolution of XDG v0.8 paths with canonicalization                                | `utility_common_fs.py` (`resolve_base_dir`)                      |  [FRD](shared/FRD.md)  |
 | **Shared**     | **FR-002** | Permission Enforcement | Atomic file writing and umask-independent`0700`/`0600` enforcement                       | `utility_common_fs.py` (`write_private_text`)                    |  [FRD](shared/FRD.md)  |
 | **Shared**     | **FR-003** | Structured Logging     | Structlog pipeline with sensitive data redaction & file rotation                         | `utility_common_logger.py` (`logger`)                            |  [FRD](shared/FRD.md)  |

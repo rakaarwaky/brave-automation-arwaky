@@ -34,14 +34,14 @@ class TestParseProfileCredentials:
     def test_parse_valid_and_malformed(self, caplog: pytest.LogCaptureFixture) -> None:
         secret_pass = "super_secret_password_123"
         fake_env = {
-            "BWC_PROFILE_1": "alice|alice@gmail.com|pass1|https://accounts.google.com",
+            "BAA_PROFILE_1": "alice|alice@gmail.com|pass1|https://accounts.google.com",
             "BRAVE_PROFILE_2": "bob|bob@gmail.com|pass2",
-            "BWC_PROFILE_MALFORMED": f"charlie|only_two|{secret_pass}",
+            "BAA_PROFILE_MALFORMED": f"charlie|only_two|{secret_pass}",
             "OTHER_VAR": "something_else",
         }
         # In a 2-delimiter string, len(parts) == 3, so that's actually valid: charlie, only_two, pass.
         # Let's test actual malformed: 1 delimiter (len(parts) == 2).
-        fake_env["BWC_PROFILE_ACTUAL_MALFORMED"] = f"charlie|{secret_pass}"
+        fake_env["BAA_PROFILE_ACTUAL_MALFORMED"] = f"charlie|{secret_pass}"
 
         creds = parse_profile_credentials(fake_env)
         assert len(creds) == 3
@@ -60,7 +60,7 @@ class TestParseProfileCredentials:
 
     def test_parse_with_totp_secret(self) -> None:
         fake_env = {
-            "BWC_PROFILE_1": "totp_user|user@gmail.com|secretpass|https://accounts.google.com|JBSWY3DPEHPK3PXP",
+            "BAA_PROFILE_1": "totp_user|user@gmail.com|secretpass|https://accounts.google.com|JBSWY3DPEHPK3PXP",
         }
         creds = parse_profile_credentials(fake_env)
         assert len(creds) == 1
@@ -243,7 +243,7 @@ class TestEnsureProfiles:
         assert all(o["status"] == "created" for o in outcomes)
 
         # Check backup created
-        backups = list(user_data.glob("Local State.bwc-backup-*"))
+        backups = list(user_data.glob("Local State.baa-backup-*"))
         assert len(backups) >= 1
         for backup in backups:
             mode = stat.S_IMODE(backup.stat().st_mode)
@@ -299,7 +299,7 @@ class TestEnsureProfiles:
     def test_advisory_lock_blocks_concurrent_run(self, tmp_path: Path) -> None:
         user_data = tmp_path / "user_data"
         user_data.mkdir()
-        lock_file = user_data / ".bwc-profile.lock"
+        lock_file = user_data / ".baa-profile.lock"
 
         # Hold exclusive flock
         fd = os.open(lock_file, os.O_CREAT | os.O_RDWR, 0o600)

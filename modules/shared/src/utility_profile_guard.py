@@ -51,7 +51,7 @@ def pid_alive(pid_text: str) -> bool | None:
 def brave_is_running(user_data_dir: Path | str | None = None) -> bool | None:
     """Return True if any browser process is currently holding user_data_dir."""
     if user_data_dir is None:
-        raw_env = os.environ.get("BWC_BRAVE_USER_DATA_DIR", "").strip()
+        raw_env = os.environ.get("BAA_BRAVE_USER_DATA_DIR", "").strip()
         if raw_env:
             target_dir = Path(raw_env).expanduser()
         else:

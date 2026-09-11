@@ -1,4 +1,4 @@
-"""Application composition root entry point for Brave Automation (bwc).
+"""Application composition root entry point for Brave Automation (baa).
 
 Bootstraps all feature containers, wires dependency injection, and starts the system.
 """

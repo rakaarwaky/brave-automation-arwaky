@@ -49,7 +49,7 @@ def _create_lazy_file_handler(formatter: logging.Formatter) -> logging.Handler:
 
         def _resolve(self) -> logging.Handler:
             if self._inner is None:
-                if os.environ.get("BWC_NO_FILE_LOG"):
+                if os.environ.get("BAA_NO_FILE_LOG"):
                     self._inner = logging.NullHandler()
                 else:
                     try:
@@ -95,13 +95,13 @@ def _create_lazy_file_handler(formatter: logging.Formatter) -> logging.Handler:
     return LazyFileHandler(formatter)
 
 
-def setup_logger(name: str = "bwc") -> Any:
+def setup_logger(name: str = "baa") -> Any:
     """
-    Initialize and configure the bwc structlog logger.
+    Initialize and configure the baa structlog logger.
 
     Sets up dual logging output:
     - Console (stdout) with colored rendering (respecting NO_COLOR)
-    - Persistent rotating log file in XDG state path (~/.local/state/bwc/log/app.log)
+    - Persistent rotating log file in XDG state path (~/.local/state/baa/log/app.log)
       created 0700 / 0600, recording browser profile and password management operations.
 
     Args:
@@ -144,7 +144,7 @@ def setup_logger(name: str = "bwc") -> Any:
     )
 
     # Resolve log level from environment
-    env_level = os.environ.get("BWC_LOG_LEVEL", "INFO").upper()
+    env_level = os.environ.get("BAA_LOG_LEVEL", "INFO").upper()
     log_level = getattr(logging, env_level, logging.INFO)
 
     root_logger = logging.getLogger()

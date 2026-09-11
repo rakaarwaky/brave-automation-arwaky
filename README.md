@@ -1,4 +1,4 @@
-# Brave Profile & Native Password Manager Automation (`bwc`)
+# Brave Profile & Native Password Manager Automation (`baa`)
 
 > Linux CLI to provision local Brave browser profiles and generate native Chromium Password Manager CSVs for zero-master-password autofill.
 
@@ -20,8 +20,8 @@ pip install -e .
 # or using uv:
 uv pip install -e .
 
-# 3. Initialize workspace (creates .bwc/ symlinks, template profile.csv, and .gitignore)
-bwc init
+# 3. Initialize workspace (creates .baa/ symlinks, template profile.csv, and .gitignore)
+baa init
 
 # 4. Configure credentials in profile.csv
 # Example format:
@@ -29,18 +29,18 @@ bwc init
 # 1,profile1,user1@gmail.com,securepassword
 
 # 5. Discover existing profiles and check missing ones
-bwc profile list
+baa profile list
 
 # 6. Ensure/create profiles in Brave's Local State
-bwc profile ensure
+baa profile ensure
 
 # 7. Generate Chromium password manager import CSVs
-bwc password generate
+baa password generate
 ```
 
 ## Architecture
 
-`bwc` operates directly on Chromium's native state files and implements strict separation of concerns across dedicated modules:
+`baa` operates directly on Chromium's native state files and implements strict separation of concerns across dedicated modules:
 
 ```text
 [ profile.csv / passwords.csv ]
@@ -69,7 +69,7 @@ modules/
 │   └── FRD.md
 ├── browser/          # Brave binary detection, CDP port allocation, & Playwright connection
 │   └── FRD.md
-├── workspace/        # Workspace initialization & XDG symlink setup (`bwc init`)
+├── workspace/        # Workspace initialization & XDG symlink setup (`baa init`)
 │   └── FRD.md
 ├── google/           # Google authentication workflows & session persistence
 │   └── FRD.md
@@ -81,17 +81,17 @@ modules/
 
 | Command | Description |
 | ------- | ----------- |
-| `bwc --list` | Quick list of detected Brave profiles |
-| `bwc init [--dir PATH]` | Initialize workspace with XDG symlinks, `profile.csv`, and `.gitignore` |
-| `bwc profile list [--csv FILE]` | Show user-data directory, mapped profiles, and compare with `profile.csv` |
-| `bwc profile ensure [NAMES] [--csv FILE]` | Register profiles from `profile.csv` into Chromium/Brave `Local State` |
-| `bwc password list [--csv FILE]` | List configured credentials from `profile.csv` or `passwords.csv` |
-| `bwc password generate [--csv FILE]` | Generate consolidated and per-profile password CSVs |
-| `bwc password import [--csv FILE]` | Validate and inspect Chromium native password CSV |
-| `bwc google login [--csv FILE]` | Automated Google login with 2FA/TOTP and session cookie caching |
-| `bwc google logout --profile NAME` | Automated Google logout & session cookie purge |
-| `bwc google session list` | List profiles with persisted Google session cookies |
-| `bwc google session clear [--profile NAME]` | Clear saved Google session cookies |
+| `baa --list` | Quick list of detected Brave profiles |
+| `baa init [--dir PATH]` | Initialize workspace with XDG symlinks, `profile.csv`, and `.gitignore` |
+| `baa profile list [--csv FILE]` | Show user-data directory, mapped profiles, and compare with `profile.csv` |
+| `baa profile ensure [NAMES] [--csv FILE]` | Register profiles from `profile.csv` into Chromium/Brave `Local State` |
+| `baa password list [--csv FILE]` | List configured credentials from `profile.csv` or `passwords.csv` |
+| `baa password generate [--csv FILE]` | Generate consolidated and per-profile password CSVs |
+| `baa password import [--csv FILE]` | Validate and inspect Chromium native password CSV |
+| `baa google login [--csv FILE]` | Automated Google login with 2FA/TOTP and session cookie caching |
+| `baa google logout --profile NAME` | Automated Google logout & session cookie purge |
+| `baa google session list` | List profiles with persisted Google session cookies |
+| `baa google session clear [--profile NAME]` | Clear saved Google session cookies |
 | `pytest` | Run automated test suite |
 | `mypy modules tests` | Perform strict static type checking |
 
@@ -117,8 +117,8 @@ Google (arwaky002),https://accounts.google.com,arwaky002@gmail.com,secretpass2,
 
 ### Environment Overrides
 
-- `BWC_BRAVE_USER_DATA_DIR`: Override automatic discovery of Brave's user-data directory.
-- `BWC_NO_FILE_LOG`: Set to `1` to suppress file logging to `$XDG_STATE_HOME/bwc/log/app.log`.
+- `BAA_BRAVE_USER_DATA_DIR`: Override automatic discovery of Brave's user-data directory.
+- `BAA_NO_FILE_LOG`: Set to `1` to suppress file logging to `$XDG_STATE_HOME/baa/log/app.log`.
 
 ## Testing & Quality
 

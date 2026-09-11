@@ -1,8 +1,8 @@
 """
-Workspace provisioner for Brave Automation (bwc) on Linux.
+Workspace provisioner for Brave Automation (baa) on Linux.
 
 Implements workspace initialization with XDG directories, local workspace
-symlinks (.bwc/ pointing to XDG paths), sample environment setup, and
+symlinks (.baa/ pointing to XDG paths), sample environment setup, and
 .gitignore management.
 
 
@@ -10,10 +10,10 @@ XDG spec compliance notes:
   * All application directories are created 0700 (spec mandates 0700 for
     auto-created directories; plain mkdir would inherit a 0775 umask).
   * Secret-bearing files (profile.csv) are created 0600, never the umask default.
-  * A stale regular directory inside .bwc/ is NEVER deleted silently: it is
+  * A stale regular directory inside .baa/ is NEVER deleted silently: it is
     renamed to <name>.stale-<timestamp> next to the link so data recovery
     stays possible.
-  * .bwc/config is a symlink into $XDG_CONFIG_HOME/bwc. When archiving or
+  * .baa/config is a symlink into $XDG_CONFIG_HOME/baa. When archiving or
     syncing the workspace, avoid dereferencing symlinks (plain ``tar`` and
     ``rsync`` do the right thing; ``rsync -L`` / ``tar -h`` would copy the
     user's real credentials into the archive).
@@ -73,9 +73,9 @@ class WorkspaceProvisioner(IWorkspaceProvisionerProtocol):
         Initialize workspace in 4 sequential steps:
 
         Step 1: Ensure standard XDG directories exist as private (0700).
-        Step 2: Provision .bwc directory with symlinks to XDG paths.
+        Step 2: Provision .baa directory with symlinks to XDG paths.
         Step 3: Provision workspace profile.csv template if missing (created 0600).
-        Step 4: Update .gitignore with .bwc/ and CSV entries.
+        Step 4: Update .gitignore with .baa/ and CSV entries.
 
         Args:
             target_dir: Workspace directory to provision.
@@ -91,9 +91,9 @@ class WorkspaceProvisioner(IWorkspaceProvisionerProtocol):
                           DEFAULT_CONFIG, DEFAULT_CACHE):
             ensure_private_dir(directory)
 
-        # Step 2: Create .bwc directory with symlinks to XDG paths
-        dot_bwc = target_path / ".bwc"
-        ensure_private_dir(dot_bwc)
+        # Step 2: Create .baa directory with symlinks to XDG paths
+        dot_baa = target_path / ".baa"
+        ensure_private_dir(dot_baa)
 
         links: dict[str, Path] = {
             "log": DEFAULT_LOG,
@@ -106,7 +106,7 @@ class WorkspaceProvisioner(IWorkspaceProvisionerProtocol):
         created_links: dict[str, str] = {}
         for link_name, xdg_target in links.items():
             ensure_private_dir(xdg_target)
-            link_path = dot_bwc / link_name
+            link_path = dot_baa / link_name
 
             if link_path.is_symlink() or link_path.exists():
                 if link_path.is_dir() and not link_path.is_symlink():
@@ -133,8 +133,8 @@ class WorkspaceProvisioner(IWorkspaceProvisionerProtocol):
         # Step 4: Add ignored entries to .gitignore
         git_ignore = target_path / ".gitignore"
         entries = [
-            ".bwc/",
-            ".bwc",
+            ".baa/",
+            ".baa",
             ".env",
             "profile.csv",
             "passwords.csv",
@@ -156,7 +156,7 @@ class WorkspaceProvisioner(IWorkspaceProvisionerProtocol):
 
         return {
             "target_dir": str(target_path),
-            "dot_bwc": str(dot_bwc),
+            "dot_baa": str(dot_baa),
             "xdg": {
                 "data": str(XDG_DATA_HOME),
                 "state": str(XDG_STATE_HOME),

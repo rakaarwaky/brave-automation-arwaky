@@ -1,4 +1,4 @@
-"""Constants and XDG base directory definitions for Brave Automation (bwc) on Linux."""
+"""Constants and XDG base directory definitions for Brave Automation (baa) on Linux."""
 from __future__ import annotations
 
 import os
@@ -6,9 +6,9 @@ import sys
 from pathlib import Path
 
 if sys.platform != "linux":
-    raise RuntimeError(f"bwc supports Linux only. Current platform: {sys.platform}")
+    raise RuntimeError(f"baa supports Linux only. Current platform: {sys.platform}")
 
-APP_NAME: str = "bwc"
+APP_NAME: str = "baa"
 
 _HOME = Path.home()
 _RAW_DATA = os.environ.get("XDG_DATA_HOME", "").strip()
@@ -41,8 +41,8 @@ LOG_FILE: Path = DEFAULT_LOG / "app.log"
 
 # Supported browser definitions and candidates
 SUPPORTED_BROWSERS: tuple[str, ...] = ("brave", "chrome", "chromium", "edge")
-BRAVE_USER_DATA_DIR_ENV: str = "BWC_BRAVE_USER_DATA_DIR"
-USER_DATA_DIR_ENV: str = "BWC_BRAVE_USER_DATA_DIR"
+BRAVE_USER_DATA_DIR_ENV: str = "BAA_BRAVE_USER_DATA_DIR"
+USER_DATA_DIR_ENV: str = "BAA_BRAVE_USER_DATA_DIR"
 
 BRAVE_DEFAULT_USER_DATA_DIR_CANDIDATES: tuple[str, ...] = (
     "~/.config/BraveSoftware/Brave-Browser",

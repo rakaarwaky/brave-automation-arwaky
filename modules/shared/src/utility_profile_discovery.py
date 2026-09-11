@@ -21,7 +21,7 @@ from modules.shared.src.taxonomy_common_constant import (
 from modules.shared.src.taxonomy_common_error import ConfigurationError
 from modules.shared.src.taxonomy_common_vo import ProfileName
 
-_logger = logging.getLogger("bwc.profile.discovery")
+_logger = logging.getLogger("baa.profile.discovery")
 
 USER_DATA_DIR_ENV: Final[str] = BRAVE_USER_DATA_DIR_ENV
 

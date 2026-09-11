@@ -103,7 +103,7 @@ class CliCommandSurface:
             logger.info("Configured profile", name=name, brave_profile=hit)
         if missing:
             logger.warning(f"{len(missing)} profile(s) not created yet: {', '.join(missing)}")
-            logger.info(f"Run: bwc profile ensure --csv {csv_path or 'profile.csv'}")
+            logger.info(f"Run: baa profile ensure --csv {csv_path or 'profile.csv'}")
 
     def cmd_profile_ensure(self, args: argparse.Namespace) -> None:
         """Create any Brave profile that profile.csv lacks."""
@@ -183,7 +183,7 @@ class CliCommandSurface:
         logger.info("Workspace initialized successfully", target_dir=res["target_dir"])
         logger.info("XDG Locations:", **res["xdg"])
         for name, target in res["symlinks"].items():
-            logger.info(f"  Linked .bwc/{name} -> {target}")
+            logger.info(f"  Linked .baa/{name} -> {target}")
 
     def cmd_google_login(self, args: argparse.Namespace) -> None:
         """Execute automated Google login using credentials from profile.csv."""
@@ -268,7 +268,7 @@ def get_default_surface() -> CliCommandSurface:
     """Build or retrieve default CliCommandSurface wired with root containers."""
     global _active_surface
     if _active_surface is None:
-        root_mod = importlib.import_module("modules.root_bwc_entry")
+        root_mod = importlib.import_module("modules.root_baa_entry")
         _active_surface = root_mod.create_cli_surface()
     return _active_surface
 
@@ -284,14 +284,14 @@ def main(argv: list[str] | None = None) -> None:
     surface = get_default_surface()
 
     parser = argparse.ArgumentParser(
-        prog="bwc",
+        prog="baa",
         description="Brave Profile & Native Password Manager Automation",
     )
     parser.add_argument("--list", action="store_true", help="List all detected Brave profiles")
     sub = parser.add_subparsers(dest="command")
 
     init_cmd = sub.add_parser(
-        "init", help="Initialize workspace (.bwc symlinks to XDG paths, .env, .gitignore)"
+        "init", help="Initialize workspace (.baa symlinks to XDG paths, .env, .gitignore)"
     )
     init_cmd.add_argument(
         "--dir", dest="target_dir", default=None, help="Target directory (default: cwd)"

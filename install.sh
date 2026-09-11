@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installation script for bwc (Brave Automation)
+# Installation script for baa (Brave Automation)
 # Standalone XDG Installation Mode:
 # Memisahkan total antara Source Code (Development) dan Installed Application (XDG Runtime).
 # Package di-install (pip) ke venv privat di $XDG_DATA_HOME/venv, runtime files
@@ -21,17 +21,17 @@ _xdg_base() {
             printf '%s' "$default" ;;
     esac
 }
-XDG_DATA_HOME="$(_xdg_base XDG_DATA_HOME "$HOME/.local/share")/bwc"
-XDG_STATE_HOME="$(_xdg_base XDG_STATE_HOME "$HOME/.local/state")/bwc"
-XDG_CONFIG_HOME="$(_xdg_base XDG_CONFIG_HOME "$HOME/.config")/bwc"
-XDG_CACHE_HOME="$(_xdg_base XDG_CACHE_HOME "$HOME/.cache")/bwc"
+XDG_DATA_HOME="$(_xdg_base XDG_DATA_HOME "$HOME/.local/share")/baa"
+XDG_STATE_HOME="$(_xdg_base XDG_STATE_HOME "$HOME/.local/state")/baa"
+XDG_CONFIG_HOME="$(_xdg_base XDG_CONFIG_HOME "$HOME/.config")/baa"
+XDG_CACHE_HOME="$(_xdg_base XDG_CACHE_HOME "$HOME/.cache")/baa"
 
 STANDALONE_VENV="$XDG_DATA_HOME/venv"
 
-echo "🚀 [install] Memulai Standalone XDG Installation untuk bwc..."
+echo "🚀 [install] Memulai Standalone XDG Installation untuk baa..."
 echo "📂 Source Code  : $PROJECT_ROOT"
 echo "⚙️  Target Venv  : $STANDALONE_VENV"
-echo "📁 Target Bin   : $LOCAL_BIN/bwc"
+echo "📁 Target Bin   : $LOCAL_BIN/baa"
 
 # 2. Buat struktur folder XDG (spec: direktori hasil-provisi dibuat 0700)
 mkdir -p "$XDG_DATA_HOME/output"
@@ -51,7 +51,7 @@ fi
 STANDALONE_PYTHON="$STANDALONE_VENV/bin/python"
 
 # 4. Install package dari source tree ke venv standalone.
-#    Console scripts 'bwc' dan 'brave-automation' ikut dibuat dari
+#    Console scripts 'baa' dan 'brave-automation' ikut dibuat dari
 #    [project.scripts] di pyproject.toml.
 #    (Cara lama menyalin site-packages dev venv secara diam-diam dan
 #    MeLEWATKAN dependency yang tidak terdeclare di pyproject.toml.)
@@ -61,7 +61,7 @@ echo "📦 [install] pip install package dari source tree..."
 echo "✅ [install] Package ter-install ke $STANDALONE_VENV (deps per pyproject.toml)"
 
 # 5. Hubungkan ke ~/.local/bin via symlink
-for CMD in bwc brave-automation; do
+for CMD in baa brave-automation; do
     SRC="$STANDALONE_VENV/bin/$CMD"
     DST="$LOCAL_BIN/$CMD"
     rm -f "$DST"
@@ -69,7 +69,7 @@ for CMD in bwc brave-automation; do
     echo "🔗 [install] Symlinked: $DST -> $SRC"
 done
 
-# 6. Inisialisasi workspace symlink (.bwc/) di source repo
+# 6. Inisialisasi workspace symlink (.baa/) di source repo
 "$STANDALONE_PYTHON" -c "from modules.workspace import WorkspaceProvisioner; WorkspaceProvisioner().init_workspace('$PROJECT_ROOT')"
 
 # 9. Pastikan ~/.local/bin terdaftar di PATH
@@ -78,14 +78,14 @@ PATH_LINE='export PATH="${HOME}/.local/bin:${PATH}"'
 if [ -f "$BASHRC" ]; then
     if ! grep -q '\.local/bin' "$BASHRC"; then
         echo "📝 [install] Menambahkan ~/.local/bin ke PATH di ~/.bashrc..."
-        echo -e "\n# bwc (Brave Automation) CLI PATH\n$PATH_LINE" >> "$BASHRC"
+        echo -e "\n# baa (Brave Automation) CLI PATH\n$PATH_LINE" >> "$BASHRC"
     fi
 fi
 
 
 echo ""
 echo "✅ [install] Standalone XDG Installation Selesai!"
-echo "✨ Status: Installed binary di ~/.local/bin/bwc terisolasi 100% dari folder Projects."
-echo "👉 Perubahan pada source code di $PROJECT_ROOT tidak akan mempengaruhi perintah 'bwc' sampai './install.sh' dijalankan lagi."
-echo "👉 Cek info profil: bwc --list"
-echo "👉 Re-init workspace: bwc init"
+echo "✨ Status: Installed binary di ~/.local/bin/baa terisolasi 100% dari folder Projects."
+echo "👉 Perubahan pada source code di $PROJECT_ROOT tidak akan mempengaruhi perintah 'baa' sampai './install.sh' dijalankan lagi."
+echo "👉 Cek info profil: baa --list"
+echo "👉 Re-init workspace: baa init"

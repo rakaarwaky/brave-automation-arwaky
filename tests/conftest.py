@@ -11,13 +11,13 @@ from collections.abc import Generator
 from pathlib import Path
 
 # Set up isolated XDG sandbox directory before importing modules
-_SANDBOX_DIR = Path(tempfile.mkdtemp(prefix="bwc_test_sandbox_")).resolve()
+_SANDBOX_DIR = Path(tempfile.mkdtemp(prefix="baa_test_sandbox_")).resolve()
 
 os.environ["XDG_DATA_HOME"] = str(_SANDBOX_DIR / "data")
 os.environ["XDG_STATE_HOME"] = str(_SANDBOX_DIR / "state")
 os.environ["XDG_CONFIG_HOME"] = str(_SANDBOX_DIR / "config")
 os.environ["XDG_CACHE_HOME"] = str(_SANDBOX_DIR / "cache")
-os.environ["BWC_NO_FILE_LOG"] = "1"
+os.environ["BAA_NO_FILE_LOG"] = "1"
 
 import pytest
 

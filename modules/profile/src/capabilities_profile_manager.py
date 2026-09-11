@@ -61,11 +61,11 @@ def _backup_local_state(path: Path) -> Path | None:
     stamp = time.strftime("%Y%m%d-%H%M%S")
     for _ in range(10):
         suffix = secrets.token_hex(3)
-        candidate = path.with_name(f"{path.name}.bwc-backup-{stamp}-{suffix}")
+        candidate = path.with_name(f"{path.name}.baa-backup-{stamp}-{suffix}")
         if not candidate.exists():
             break
     else:
-        candidate = path.with_name(f"{path.name}.bwc-backup-{stamp}-{time.time_ns()}")
+        candidate = path.with_name(f"{path.name}.baa-backup-{stamp}-{time.time_ns()}")
 
     shutil.copy2(path, candidate)
     with contextlib.suppress(OSError):
@@ -81,13 +81,13 @@ def _write_local_state(path: Path, state: dict[str, Any]) -> None:
 
 @contextlib.contextmanager
 def _profile_registry_lock(user_data_dir: Path):
-    """Acquire an advisory non-blocking lock to avoid concurrent bwc profile mutations."""
+    """Acquire an advisory non-blocking lock to avoid concurrent baa profile mutations."""
     if fcntl is None:
         yield
         return
 
     user_data_dir.mkdir(parents=True, mode=0o700, exist_ok=True)
-    lock_path = user_data_dir / ".bwc-profile.lock"
+    lock_path = user_data_dir / ".baa-profile.lock"
     fd = os.open(lock_path, os.O_CREAT | os.O_RDWR, 0o600)
     try:
         try:

@@ -19,7 +19,7 @@ dev = [
 ]
 
 [project.scripts]
-bwc = "modules.cli:main"
+baa = "modules.cli:main"
 brave-automation = "modules.cli:main"
 
 [tool.setuptools.packages.find]

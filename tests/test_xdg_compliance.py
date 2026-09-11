@@ -28,7 +28,7 @@ class TestXDGConstants:
     """Test XDG path resolution constants and functions."""
 
     def test_app_name(self) -> None:
-        assert APP_NAME == "bwc"
+        assert APP_NAME == "baa"
 
     def test_resolve_base_dir_absolute(self) -> None:
         custom_dir = "/tmp/my_custom_xdg"
@@ -95,16 +95,16 @@ class TestWorkspaceProvisioner:
         provisioner = WorkspaceProvisioner()
         provisioner.init_workspace(tmp_path)
 
-        dot_bwc = tmp_path / ".bwc"
-        assert dot_bwc.exists()
-        assert dot_bwc.is_dir()
+        dot_baa = tmp_path / ".baa"
+        assert dot_baa.exists()
+        assert dot_baa.is_dir()
 
         # Check symlinks
-        log_link = dot_bwc / "log"
-        output_link = dot_bwc / "output"
-        session_link = dot_bwc / "session"
-        config_link = dot_bwc / "config"
-        cache_link = dot_bwc / "cache"
+        log_link = dot_baa / "log"
+        output_link = dot_baa / "output"
+        session_link = dot_baa / "session"
+        config_link = dot_baa / "config"
+        cache_link = dot_baa / "cache"
 
         for link, target in [
             (log_link, DEFAULT_LOG),
@@ -121,20 +121,20 @@ class TestWorkspaceProvisioner:
         gitignore = tmp_path / ".gitignore"
         assert gitignore.exists()
         content = gitignore.read_text(encoding="utf-8")
-        assert ".bwc/" in content
+        assert ".baa/" in content
 
     def test_init_workspace_is_idempotent(self, tmp_path: Path) -> None:
         provisioner = WorkspaceProvisioner()
         res1 = provisioner.init_workspace(tmp_path)
         res2 = provisioner.init_workspace(tmp_path)
 
-        assert res1["dot_bwc"] == res2["dot_bwc"]
-        dot_bwc = tmp_path / ".bwc"
-        assert (dot_bwc / "log").exists() or (dot_bwc / "log").is_symlink()
+        assert res1["dot_baa"] == res2["dot_baa"]
+        dot_baa = tmp_path / ".baa"
+        assert (dot_baa / "log").exists() or (dot_baa / "log").is_symlink()
 
     def test_init_workspace_replaces_stale_regular_dir(self, tmp_path: Path) -> None:
-        dot_bwc = tmp_path / ".bwc"
-        stale_log = dot_bwc / "log"
+        dot_baa = tmp_path / ".baa"
+        stale_log = dot_baa / "log"
         stale_log.mkdir(parents=True, exist_ok=True)
         (stale_log / "dummy.txt").write_text("dummy", encoding="utf-8")
 

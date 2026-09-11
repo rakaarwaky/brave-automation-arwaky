@@ -32,7 +32,7 @@ def ensure_private_dir(path: Path) -> Path:
     Existing directories that are already private are left untouched; a
     directory that exists with looser permissions is tightened to 0700.
     Ancestors that this call CREATES (via parents=True) are tightened too —
-    otherwise the vendor base (e.g. ~/.cache/bwc) stays group-readable while
+    otherwise the vendor base (e.g. ~/.cache/baa) stays group-readable while
     only its children are private. Pre-existing ancestors (e.g. ~/.cache,
     shared with other apps) are never touched.
     Failures are non-fatal, but logged as warnings.

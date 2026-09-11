@@ -2,7 +2,7 @@
 
 ## System Overview
 
-The Shared Foundation module provides the foundational primitives, type models, XDG directory resolution, structured logging, error hierarchies, and permission-hardened filesystem helpers required across all `bwc` feature modules.
+The Shared Foundation module provides the foundational primitives, type models, XDG directory resolution, structured logging, error hierarchies, and permission-hardened filesystem helpers required across all `baa` feature modules.
 
 ```text
 ┌────────────────────────────────────────────────────────┐
@@ -19,12 +19,12 @@ The Shared Foundation module provides the foundational primitives, type models, 
 
 - **Description**: Resolves application base directories strictly adhering to the Linux XDG Base Directory Specification (v0.8).
 - **Input**: Environment variable name (`XDG_DATA_HOME`, `XDG_CONFIG_HOME`, `XDG_STATE_HOME`, `XDG_CACHE_HOME`), optional environment mapping.
-- **Output**: Absolute `pathlib.Path` pointing to the vendor subdirectory (`bwc/`).
+- **Output**: Absolute `pathlib.Path` pointing to the vendor subdirectory (`baa/`).
 - **Business Rules**:
   - Unset or empty environment variable falls back to platform default.
   - Relative paths emit a `RuntimeWarning` and fall back to platform default.
   - Absolute paths are canonicalized via `Path.resolve()` to prevent directory traversal (`..`).
-  - Returns vendor directory `bwc/` unless `vendor=False`.
+  - Returns vendor directory `baa/` unless `vendor=False`.
 - **Edge Cases**: Non-expanded `~` literals in environment variables are rejected with a warning.
 - **Error Handling**: Graceful fallback to default OS user directories.
 
@@ -45,7 +45,7 @@ The Shared Foundation module provides the foundational primitives, type models, 
 - **Description**: Enterprise structlog pipeline with dual output: formatted console output and persistent rotating file logging.
 - **Business Rules**:
   - Console renderer respects `NO_COLOR` / `FORCE_COLOR` environment variables.
-  - File logging writes to `$XDG_STATE_HOME/bwc/log/app.log` using a rotating handler (max 5MB, 3 backups) opened with mode `0600`.
+  - File logging writes to `$XDG_STATE_HOME/baa/log/app.log` using a rotating handler (max 5MB, 3 backups) opened with mode `0600`.
   - Sensitive key-value pairs (`password`, `token`, `secret`, `key`) are automatically redacted in structured event logs.
   - File logging can be completely disabled via `BWC_NO_FILE_LOG=1`.
   - Log level is configurable via `BWC_LOG_LEVEL` (default: `INFO`).

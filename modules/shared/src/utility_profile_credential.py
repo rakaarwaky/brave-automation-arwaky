@@ -24,8 +24,8 @@ _RESERVED_PROFILE_DIR_NAMES: Final[frozenset[str]] = frozenset(
         "singletonsocket",
         "lockfile",
         "crashpad",
-        ".bwc-profile.lock",
-        ".bwc.lock",
+        ".baa-profile.lock",
+        ".baa.lock",
     }
 )
 
@@ -76,7 +76,7 @@ def validate_profile_name(name: str) -> str:
 
     if stripped.lower() in _RESERVED_PROFILE_DIR_NAMES:
         raise ConfigurationError(
-            f"Profile name {name!r} is reserved by Brave/Chromium or BWC."
+            f"Profile name {name!r} is reserved by Brave/Chromium or BAA."
         )
 
     return stripped
@@ -162,12 +162,12 @@ def load_profile_credentials_from_csv(
 def parse_profile_credentials(
     environ: Mapping[str, str] | None = None,
 ) -> dict[str, ProfileCreds]:
-    """Parse BWC_PROFILE_<N> and BRAVE_PROFILE_<N> credentials from environment."""
+    """Parse BAA_PROFILE_<N> and BRAVE_PROFILE_<N> credentials from environment."""
     env = os.environ if environ is None else environ
     profiles: dict[str, ProfileCreds] = {}
 
     for key, val in env.items():
-        if not (key.startswith("BRAVE_PROFILE_") or key.startswith("BWC_PROFILE_")):
+        if not (key.startswith("BRAVE_PROFILE_") or key.startswith("BAA_PROFILE_")):
             continue
 
         parts = val.split("|")
