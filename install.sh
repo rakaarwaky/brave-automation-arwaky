@@ -79,20 +79,20 @@ done
 "$STANDALONE_PYTHON" -c "from modules.workspace import WorkspaceProvisioner; WorkspaceProvisioner().init_workspace('$PROJECT_ROOT')"
 echo "🔗 [install] Symlinked workspace venv: $PROJECT_ROOT/.venv -> $STANDALONE_VENV"
 
-# 9. Pastikan ~/.local/bin terdaftar di PATH
+# 9. Ensure ~/.local/bin is listed in PATH
 BASHRC="$HOME/.bashrc"
 PATH_LINE='export PATH="${HOME}/.local/bin:${PATH}"'
 if [ -f "$BASHRC" ]; then
     if ! grep -q '\.local/bin' "$BASHRC"; then
-        echo "📝 [install] Menambahkan ~/.local/bin ke PATH di ~/.bashrc..."
+        echo "📝 [install] Adding ~/.local/bin to PATH in ~/.bashrc..."
         echo -e "\n# baa (Brave Automation) CLI PATH\n$PATH_LINE" >> "$BASHRC"
     fi
 fi
 
 
 echo ""
-echo "✅ [install] Standalone XDG Installation Selesai!"
-echo "✨ Status: Installed binary di ~/.local/bin/baa terisolasi 100% dari folder Projects."
-echo "👉 Perubahan pada source code di $PROJECT_ROOT tidak akan mempengaruhi perintah 'baa' sampai './install.sh' dijalankan lagi."
-echo "👉 Cek info profil: baa --list"
-echo "👉 Re-init workspace: baa init"
+echo "✅ [install] Standalone XDG installation complete!"
+echo "✨ Status: The installed binary at ~/.local/bin/baa is fully isolated from the Projects folder."
+echo "👉 Changes to source code in $PROJECT_ROOT will not affect the 'baa' command until './install.sh' is run again."
+echo "👉 Check profile information: baa --list"
+echo "👉 Re-initialize the workspace: baa init"
