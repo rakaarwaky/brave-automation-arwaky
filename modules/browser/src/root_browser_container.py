@@ -1,0 +1,78 @@
+"""Browser Feature DI Container.
+
+Wires browser capabilities (Resolver, Selector, Executor, Connector)
+to BrowserOrchestrator and provides driver access.
+"""
+from __future__ import annotations
+
+from typing import Any
+
+from modules.browser.src.agent_browser_orchestrator import BrowserOrchestrator
+from modules.browser.src.capabilities_browser_connector import BrowserCdpConnector
+from modules.browser.src.capabilities_browser_executor import BrowserProcessExecutor
+from modules.browser.src.capabilities_browser_resolver import BrowserBinaryResolver
+from modules.browser.src.capabilities_browser_selector import BrowserPortSelector
+from modules.shared.src.contract_browser_aggregate import IBrowserAggregate
+from modules.shared.src.contract_browser_protocol import (
+    IBrowserConnectorProtocol,
+    IBrowserDriverProtocol,
+    IBrowserExecutorProtocol,
+    IBrowserResolverProtocol,
+    IBrowserSelectorProtocol,
+)
+from modules.shared.src.taxonomy_common_vo import PortNumber, ProfileName
+
+
+class BraveProcessManager(IBrowserDriverProtocol):
+    """Backward-compatible driver adapter delegating to modular capabilities."""
+
+    def __init__(self, port: PortNumber | int = 0) -> None:
+        self.port: PortNumber = PortNumber(port)
+        self._resolver: IBrowserResolverProtocol = BrowserBinaryResolver()
+        self._selector: IBrowserSelectorProtocol = BrowserPortSelector()
+        self._executor: IBrowserExecutorProtocol = BrowserProcessExecutor()
+        self._connector: IBrowserConnectorProtocol = BrowserCdpConnector()
+        self.proc: Any = None
+
+    def start(self, profile: ProfileName | str | None = None, headless: bool = False) -> Any:
+        bin_path, args = self._resolver.resolve_binary("brave")
+        if self.port <= 0:
+            self.port = self._selector.select_free_port()
+        self.proc = self._executor.execute_process(bin_path, args, self.port, profile, headless)
+        return self.proc
+
+    def stop(self) -> None:
+        if self.proc is not None:
+            self._executor.terminate_process(self.proc)
+            self.proc = None
+
+    def connect(self) -> Any:
+        return self._connector.connect_cdp(self.port)
+
+    def is_running(self) -> bool:
+        return self._executor.is_process_running(self.proc)
+
+
+class BrowserContainer:
+    """DI container wiring browser capabilities to orchestrator."""
+
+    def __init__(self, port: int = 0) -> None:
+        self.resolver: IBrowserResolverProtocol = BrowserBinaryResolver()
+        self.selector: IBrowserSelectorProtocol = BrowserPortSelector()
+        self.executor: IBrowserExecutorProtocol = BrowserProcessExecutor()
+        self.connector: IBrowserConnectorProtocol = BrowserCdpConnector()
+        self.orchestrator: IBrowserAggregate = BrowserOrchestrator(
+            resolver=self.resolver,
+            selector=self.selector,
+            executor=self.executor,
+            connector=self.connector,
+        )
+        self.driver: IBrowserDriverProtocol = BraveProcessManager(port=port)
+
+    def get_orchestrator(self) -> IBrowserAggregate:
+        """Return initialized browser domain aggregate."""
+        return self.orchestrator
+
+    def get_driver(self) -> IBrowserDriverProtocol:
+        """Return backward-compatible browser driver."""
+        return self.driver

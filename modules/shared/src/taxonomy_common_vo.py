@@ -1,0 +1,77 @@
+"""Domain value objects and type definitions for Brave Automation."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Literal, TypedDict
+
+ProfileStatus = Literal["exists", "created", "would-create"]
+BrowserKind = Literal["brave", "chrome", "chromium", "edge"]
+
+
+@dataclass(frozen=True)
+class ErrorMessage:
+    """Domain value object for error messages."""
+    value: str
+
+    def __str__(self) -> str:
+        return self.value
+
+
+@dataclass(frozen=True)
+class ErrorCode:
+    """Domain value object for machine-readable error codes."""
+    value: str
+
+    def __str__(self) -> str:
+        return self.value
+
+
+@dataclass(frozen=True)
+class ErrorHint:
+    """Domain value object for user-facing remediation hints."""
+    value: str
+
+    def __str__(self) -> str:
+        return self.value
+
+
+@dataclass(frozen=True)
+class ProfileName:
+    """Value object representing a validated browser profile name."""
+    value: str
+
+    def __str__(self) -> str:
+        return self.value
+
+
+@dataclass(frozen=True)
+class ProfileDirectory:
+    """Value object representing a browser profile directory name."""
+    value: str
+
+    def __str__(self) -> str:
+        return self.value
+
+
+class _ProfileCredsRequired(TypedDict):
+    username: str
+    password: str
+    url: str
+
+
+class ProfileCreds(_ProfileCredsRequired, total=False):
+    """Credentials parsed from one profile environment variable."""
+    totp_secret: str
+
+
+class ProfileOutcome(TypedDict):
+    """Result of ensuring one profile name against the real browser."""
+    name: str
+    dir_name: str
+    status: ProfileStatus
+
+
+class PortNumber(int):
+    """Domain value object representing a TCP port number."""
+    pass
+

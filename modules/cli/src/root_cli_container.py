@@ -1,0 +1,34 @@
+"""CLI Feature DI Container.
+
+Wires feature aggregates to CliCommandSurface.
+"""
+from __future__ import annotations
+
+from modules.cli.src.surface_cli_command import CliCommandSurface
+from modules.shared.src.contract_google_aggregate import IGoogleAggregate
+from modules.shared.src.contract_password_aggregate import IPasswordAggregate
+from modules.shared.src.contract_profile_aggregate import IProfileAggregate
+from modules.shared.src.contract_workspace_aggregate import IWorkspaceAggregate
+
+
+class CliContainer:
+    """DI container wiring CLI surface."""
+
+    def __init__(
+        self,
+        profile_aggregate: IProfileAggregate,
+        password_aggregate: IPasswordAggregate,
+        workspace_aggregate: IWorkspaceAggregate,
+        google_aggregate: IGoogleAggregate,
+    ) -> None:
+        self.surface: CliCommandSurface = CliCommandSurface(
+            profile_aggregate=profile_aggregate,
+            password_aggregate=password_aggregate,
+            workspace_aggregate=workspace_aggregate,
+            google_aggregate=google_aggregate,
+        )
+
+    def get_surface(self) -> CliCommandSurface:
+        """Return initialized CLI command surface."""
+        return self.surface
+

@@ -1,0 +1,202 @@
+"""Credential parsing and profile name validation utilities for Brave Automation.
+
+Stateless functions only.
+"""
+from __future__ import annotations
+
+import os
+import re
+from collections.abc import Mapping
+from typing import Final
+
+from modules.shared.src.taxonomy_common_error import ConfigurationError
+from modules.shared.src.taxonomy_common_vo import ProfileCreds
+
+_CONTROL_CHARS_RE: Final[re.Pattern[str]] = re.compile(r"[\x00-\x1f\x7f]")
+_MAX_PROFILE_NAME_BYTES: Final[int] = 255
+_UNSAFE_PROFILE_CHARS: Final[frozenset[str]] = frozenset('<>:"|*?')
+_RESERVED_PROFILE_DIR_NAMES: Final[frozenset[str]] = frozenset(
+    {
+        "local state",
+        "first run",
+        "singletoncookie",
+        "singletonlock",
+        "singletonsocket",
+        "lockfile",
+        "crashpad",
+        ".bwc-profile.lock",
+        ".bwc.lock",
+    }
+)
+
+
+def validate_profile_name(name: str) -> str:
+    """Return name if it is safe to use as a Chromium profile directory."""
+    if not isinstance(name, str):
+        raise ConfigurationError("Profile name must be a string.")
+
+    stripped = name.strip()
+    if not stripped:
+        raise ConfigurationError("Profile name is empty after trimming.")
+
+    if stripped.startswith("-"):
+        raise ConfigurationError(
+            f"Profile name {name!r} starts with '-' (would be parsed as a CLI flag)."
+        )
+
+    if "/" in stripped or "\\" in stripped or stripped in {".", ".."}:
+        raise ConfigurationError(
+            f"Profile name {name!r} is not a safe single directory name."
+        )
+
+    if stripped.startswith("."):
+        raise ConfigurationError(
+            f"Profile name {name!r} starts with '.' (hidden directory)."
+        )
+
+    if stripped.endswith("."):
+        raise ConfigurationError(
+            f"Profile name {name!r} ends with '.'."
+        )
+
+    if any(ch in stripped for ch in _UNSAFE_PROFILE_CHARS):
+        raise ConfigurationError(
+            f"Profile name {name!r} contains unsafe characters."
+        )
+
+    if _CONTROL_CHARS_RE.search(stripped):
+        raise ConfigurationError(
+            f"Profile name {name!r} contains control characters."
+        )
+
+    if len(stripped.encode("utf-8")) > _MAX_PROFILE_NAME_BYTES:
+        raise ConfigurationError(
+            f"Profile name {name!r} exceeds {_MAX_PROFILE_NAME_BYTES} bytes."
+        )
+
+    if stripped.lower() in _RESERVED_PROFILE_DIR_NAMES:
+        raise ConfigurationError(
+            f"Profile name {name!r} is reserved by Brave/Chromium or BWC."
+        )
+
+    return stripped
+
+
+import csv
+from pathlib import Path
+
+
+def load_profile_credentials_from_csv(
+    csv_path: Path | str = "profile.csv",
+) -> dict[str, ProfileCreds]:
+    """Parse profile credentials from profile.csv or passwords.csv."""
+    path = Path(csv_path).expanduser()
+    if not path.is_file():
+        raise ConfigurationError(f"Profile CSV file not found: {path}")
+
+    profiles: dict[str, ProfileCreds] = {}
+    with open(path, "r", encoding="utf-8-sig") as f:
+        reader = csv.DictReader(f)
+        if not reader.fieldnames:
+            raise ConfigurationError(f"Empty or headerless CSV file: {path}")
+
+        field_map = {name.strip().lower(): name for name in reader.fieldnames if name}
+
+        if "profile" in field_map and "username" in field_map and "password" in field_map:
+            prof_col = field_map["profile"]
+            user_col = field_map["username"]
+            pass_col = field_map["password"]
+            url_col = field_map.get("url")
+            totp_col = (
+                field_map.get("totp")
+                or field_map.get("2fa")
+                or field_map.get("totp_secret")
+                or field_map.get("otp")
+            )
+            for row in reader:
+                raw_prof = (row.get(prof_col) or "").strip()
+                username = (row.get(user_col) or "").strip()
+                password = row.get(pass_col) or ""
+                if not raw_prof or not username or not password:
+                    continue
+                safe_name = validate_profile_name(raw_prof)
+                entry: ProfileCreds = ProfileCreds(
+                    username=username,
+                    password=password,
+                    url=(row.get(url_col) or "").strip() if url_col else "https://accounts.google.com",
+                )
+                if totp_col and row.get(totp_col):
+                    entry["totp_secret"] = str(row[totp_col]).strip()
+                profiles[safe_name] = entry
+
+        elif "name" in field_map and "username" in field_map and "password" in field_map:
+            name_col = field_map["name"]
+            user_col = field_map["username"]
+            pass_col = field_map["password"]
+            url_col = field_map.get("url")
+            for row in reader:
+                raw_name = (row.get(name_col) or "").strip()
+                username = (row.get(user_col) or "").strip()
+                password = row.get(pass_col) or ""
+                if not raw_name or not username or not password:
+                    continue
+                match = re.search(r"\(([^)]+)\)", raw_name)
+                prof_key = match.group(1).strip() if match else raw_name
+                try:
+                    safe_name = validate_profile_name(prof_key)
+                except ConfigurationError:
+                    safe_name = prof_key
+                profiles[safe_name] = ProfileCreds(
+                    username=username,
+                    password=password,
+                    url=(row.get(url_col) or "").strip() if url_col else "https://accounts.google.com",
+                )
+        else:
+            raise ConfigurationError(
+                f"CSV must contain 'profile', 'username', and 'password' (or 'name', 'username', 'password'): {path}"
+            )
+
+    return dict(sorted(profiles.items()))
+
+
+def parse_profile_credentials(
+    environ: Mapping[str, str] | None = None,
+    csv_fallback: Path | str = "profile.csv",
+) -> dict[str, ProfileCreds]:
+    """Parse credentials from environment (legacy) with fallback to profile.csv."""
+    env = os.environ if environ is None else environ
+    profiles: dict[str, ProfileCreds] = {}
+
+    for key, val in env.items():
+        if not (key.startswith("BRAVE_PROFILE_") or key.startswith("BWC_PROFILE_")):
+            continue
+
+        parts = val.split("|")
+        if len(parts) < 3:
+            continue
+
+        name = parts[0].strip()
+        if not name:
+            continue
+
+        creds_entry: ProfileCreds = ProfileCreds(
+            username=parts[1].strip(),
+            password=parts[2],
+            url=parts[3].strip() if len(parts) > 3 else "",
+        )
+        if len(parts) > 4 and parts[4].strip():
+            creds_entry["totp_secret"] = parts[4].strip()
+        profiles[name] = creds_entry
+
+    if profiles:
+        return dict(sorted(profiles.items()))
+
+    # Automatic fallback to CSV if environ had no profiles
+    csv_file = Path(csv_fallback).expanduser()
+    if csv_file.is_file():
+        try:
+            return load_profile_credentials_from_csv(csv_file)
+        except Exception:
+            return {}
+
+    return {}
