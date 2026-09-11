@@ -271,3 +271,4 @@ def run_interactive_wizard(surface: Any) -> None:
     """Instantiate and run the interactive CLI wizard."""
     wizard = CliInteractiveWizard(surface)
     wizard.run()
+

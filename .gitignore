@@ -17,3 +17,4 @@ passwords.csv
 profile.csv
 .qwen-web/
 .agents/plan/
+.venv

@@ -158,3 +158,4 @@ def build_cli_parser(version: str = "0.3.0") -> argparse.ArgumentParser:
     )
 
     return parser
+

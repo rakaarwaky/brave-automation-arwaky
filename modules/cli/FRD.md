@@ -8,8 +8,11 @@ The CLI module serves as the primary user-facing orchestrator for `baa`. It tran
 ┌────────────────────────────────────────────────────────┐
 │                      modules/cli                       │
 ├───────────────────────────┬────────────────────────────┤
-│          main.py          │        __main__.py         │
-│     (argparse Router)     │  (`python -m modules.cli`) │
+│  surface_cli_command.py   │   surface_cli_parser.py    │
+│  (Command Surface/Router) │  (Argparse Router Builder) │
+├───────────────────────────┼────────────────────────────┤
+│ surface_cli_interactive.py│    root_cli_container.py   │
+│   (Interactive Wizard)    │       (DI Container)       │
 └───────────────────────────┴────────────────────────────┘
 ```
 
