@@ -18,8 +18,7 @@ XDG spec compliance notes:
     ``rsync`` do the right thing; ``rsync -L`` / ``tar -h`` would copy the
     user's real credentials into the archive).
 """
-from __future__ import annotations
-
+import secrets
 import shutil
 import time
 from pathlib import Path
@@ -167,7 +166,8 @@ class WorkspaceProvisioner(IWorkspaceProvisionerProtocol):
         gitignore_updated = False
         if git_ignore.exists():
             content = git_ignore.read_text(encoding="utf-8")
-            to_add = [e for e in entries if e not in content]
+            existing_lines = {line.strip() for line in content.splitlines()}
+            to_add = [e for e in entries if e not in existing_lines]
             if to_add:
                 if content and not content.endswith("\n"):
                     content += "\n"
@@ -198,16 +198,17 @@ class WorkspaceProvisioner(IWorkspaceProvisionerProtocol):
     def _stash_stale_directory(link_path: Path) -> Path:
         """
         Rename a stale regular directory out of the link slot (never delete it).
-
-        If the timestamped destination already exists from a previous run,
-        the stale directory is removed — it was already neutralized once,
-        and keeping a chain of backups would defeat the idempotency of init.
         """
         stamp = time.strftime("%Y%m%d-%H%M%S")
-        candidate = link_path.with_name(f"{link_path.name}.stale-{stamp}")
-        if candidate.exists():
-            shutil.rmtree(link_path, ignore_errors=True)
-            return candidate
+        for _ in range(10):
+            suffix = secrets.token_hex(3)
+            candidate = link_path.with_name(f"{link_path.name}.stale-{stamp}-{suffix}")
+            if not candidate.exists():
+                break
+        else:
+            candidate = link_path.with_name(
+                f"{link_path.name}.stale-{stamp}-{time.time_ns()}"
+            )
         link_path.rename(candidate)
         return candidate
 

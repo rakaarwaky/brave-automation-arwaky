@@ -210,6 +210,8 @@ class CliCommandSurface:
             csv_path=csv_file,
             profile_name=args.profile_name,
             headless=args.headless,
+            delay_between=getattr(args, "delay", 2.0),
+            persist_session=not getattr(args, "no_session", False),
         )
 
         logger.info("=" * 40)
@@ -280,6 +282,11 @@ class CliCommandSurface:
 
     def cmd_interactive(self, args: argparse.Namespace | None = None) -> None:
         """Launch interactive menu loop for brave-automation-arwaky."""
+        if not sys.stdin.isatty():
+            logger.warning(
+                "Interactive mode requires a TTY. Use 'baa --help' for non-interactive commands."
+            )
+            return
         run_interactive_wizard(self)
 
 
@@ -301,12 +308,17 @@ def set_active_surface(surface: CliCommandSurface) -> None:
     _active_surface = surface
 
 
-def main(argv: list[str] | None = None) -> None:
+def main(
+    argv: list[str] | None = None,
+    surface: CliCommandSurface | None = None,
+) -> None:
     """Main CLI router entry point."""
     signal.signal(signal.SIGINT, handle_sigint)
     signal.signal(signal.SIGTERM, handle_sigint)
 
-    surface = get_default_surface()
+    active_surface = surface or _active_surface
+    if active_surface is None:
+        active_surface = get_default_surface()
 
     try:
         from importlib.metadata import version as pkg_version
@@ -318,56 +330,60 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
 
     if args.list:
-        surface.cmd_list(args)
+        active_surface.cmd_list(args)
         return
 
     if getattr(args, "interactive", False) or args.command == "interactive":
-        surface.cmd_interactive(args)
+        active_surface.cmd_interactive(args)
         return
 
     if not args.command:
         if sys.stdin.isatty():
-            surface.cmd_interactive(args)
+            active_surface.cmd_interactive(args)
             return
         parser.print_help()
         return
 
     try:
         if args.command == "init":
-            surface.cmd_init(args)
+            active_surface.cmd_init(args)
         elif args.command == "profile":
             if args.profile_action == "list":
-                surface.cmd_profile_list(args)
+                active_surface.cmd_profile_list(args)
             elif args.profile_action == "ensure":
-                surface.cmd_profile_ensure(args)
+                active_surface.cmd_profile_ensure(args)
             else:
                 parser.print_help()
         elif args.command == "password":
             if args.password_action == "generate":
-                surface.cmd_password_generate(args)
+                active_surface.cmd_password_generate(args)
             elif args.password_action == "list":
-                surface.cmd_password_list(args)
+                active_surface.cmd_password_list(args)
             elif args.password_action == "import":
-                surface.cmd_password_import(args)
+                active_surface.cmd_password_import(args)
             else:
                 parser.print_help()
         elif args.command == "google":
             if args.google_action == "login":
-                surface.cmd_google_login(args)
+                active_surface.cmd_google_login(args)
             elif args.google_action == "logout":
-                surface.cmd_google_logout(args)
+                active_surface.cmd_google_logout(args)
             elif args.google_action == "session":
                 if args.session_action == "list":
-                    surface.cmd_google_session_list(args)
+                    active_surface.cmd_google_session_list(args)
                 elif args.session_action == "clear":
-                    surface.cmd_google_session_clear(args)
+                    active_surface.cmd_google_session_clear(args)
                 else:
                     parser.print_help()
             else:
                 parser.print_help()
     except (ConfigurationError, BraveAutomationError) as exc:
-        logger.error(str(exc))
+        code = getattr(exc, "code", None)
+        hint = getattr(exc, "hint", None)
+        logger.error("Command failed", error=str(exc), code=code, hint=hint)
         sys.exit(1)
+    except KeyboardInterrupt:
+        sys.exit(130)
     except Exception as exc:
         logger.error(f"Unexpected fatal error: {exc}")
         if os.environ.get("BAA_LOG_LEVEL", "").upper() == "DEBUG":

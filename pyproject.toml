@@ -18,8 +18,8 @@ dev = [
 ]
 
 [project.scripts]
-baa = "modules.cli:main"
-brave-automation-arwaky = "modules.cli:main"
+baa = "modules.root_baa_entry:main"
+brave-automation-arwaky = "modules.root_baa_entry:main"
 
 [tool.setuptools.packages.find]
 where = ["."]

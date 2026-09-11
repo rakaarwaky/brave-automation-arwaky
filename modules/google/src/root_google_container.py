@@ -8,6 +8,7 @@ from modules.google.src.agent_google_orchestrator import GoogleOrchestrator
 from modules.google.src.capabilities_google_login import GoogleLoginAutomation
 from modules.google.src.capabilities_google_logout import GoogleLogoutAutomation
 from modules.google.src.capabilities_google_session import GoogleSessionStorage
+from modules.shared.src.contract_browser_aggregate import IBrowserAggregate
 from modules.shared.src.contract_google_aggregate import IGoogleAggregate
 from modules.shared.src.contract_google_protocol import (
     IGoogleLoginProtocol,
@@ -19,7 +20,7 @@ from modules.shared.src.contract_google_protocol import (
 class GoogleContainer:
     """DI container wiring Google capabilities and agent orchestrator."""
 
-    def __init__(self) -> None:
+    def __init__(self, browser_aggregate: IBrowserAggregate | None = None) -> None:
         self.login_automation: IGoogleLoginProtocol = GoogleLoginAutomation()
         self.logout_automation: IGoogleLogoutProtocol = GoogleLogoutAutomation()
         self.session_storage: IGoogleSessionProtocol = GoogleSessionStorage()
@@ -27,6 +28,7 @@ class GoogleContainer:
             login_automation=self.login_automation,
             logout_automation=self.logout_automation,
             session_storage=self.session_storage,
+            browser_aggregate=browser_aggregate,
         )
 
     def get_aggregate(self) -> IGoogleAggregate:

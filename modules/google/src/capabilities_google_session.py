@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -32,6 +33,22 @@ class GoogleSessionStorage(IGoogleSessionProtocol):
         pass
 
     # ─── Block 2: Public Contract (domain protocol ONLY) ──
+    async def save_session_cookies(
+        self,
+        page: Any,
+        profile_name: str | ProfileName,
+        session_dir: Path | None = None,
+    ) -> Path | None:
+        return await save_session_cookies(page, str(profile_name), session_dir)
+
+    async def load_session_cookies(
+        self,
+        page: Any,
+        profile_name: str | ProfileName,
+        session_dir: Path | None = None,
+    ) -> bool:
+        return await load_session_cookies(page, str(profile_name), session_dir)
+
     def list_saved_sessions(
         self,
         session_dir: Path | None = None,
@@ -62,11 +79,19 @@ async def save_session_cookies(
     page: Page,
     profile_name: str,
     session_dir: Path | None = None,
-) -> Path:
+) -> Path | None:
     """Export current browser context cookies and persist them securely to disk (0600)."""
     target_path = get_session_path(profile_name, session_dir)
-    context = page.context
-    cookies = await context.cookies()
+    try:
+        context = page.context
+        cookies = await context.cookies()
+    except Exception as exc:
+        logger.warning(
+            "Could not export cookies; session not saved.",
+            profile=profile_name,
+            error=str(exc),
+        )
+        return None
 
     content = json.dumps(cookies, indent=2)
     write_private_text(target_path, content)
@@ -93,7 +118,7 @@ async def load_session_cookies(
     try:
         with open(session_file, "r", encoding="utf-8") as f:
             cookies = json.load(f)
-    except (OSError, json.JSONDecodeError) as exc:
+    except (OSError, json.JSONDecodeError, UnicodeDecodeError, ValueError) as exc:
         logger.warning(
             "Failed to read session cookies file; ignoring.",
             profile=profile_name,
@@ -104,12 +129,26 @@ async def load_session_cookies(
     if not isinstance(cookies, list) or not cookies:
         return False
 
+    # Filter out expired cookies if timestamp is present
+    valid_cookies: list[dict[str, Any]] = []
+    now_ts = time.time()
+    for c in cookies:
+        if not isinstance(c, dict):
+            continue
+        expires = c.get("expires")
+        if isinstance(expires, (int, float)) and 0 < expires < now_ts:
+            continue
+        valid_cookies.append(c)
+
+    if not valid_cookies:
+        return False
+
     try:
-        await page.context.add_cookies(cookies)
+        await page.context.add_cookies(valid_cookies)
         logger.info(
             "Restored session cookies",
             profile=profile_name,
-            cookie_count=len(cookies),
+            cookie_count=len(valid_cookies),
         )
         return True
     except Exception as exc:

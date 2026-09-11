@@ -5,10 +5,16 @@ Manages interactive terminal menus, dynamic input prompts, and action dispatch.
 from __future__ import annotations
 
 import argparse
+from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 from typing import Any
 
 from modules.shared.src.taxonomy_common_constant import SUPPORTED_BROWSERS
+from modules.shared.src.taxonomy_common_error import (
+    BraveAutomationError,
+    ConfigurationError,
+)
 from modules.shared.src.utility_common_logger import logger
 
 
@@ -42,43 +48,78 @@ class CliInteractiveWizard:
         except (EOFError, KeyboardInterrupt):
             raise _MenuExit from None
 
+    def _prompt_browser(self, message: str, default: str = "brave") -> str:
+        """Prompt for a supported browser and warn on invalid input."""
+        raw = self._prompt(message, default).strip().lower()
+        if raw not in SUPPORTED_BROWSERS:
+            logger.warning(
+                "Unsupported browser selection; falling back to default",
+                provided=raw,
+                default=default,
+            )
+            return default
+        return raw
+
+    def _prompt_float(self, message: str, default: float) -> float:
+        """Prompt for a numeric value and warn on invalid input."""
+        raw = self._prompt(message, str(default)).strip()
+        try:
+            return float(raw)
+        except ValueError:
+            logger.warning(
+                "Invalid numeric input; falling back to default",
+                provided=raw,
+                default=default,
+            )
+            return default
+
     def _pause(self) -> None:
         """Pause until user presses Enter."""
         try:
-            input("\nTekan [Enter] untuk melanjutkan...")
+            input("\nPress [Enter] to continue...")
         except (EOFError, KeyboardInterrupt):
             pass
+
+    def _run_action(self, action: Callable[[], None]) -> None:
+        """Execute an action and display user-friendly error details."""
+        try:
+            action()
+        except (ConfigurationError, BraveAutomationError) as exc:
+            code = getattr(exc, "code", None)
+            hint = getattr(exc, "hint", None)
+            logger.error("Action failed", error=str(exc), code=code, hint=hint)
+        except Exception as exc:  # noqa: BLE001 - Interactive top-level runner catches all unexpected errors to prevent shell crash
+            logger.error(f"Unexpected error: {exc}")
+        self._pause()
 
     def _interactive_profile_menu(self) -> None:
         """Submenu for profile management."""
         while True:
-            print("\n--- Manajemen Profil ---")
-            print("  1. List Profiles (Bandingkan Local State & profile.csv)")
-            print("  2. Ensure / Buat Profil (Buat profil dari profile.csv)")
-            print("  0. Kembali ke Menu Utama")
-            choice = self._prompt("Pilih aksi", "1")
+            print("\n--- Profile Management ---")
+            print("  1. List Profiles (Compare Local State & profile.csv)")
+            print("  2. Ensure / Create Profiles (Create profiles from profile.csv)")
+            print("  0. Back to Main Menu")
+            choice = self._prompt("Choose action", "1")
             if choice == "0":
                 break
             if choice == "1":
-                csv_path = self._prompt("Path ke profile.csv", "profile.csv")
-                browser = self._prompt("Target browser (brave/chrome/edge/chromium)", "brave")
-                if browser not in SUPPORTED_BROWSERS:
-                    browser = "brave"
+                csv_path = self._prompt("Path to profile.csv", "profile.csv")
+                browser = self._prompt_browser(
+                    "Target browser (brave/chrome/edge/chromium)", "brave"
+                )
                 args = argparse.Namespace(csv=csv_path, browser=browser)
-                try:
-                    self._surface.cmd_profile_list(args)
-                except Exception as exc:
-                    logger.error(f"Error: {exc}")
-                self._pause()
+                self._run_action(partial(self._surface.cmd_profile_list, args))
             elif choice == "2":
-                csv_path = self._prompt("Path ke profile.csv", "profile.csv")
-                browser = self._prompt("Target browser (brave/chrome/edge/chromium)", "brave")
-                if browser not in SUPPORTED_BROWSERS:
-                    browser = "brave"
-                names_raw = self._prompt("Nama profil spesifik (kosongkan untuk semua di CSV)", "")
+                csv_path = self._prompt("Path to profile.csv", "profile.csv")
+                browser = self._prompt_browser(
+                    "Target browser (brave/chrome/edge/chromium)", "brave"
+                )
+                names_raw = self._prompt(
+                    "Specific profile names (leave empty for all CSV entries)", ""
+                )
                 names = names_raw.split() if names_raw else []
-                dry_run = self._prompt_bool("Dry run (simulasi)?", False)
-                force_yes = self._prompt_bool("Force / Lewati prompt keamanan?", False)
+                dry_run = self._prompt_bool("Dry run (simulation)?", False)
+                force_yes = self._prompt_bool("Force / Skip safety prompt?", False)
                 args = argparse.Namespace(
                     csv=csv_path,
                     browser=browser,
@@ -86,76 +127,56 @@ class CliInteractiveWizard:
                     dry_run=dry_run,
                     yes=force_yes,
                 )
-                try:
-                    self._surface.cmd_profile_ensure(args)
-                except Exception as exc:
-                    logger.error(f"Error: {exc}")
-                self._pause()
+                self._run_action(partial(self._surface.cmd_profile_ensure, args))
             else:
-                print("Pilihan tidak valid.")
+                print("Invalid choice.")
 
     def _interactive_password_menu(self) -> None:
         """Submenu for password management."""
         while True:
-            print("\n--- Manajemen Password ---")
+            print("\n--- Password Management ---")
             print("  1. Generate Password CSVs (Chromium native format)")
-            print("  2. List Credentials (Tampilkan kredensial di profile.csv)")
-            print("  3. Import & Inspect Password CSV (Validasi passwords.csv)")
-            print("  0. Kembali ke Menu Utama")
-            choice = self._prompt("Pilih aksi", "1")
+            print("  2. List Credentials (Show credentials from profile.csv)")
+            print("  3. Import & Inspect Password CSV (Validate passwords.csv)")
+            print("  0. Back to Main Menu")
+            choice = self._prompt("Choose action", "1")
             if choice == "0":
                 break
             if choice == "1":
-                csv_path = self._prompt("Path ke profile.csv", "profile.csv")
-                all_dir = self._prompt("Direktori all_passwords.csv", "password_manager")
-                prof_dir = self._prompt("Direktori per-profile CSV", "profile_passwords")
+                csv_path = self._prompt("Path to profile.csv", "profile.csv")
+                all_dir = self._prompt("Directory for all_passwords.csv", "password_manager")
+                prof_dir = self._prompt("Directory for per-profile CSVs", "profile_passwords")
                 args = argparse.Namespace(csv=csv_path, all_dir=all_dir, profile_dir=prof_dir)
-                try:
-                    self._surface.cmd_password_generate(args)
-                except Exception as exc:
-                    logger.error(f"Error: {exc}")
-                self._pause()
+                self._run_action(partial(self._surface.cmd_password_generate, args))
             elif choice == "2":
-                csv_path = self._prompt("Path ke profile.csv atau passwords.csv", "profile.csv")
+                csv_path = self._prompt("Path to profile.csv or passwords.csv", "profile.csv")
                 args = argparse.Namespace(csv=csv_path)
-                try:
-                    self._surface.cmd_password_list(args)
-                except Exception as exc:
-                    logger.error(f"Error: {exc}")
-                self._pause()
+                self._run_action(partial(self._surface.cmd_password_list, args))
             elif choice == "3":
-                csv_path = self._prompt("Path ke passwords.csv", "passwords.csv")
+                csv_path = self._prompt("Path to passwords.csv", "passwords.csv")
                 args = argparse.Namespace(csv=csv_path)
-                try:
-                    self._surface.cmd_password_import(args)
-                except Exception as exc:
-                    logger.error(f"Error: {exc}")
-                self._pause()
+                self._run_action(partial(self._surface.cmd_password_import, args))
             else:
-                print("Pilihan tidak valid.")
+                print("Invalid choice.")
 
     def _interactive_google_menu(self) -> None:
         """Submenu for Google automation."""
         while True:
             print("\n--- Google Automation ---")
-            print("  1. Google Login (Login otomatis dari profile.csv)")
-            print("  2. Google Logout (Logout profil tertentu)")
-            print("  3. List Saved Sessions (Tampilkan sesi tersimpan)")
-            print("  4. Clear Saved Sessions (Hapus cookie sesi)")
-            print("  0. Kembali ke Menu Utama")
-            choice = self._prompt("Pilih aksi", "1")
+            print("  1. Google Login (Automate login from profile.csv)")
+            print("  2. Google Logout (Log out a specific profile)")
+            print("  3. List Saved Sessions (Show saved sessions)")
+            print("  4. Clear Saved Sessions (Delete session cookies)")
+            print("  0. Back to Main Menu")
+            choice = self._prompt("Choose action", "1")
             if choice == "0":
                 break
             if choice == "1":
-                csv_path = self._prompt("Path ke profile.csv", "profile.csv")
-                prof_name = self._prompt("Profil target spesifik (kosongkan untuk semua)", "")
-                headless = self._prompt_bool("Headless mode (tanpa GUI browser)?", False)
-                delay_str = self._prompt("Delay antar profil dalam detik", "2.0")
-                no_session = self._prompt_bool("Jangan simpan sesi cookies?", False)
-                try:
-                    delay = float(delay_str)
-                except ValueError:
-                    delay = 2.0
+                csv_path = self._prompt("Path to profile.csv", "profile.csv")
+                prof_name = self._prompt("Specific target profile (leave empty for all)", "")
+                headless = self._prompt_bool("Headless mode (without browser GUI)?", False)
+                delay = self._prompt_float("Delay between profiles in seconds", 2.0)
+                no_session = self._prompt_bool("Do not save session cookies?", False)
                 args = argparse.Namespace(
                     csv=csv_path,
                     profile_name=prof_name or None,
@@ -163,78 +184,58 @@ class CliInteractiveWizard:
                     delay=delay,
                     no_session=no_session,
                 )
-                try:
-                    self._surface.cmd_google_login(args)
-                except Exception as exc:
-                    logger.error(f"Error: {exc}")
-                self._pause()
+                self._run_action(partial(self._surface.cmd_google_login, args))
             elif choice == "2":
-                prof_name = self._prompt("Nama profil yang ingin di-logout", "")
+                prof_name = self._prompt("Profile name to log out", "")
                 if not prof_name:
-                    print("Nama profil wajib diisi untuk logout.")
+                    print("Profile name is required for logout.")
                     continue
-                headless = self._prompt_bool("Headless mode (tanpa GUI browser)?", False)
+                headless = self._prompt_bool("Headless mode (without browser GUI)?", False)
                 args = argparse.Namespace(profile_name=prof_name, headless=headless)
-                try:
-                    self._surface.cmd_google_logout(args)
-                except Exception as exc:
-                    logger.error(f"Error: {exc}")
-                self._pause()
+                self._run_action(partial(self._surface.cmd_google_logout, args))
             elif choice == "3":
                 args = argparse.Namespace()
-                try:
-                    self._surface.cmd_google_session_list(args)
-                except Exception as exc:
-                    logger.error(f"Error: {exc}")
-                self._pause()
+                self._run_action(partial(self._surface.cmd_google_session_list, args))
             elif choice == "4":
-                prof_name = self._prompt("Profil tertentu yang dihapus (kosongkan untuk semua)", "")
-                yes = self._prompt_bool("Konfirmasi hapus sesi?", False)
+                prof_name = self._prompt("Specific profile to clear (leave empty for all)", "")
+                yes = self._prompt_bool("Confirm session deletion?", False)
                 args = argparse.Namespace(profile_name=prof_name or None, yes=yes)
-                try:
-                    self._surface.cmd_google_session_clear(args)
-                except Exception as exc:
-                    logger.error(f"Error: {exc}")
-                self._pause()
+                self._run_action(partial(self._surface.cmd_google_session_clear, args))
             else:
-                print("Pilihan tidak valid.")
+                print("Invalid choice.")
 
     def _interactive_workspace_menu(self) -> None:
         """Submenu for workspace initialization."""
-        target_dir = self._prompt("Direktori target workspace", ".")
+        target_dir = self._prompt("Target workspace directory", ".")
         args = argparse.Namespace(target_dir=Path(target_dir).expanduser())
-        try:
-            self._surface.cmd_init(args)
-        except Exception as exc:
-            logger.error(f"Error: {exc}")
-        self._pause()
+        self._run_action(partial(self._surface.cmd_init, args))
 
     def run(self) -> None:
         """Run interactive loop."""
         print("=" * 60)
         print("  Brave Profile & Password Manager Automation (baa)")
-        print("  Mode Interaktif")
+        print("  Interactive Mode")
         print("=" * 60)
 
         while True:
-            print("\n[Menu Utama]")
-            print("  1. Manajemen Profil (List & Ensure Profiles)")
-            print("  2. Manajemen Password (Generate & Validate CSV)")
+            print("\n[Main Menu]")
+            print("  1. Profile Management (List & Ensure Profiles)")
+            print("  2. Password Management (Generate & Validate CSV)")
             print("  3. Google Automation (Login, Logout & Sessions)")
-            print("  4. Inisialisasi Workspace (baa init)")
-            print("  5. Deteksi Cepat Profil Browser (baa --list)")
-            print("  6. Petunjuk / Bantuan CLI")
-            print("  0. Keluar")
+            print("  4. Workspace Initialization (baa init)")
+            print("  5. Quick Browser Profile Detection (baa --list)")
+            print("  6. CLI Instructions / Help")
+            print("  0. Exit")
 
             try:
-                choice = self._prompt("Pilih menu [0-6]", "1")
+                choice = self._prompt("Choose menu [0-6]", "1")
             except _MenuExit:
-                print("\nKeluar dari mode interaktif.")
+                print("\nExiting interactive mode.")
                 break
 
             try:
                 if choice in ("0", "q", "exit"):
-                    print("Terima kasih telah menggunakan baa!")
+                    print("Thank you for using baa!")
                     break
                 if choice == "1":
                     self._interactive_profile_menu()
@@ -245,30 +246,28 @@ class CliInteractiveWizard:
                 elif choice == "4":
                     self._interactive_workspace_menu()
                 elif choice == "5":
-                    self._surface.cmd_list(argparse.Namespace())
-                    self._pause()
+                    self._run_action(lambda: self._surface.cmd_list(argparse.Namespace()))
                 elif choice == "6":
-                    print("\nPetunjuk Perintah CLI baa:")
-                    print("  baa --list                         : Deteksi profil Brave pada sistem")
-                    print("  baa init [--dir PATH]              : Inisialisasi workspace & symlink XDG")
-                    print("  baa profile list [--csv PATH]      : Bandingkan profil sistem & profile.csv")
-                    print("  baa profile ensure [--csv PATH]    : Buat profil dari profile.csv")
-                    print("  baa password generate [--csv PATH] : Ekspor CSV password format Chromium")
-                    print("  baa password list [--csv PATH]     : Tampilkan kredensial yang terdaftar")
-                    print("  baa password import [--csv PATH]   : Validasi file CSV password Chromium")
-                    print("  baa google login [--csv PATH]      : Otomatisasi Google login")
-                    print("  baa google logout --profile NAME   : Otomatisasi Google logout")
-                    print("  baa google session list|clear      : Kelola cookie sesi Google")
-                    print("  baa interactive (atau baa -i)      : Buka menu interaktif ini")
+                    print("\nbaa CLI Command Instructions:")
+                    print("  baa --list                         : Detect Brave profiles on the system")
+                    print("  baa init [--dir PATH]              : Initialize workspace & XDG symlinks")
+                    print("  baa profile list [--csv PATH]      : Compare system profiles & profile.csv")
+                    print("  baa profile ensure [--csv PATH]    : Create profiles from profile.csv")
+                    print("  baa password generate [--csv PATH] : Export Chromium-format password CSVs")
+                    print("  baa password list [--csv PATH]     : Show registered credentials")
+                    print("  baa password import [--csv PATH]   : Validate Chromium password CSV files")
+                    print("  baa google login [--csv PATH]      : Automate Google login")
+                    print("  baa google logout --profile NAME   : Automate Google logout")
+                    print("  baa google session list|clear      : Manage Google session cookies")
+                    print("  baa interactive (or baa -i)        : Open this interactive menu")
                     self._pause()
                 else:
-                    print("Pilihan tidak valid, silakan masukkan angka 0-6.")
+                    print("Invalid choice. Enter a number from 0 to 6.")
             except _MenuExit:
-                print("\nKembali ke menu utama.")
+                print("\nReturning to the main menu.")
 
 
 def run_interactive_wizard(surface: Any) -> None:
     """Instantiate and run the interactive CLI wizard."""
     wizard = CliInteractiveWizard(surface)
     wizard.run()
-

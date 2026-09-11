@@ -48,6 +48,26 @@ class IGoogleSessionProtocol(ABC):
     """Protocol contract for Google session cookies storage and management."""
 
     @abstractmethod
+    async def save_session_cookies(
+        self,
+        page: Any,
+        profile_name: str | ProfileName,
+        session_dir: Path | None = None,
+    ) -> Path | None:
+        """Persist session cookies from the browser context."""
+        ...
+
+    @abstractmethod
+    async def load_session_cookies(
+        self,
+        page: Any,
+        profile_name: str | ProfileName,
+        session_dir: Path | None = None,
+    ) -> bool:
+        """Restore persisted session cookies into the browser context."""
+        ...
+
+    @abstractmethod
     def list_saved_sessions(
         self,
         session_dir: Path | None = None,

@@ -111,12 +111,18 @@ def logout_profile(
     session_dir: Path | None = None,
 ) -> dict[str, Any]:
     """Synchronous entry point for single profile Google logout."""
-    return asyncio.run(
-        logout_profile_async(
-            profile_name=profile_name,
-            headless=headless,
-            timeout_ms=timeout_ms,
-            user_data_dir=user_data_dir,
-            session_dir=session_dir,
-        )
+    coro = logout_profile_async(
+        profile_name=profile_name,
+        headless=headless,
+        timeout_ms=timeout_ms,
+        user_data_dir=user_data_dir,
+        session_dir=session_dir,
     )
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        return asyncio.run(coro)
+
+    import concurrent.futures
+    with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+        return pool.submit(asyncio.run, coro).result()

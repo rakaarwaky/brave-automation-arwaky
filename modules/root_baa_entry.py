@@ -23,7 +23,7 @@ class ApplicationContainer:
         self.browser = BrowserContainer()
         self.profile = ProfileContainer()
         self.password = PasswordContainer()
-        self.google = GoogleContainer()
+        self.google = GoogleContainer(browser_aggregate=self.browser.get_orchestrator())
         self.cli = CliContainer(
             profile_aggregate=self.profile.get_aggregate(),
             password_aggregate=self.password.get_aggregate(),
@@ -42,9 +42,9 @@ def create_cli_surface() -> CliCommandSurface:
 
 def main(argv: list[str] | None = None) -> None:
     """Application CLI entry point."""
-    create_cli_surface()
+    surface = create_cli_surface()
     from modules.cli.src.surface_cli_command import main as surface_main
-    surface_main(argv)
+    surface_main(argv, surface=surface)
 
 
 if __name__ == "__main__":

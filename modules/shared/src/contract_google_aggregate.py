@@ -18,6 +18,8 @@ class IGoogleAggregate(ABC):
         profile_name: str | None = None,
         timeout_ms: int = 30000,
         headless: bool = False,
+        delay_between: float = 2.0,
+        persist_session: bool = True,
     ) -> list[dict[str, Any]]:
         """Run Google login automation."""
         ...

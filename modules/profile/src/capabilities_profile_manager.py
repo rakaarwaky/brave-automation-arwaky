@@ -17,7 +17,10 @@ except ImportError:
     fcntl = None
 
 from modules.shared.src.contract_profile_protocol import IProfileManagerProtocol
-from modules.shared.src.taxonomy_common_error import BraveBrowserError
+from modules.shared.src.taxonomy_common_error import (
+    BraveBrowserError,
+    ConfigurationError,
+)
 from modules.shared.src.taxonomy_common_vo import ProfileName, ProfileOutcome
 from modules.shared.src.utility_common_fs import (
     ensure_private_dir,
@@ -170,63 +173,74 @@ def _create_profiles_batch(user_data_dir: Path, names: list[str]) -> None:
         profile_block["profiles_order"] = order
 
     ls_path = local_state_path(user_data_dir)
-    _backup_local_state(ls_path)
+    backup_path = _backup_local_state(ls_path)
 
-    now = time.time()
-    created_count = 0
+    created_dirs: list[Path] = []
+    try:
+        now = time.time()
+        created_count = 0
 
-    for name in names:
-        dir_path = user_data_dir / name
-        if dir_path.is_symlink():
-            raise BraveBrowserError(f"Refusing to provision symlinked profile directory: {dir_path}")
-        ensure_private_dir(dir_path)
+        for name in names:
+            dir_path = user_data_dir / name
+            if dir_path.is_symlink():
+                raise BraveBrowserError(f"Refusing to provision symlinked profile directory: {dir_path}")
+            if not dir_path.exists():
+                created_dirs.append(dir_path)
+            ensure_private_dir(dir_path)
 
-        preferences = dir_path / "Preferences"
-        if preferences.is_symlink():
-            raise BraveBrowserError(f"Refusing to write Preferences through symlink: {preferences}")
-        if not preferences.exists():
-            prefs = {
-                "profile": {
-                    "name": name,
-                    "avatar_index": 26,
-                    "creation_time": _creation_time_us(),
-                    "exit_type": "Normal",
-                    "managed": False,
-                    "using_default_name": False,
+            preferences = dir_path / "Preferences"
+            if preferences.is_symlink():
+                raise BraveBrowserError(f"Refusing to write Preferences through symlink: {preferences}")
+            if not preferences.exists():
+                prefs = {
+                    "profile": {
+                        "name": name,
+                        "avatar_index": 26,
+                        "creation_time": _creation_time_us(),
+                        "exit_type": "Normal",
+                        "managed": False,
+                        "using_default_name": False,
+                    }
                 }
+                write_private_text(preferences, json.dumps(prefs, separators=(",", ":")))
+
+            info_cache[name] = {
+                "name": name,
+                "active_time": now,
+                "metrics_bucket_index": bucket,
+                "background_apps": False,
+                "force_signin_profile_locked": False,
+                "gaia_id": "",
+                "managed_user_id": "",
+                "user_name": "",
+                "is_using_default_avatar": True,
+                "is_using_default_name": False,
             }
-            write_private_text(preferences, json.dumps(prefs, separators=(",", ":")))
+            bucket += 1
 
-        info_cache[name] = {
-            "name": name,
-            "active_time": now,
-            "metrics_bucket_index": bucket,
-            "background_apps": False,
-            "force_signin_profile_locked": False,
-            "gaia_id": "",
-            "managed_user_id": "",
-            "user_name": "",
-            "is_using_default_avatar": True,
-            "is_using_default_name": False,
-        }
-        bucket += 1
+            if name not in order:
+                order.append(name)
+            created_count += 1
 
-        if name not in order:
-            order.append(name)
-        created_count += 1
+        metrics["next_bucket_index"] = bucket
+        created = profile_block.get("profiles_created")
+        if isinstance(created, int):
+            profile_block["profiles_created"] = created + created_count
 
-    metrics["next_bucket_index"] = bucket
-    created = profile_block.get("profiles_created")
-    if isinstance(created, int):
-        profile_block["profiles_created"] = created + created_count
-
-    _write_local_state(ls_path, state)
+        _write_local_state(ls_path, state)
+    except Exception:
+        for d in created_dirs:
+            with contextlib.suppress(OSError):
+                shutil.rmtree(d)
+        if backup_path and backup_path.exists():
+            with contextlib.suppress(OSError):
+                shutil.copy2(backup_path, ls_path)
+        raise
 
 
 def _create_profile(user_data_dir: Path, name: str) -> None:
     """Register name with Brave and seed its Preferences (single-profile wrapper)."""
     _create_profiles_batch(user_data_dir, [name])
-
 
 
 def ensure_profiles(
@@ -240,10 +254,11 @@ def ensure_profiles(
     if names is None:
         target_csv = csv_path or "profile.csv"
         csv_file = Path(target_csv).expanduser()
-        if csv_file.is_file():
-            names = list(load_profile_credentials_from_csv(csv_file).keys())
-        else:
-            names = []
+        if not csv_file.is_file():
+            raise ConfigurationError(
+                f"Profile CSV file not found: {csv_file}. Run 'baa init' to create a template or specify profile names."
+            )
+        names = list(load_profile_credentials_from_csv(csv_file).keys())
     if not names:
         return []
 

@@ -29,6 +29,7 @@ from modules.shared.src.utility_profile_discovery import (
     brave_user_data_dir,
     discover_profiles,
     display_name_index,
+    resolve_profile_dir,
 )
 
 GOOGLE_SIGNIN_URL: Final[str] = "https://accounts.google.com"
@@ -59,26 +60,6 @@ class GoogleLoginAutomation(IGoogleLoginProtocol):
     # ─── Block 3: Dunder Methods, Factories & Helpers ─────
     def __repr__(self) -> str:
         return "GoogleLoginAutomation()"
-
-
-def resolve_profile_dir(profile_name: str, user_data_dir: Path | None = None) -> str:
-    """Map a profile name to its actual Chromium profile directory name."""
-    base = Path(user_data_dir) if user_data_dir else brave_user_data_dir()
-    info_cache = discover_profiles(base)
-
-    if profile_name in info_cache:
-        return profile_name
-
-    lowered = profile_name.lower()
-    for dir_name in info_cache:
-        if dir_name.lower() == lowered:
-            return dir_name
-
-    d_index = display_name_index(info_cache)
-    if lowered in d_index:
-        return d_index[lowered]
-
-    return profile_name
 
 
 def load_profiles_from_csv(csv_path: Path | str) -> list[dict[str, str]]:
@@ -424,19 +405,25 @@ def login_profile(
     persist_session: bool = True,
 ) -> dict[str, Any]:
     """Synchronous entry point for single profile Google login."""
-    return asyncio.run(
-        login_profile_async(
-            profile_name=profile_name,
-            username=username,
-            password=password,
-            headless=headless,
-            timeout_ms=timeout_ms,
-            user_data_dir=user_data_dir,
-            totp_secret=totp_secret,
-            session_dir=session_dir,
-            persist_session=persist_session,
-        )
+    coro = login_profile_async(
+        profile_name=profile_name,
+        username=username,
+        password=password,
+        headless=headless,
+        timeout_ms=timeout_ms,
+        user_data_dir=user_data_dir,
+        totp_secret=totp_secret,
+        session_dir=session_dir,
+        persist_session=persist_session,
     )
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        return asyncio.run(coro)
+
+    import concurrent.futures
+    with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+        return pool.submit(asyncio.run, coro).result()
 
 
 def login_all_profiles_from_csv(
