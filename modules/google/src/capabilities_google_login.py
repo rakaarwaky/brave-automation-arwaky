@@ -29,7 +29,6 @@ from modules.shared.src.utility_profile_discovery import (
     brave_user_data_dir,
     discover_profiles,
     display_name_index,
-    resolve_profile_dir,
 )
 
 GOOGLE_SIGNIN_URL: Final[str] = "https://accounts.google.com"
@@ -62,7 +61,24 @@ class GoogleLoginAutomation(IGoogleLoginProtocol):
         return "GoogleLoginAutomation()"
 
 
+def resolve_profile_dir(profile_name: str, user_data_dir: Path | None = None) -> str:
+    """Map a profile name to its actual Chromium profile directory name."""
+    base = Path(user_data_dir) if user_data_dir else brave_user_data_dir()
+    info_cache = discover_profiles(base)
 
+    if profile_name in info_cache:
+        return profile_name
+
+    lowered = profile_name.lower()
+    for dir_name in info_cache:
+        if dir_name.lower() == lowered:
+            return dir_name
+
+    d_index = display_name_index(info_cache)
+    if lowered in d_index:
+        return d_index[lowered]
+
+    return profile_name
 
 
 def load_profiles_from_csv(csv_path: Path | str) -> list[dict[str, str]]:

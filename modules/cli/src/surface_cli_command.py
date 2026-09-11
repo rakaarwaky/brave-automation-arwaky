@@ -7,6 +7,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import importlib
+import os
 import signal
 import sys
 import traceback
@@ -171,18 +172,15 @@ class CliCommandSurface:
             return
         logger.info(f"Configured Credentials ({len(creds)}):")
         for name, c in creds.items():
-            masked_pwd = c["password"][:2] + "****" if len(c["password"]) > 2 else "****"
-            logger.info("Account", profile=name, username=c["username"], password=masked_pwd, url=c["url"])
+            logger.info("Account", profile=name, username=c["username"], password="********", url=c["url"])
 
     def cmd_password_import(self, args: argparse.Namespace) -> None:
         """Validate and inspect Chromium password CSV file (e.g. passwords.csv)."""
-        pwd_mod = importlib.import_module("modules.password")
         csv_file = Path(args.csv).expanduser()
-        creds = pwd_mod.import_password_csv(csv_file)
+        creds = self._password.import_password_csv(csv_file)
         logger.info(f"Successfully validated password CSV: {csv_file} ({len(creds)} entries)")
         for name, c in creds.items():
-            masked_pwd = c["password"][:2] + "****" if len(c["password"]) > 2 else "****"
-            logger.info("Account", name=name, username=c["username"], password=masked_pwd, url=c["url"])
+            logger.info("Account", name=name, username=c["username"], password="********", url=c["url"])
 
     def cmd_init(self, args: argparse.Namespace) -> None:
         """CLI command handler for workspace initialization with XDG symlinks."""
@@ -195,8 +193,6 @@ class CliCommandSurface:
 
     def cmd_google_login(self, args: argparse.Namespace) -> None:
         """Execute automated Google login using credentials from profile.csv."""
-        google_mod = importlib.import_module("modules.google")
-
         csv_file = Path(args.csv).expanduser()
         if not csv_file.is_file():
             raise ConfigurationError(f"CSV file not found: {csv_file}")
@@ -204,13 +200,10 @@ class CliCommandSurface:
         profiles_filter = [args.profile_name] if args.profile_name else None
         logger.info("Executing Google login automation", csv=str(csv_file), filter=profiles_filter)
 
-        persist = not getattr(args, "no_session", False)
-        outcomes = google_mod.login_all_profiles_from_csv(
+        outcomes = self._google.login(
             csv_path=csv_file,
-            profile_filter=profiles_filter,
+            profile_name=args.profile_name,
             headless=args.headless,
-            delay_between=args.delay,
-            persist_session=persist,
         )
 
         logger.info("=" * 40)
@@ -222,21 +215,18 @@ class CliCommandSurface:
 
     def cmd_google_logout(self, args: argparse.Namespace) -> None:
         """Execute automated Google logout for a specified profile."""
-        google_mod = importlib.import_module("modules.google")
         prof_name = getattr(args, "profile_name", None) or getattr(args, "profile_name_pos", None)
         if not prof_name:
-            logger.error("Profile name is required for logout.")
-            return
+            raise ConfigurationError("Profile name is required for logout. Usage: baa google logout --profile <NAME>")
 
         logger.info("Executing Google logout", profile=prof_name)
-        res = google_mod.logout_profile(profile_name=prof_name, headless=args.headless)
+        res = self._google.logout(profile_name=prof_name, headless=args.headless)
         status = res.get("status", "unknown").upper()
         logger.info(f"Logout result for '{prof_name}': {status} - {res.get('message')}")
 
     def cmd_google_session_list(self, args: argparse.Namespace) -> None:
         """List saved Google session cookies across profiles."""
-        google_mod = importlib.import_module("modules.google")
-        sessions = google_mod.list_saved_sessions()
+        sessions = self._google.list_sessions()
         if not sessions:
             logger.info("No saved Google session cookies found.")
             return
@@ -252,19 +242,33 @@ class CliCommandSurface:
 
     def cmd_google_session_clear(self, args: argparse.Namespace) -> None:
         """Clear saved Google session cookies."""
-        google_mod = importlib.import_module("modules.google")
         prof_name = getattr(args, "profile_name", None) or getattr(args, "profile_name_pos", None)
         if prof_name:
-            cleared = google_mod.clear_session_cookies(prof_name)
+            cleared = self._google.clear_session(prof_name)
             if cleared:
                 logger.info(f"Cleared session cookies for '{prof_name}'.")
             else:
                 logger.info(f"No saved session cookies found for '{prof_name}'.")
         else:
-            sessions = google_mod.list_saved_sessions()
+            sessions = self._google.list_sessions()
+            if not sessions:
+                logger.info("No saved Google session cookies found.")
+                return
+
+            assume_yes = getattr(args, "yes", False)
+            if not assume_yes:
+                try:
+                    answer = input(f"Clear {len(sessions)} saved session(s)? [y/N] ").strip().lower()
+                except (EOFError, KeyboardInterrupt):
+                    logger.info("Aborted. No sessions were cleared.")
+                    return
+                if answer not in ("y", "yes"):
+                    logger.info("Aborted. No sessions were cleared.")
+                    return
+
             count = 0
             for s in sessions:
-                if google_mod.clear_session_cookies(s["profile"]):
+                if self._google.clear_session(s["profile"]):
                     count += 1
             logger.info(f"Cleared {count} saved session(s).")
 
@@ -289,12 +293,22 @@ def set_active_surface(surface: CliCommandSurface) -> None:
 
 def main(argv: list[str] | None = None) -> None:
     """Main CLI router entry point."""
+    signal.signal(signal.SIGINT, handle_sigint)
+    signal.signal(signal.SIGTERM, handle_sigint)
+
     surface = get_default_surface()
+
+    try:
+        from importlib.metadata import version as pkg_version
+        __version__ = pkg_version("brave-automation-arwaky")
+    except Exception:
+        __version__ = "0.3.0"
 
     parser = argparse.ArgumentParser(
         prog="baa",
         description="Brave Profile & Native Password Manager Automation",
     )
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     parser.add_argument("--list", action="store_true", help="List all detected Brave profiles")
     sub = parser.add_subparsers(dest="command")
 
@@ -400,6 +414,12 @@ def main(argv: list[str] | None = None) -> None:
     g_clear = g_sess_sub.add_parser("clear", help="Clear saved session cookies")
     g_clear.add_argument("--profile", dest="profile_name", default=None, help="Specific profile session to clear (default: all)")
     g_clear.add_argument("profile_name_pos", nargs="?", default=None, help="Profile to clear (default: all)")
+    g_clear.add_argument(
+        "-y",
+        "--yes",
+        action="store_true",
+        help="Proceed without confirmation prompt when clearing all sessions",
+    )
 
     args = parser.parse_args(argv)
 
@@ -449,5 +469,8 @@ def main(argv: list[str] | None = None) -> None:
         sys.exit(1)
     except Exception as exc:
         logger.error(f"Unexpected fatal error: {exc}")
-        traceback.print_exc()
+        if os.environ.get("BAA_LOG_LEVEL", "").upper() == "DEBUG":
+            traceback.print_exc()
+        else:
+            logger.info("Run with BAA_LOG_LEVEL=DEBUG for full traceback.")
         sys.exit(2)

@@ -21,6 +21,12 @@ class TestCLICommands:
                 main()
             assert exc.value.code == 0
 
+    def test_cli_version(self) -> None:
+        with patch("sys.argv", ["baa", "--version"]):
+            with pytest.raises(SystemExit) as exc:
+                main()
+            assert exc.value.code == 0
+
     def test_cli_no_args(self) -> None:
         with patch("sys.argv", ["baa"]):
             # Prints help and returns cleanly

@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import os
 import re
+import warnings
 from collections.abc import Mapping
 from typing import Final
 
@@ -162,7 +163,19 @@ def load_profile_credentials_from_csv(
 def parse_profile_credentials(
     environ: Mapping[str, str] | None = None,
 ) -> dict[str, ProfileCreds]:
-    """Parse BAA_PROFILE_<N> and BRAVE_PROFILE_<N> credentials from environment."""
+    """Parse BAA_PROFILE_<N> and BRAVE_PROFILE_<N> credentials from environment.
+
+    .. deprecated::
+        Environment variable based profile credential configuration is out of
+        scope per PRD. Use load_profile_credentials_from_csv instead.
+    """
+    warnings.warn(
+        "parse_profile_credentials is deprecated. "
+        "Environment-variable credentials are out of scope per PRD. "
+        "Use load_profile_credentials_from_csv instead.",
+        DeprecationWarning,
+        stacklevel=2,
+    )
     env = os.environ if environ is None else environ
     profiles: dict[str, ProfileCreds] = {}
 

@@ -158,12 +158,12 @@ def setup_logger(name: str = "baa") -> Any:
     # Console handler
     console_handler = logging.StreamHandler(sys.stdout)
     console_handler.setFormatter(console_formatter)
-    console_handler._baa_owned = True  # type: ignore[attr-defined]
+    setattr(console_handler, "_baa_owned", True)
     root_logger.addHandler(console_handler)
 
     # XDG State File handler (opens lazily, owner-only permissions, rotating)
     file_handler = _create_lazy_file_handler(file_formatter)
-    file_handler._baa_owned = True  # type: ignore[attr-defined]
+    setattr(file_handler, "_baa_owned", True)
     root_logger.addHandler(file_handler)
 
     structlog.configure(

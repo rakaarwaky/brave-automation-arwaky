@@ -125,10 +125,10 @@ class WorkspaceProvisioner(IWorkspaceProvisionerProtocol):
 
         # Step 3: Provision profile.csv template if missing (private 0600)
         profile_csv_dest = target_path / "profile.csv"
-        if not profile_csv_dest.exists():
+        profile_csv_created = not profile_csv_dest.exists()
+        if profile_csv_created:
             write_private_text(profile_csv_dest, _PROFILE_CSV_TEMPLATE)
         ensure_private_file(profile_csv_dest)
-
 
         # Step 4: Add ignored entries to .gitignore
         git_ignore = target_path / ".gitignore"
@@ -142,6 +142,7 @@ class WorkspaceProvisioner(IWorkspaceProvisionerProtocol):
             "password_manager/",
             "profile_passwords/",
         ]
+        gitignore_updated = False
         if git_ignore.exists():
             content = git_ignore.read_text(encoding="utf-8")
             to_add = [e for e in entries if e not in content]
@@ -151,8 +152,10 @@ class WorkspaceProvisioner(IWorkspaceProvisionerProtocol):
                 for entry in to_add:
                     content += f"{entry}\n"
                 git_ignore.write_text(content, encoding="utf-8")
+                gitignore_updated = True
         else:
             git_ignore.write_text("\n".join(entries) + "\n", encoding="utf-8")
+            gitignore_updated = True
 
         return {
             "target_dir": str(target_path),
@@ -164,6 +167,8 @@ class WorkspaceProvisioner(IWorkspaceProvisionerProtocol):
                 "cache": str(XDG_CACHE_HOME),
             },
             "symlinks": created_links,
+            "profile_csv_created": profile_csv_created,
+            "gitignore_updated": gitignore_updated,
         }
 
     @staticmethod
