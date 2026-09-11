@@ -170,13 +170,16 @@ def export_password_csvs(
     """Generate and export Chromium-standard password CSV files from profile credentials."""
     if creds is not None:
         credentials = creds
+    elif csv_path is not None:
+        credentials = load_profile_credentials_from_csv(csv_path)
     else:
-        target_csv = csv_path or "profile.csv"
-        csv_file = Path(target_csv).expanduser()
-        if csv_file.is_file():
-            credentials = load_profile_credentials_from_csv(csv_file)
+        env_creds = parse_profile_credentials()
+        if env_creds:
+            credentials = env_creds
+        elif Path("profile.csv").is_file():
+            credentials = load_profile_credentials_from_csv("profile.csv")
         else:
-            credentials = parse_profile_credentials()
+            raise ConfigurationError("No profile credentials found to generate password CSV.")
 
     if not credentials:
         raise ConfigurationError("No profile credentials found to generate password CSV.")

@@ -232,3 +232,41 @@ class TestPasswordCSVImport:
         assert imported["Google"]["username"] == "user+test@gmail.com"
         assert imported["Google"]["password"] == 'P@ssw0rd!,"#%^&*()_+{}:"<>?~`🚀🔑'
 
+    def test_export_passwords_from_csv_path(self, tmp_path: Path) -> None:
+        csv_file = tmp_path / "custom_profile.csv"
+        csv_file.write_text(
+            "no,profile,username,password\n"
+            "1,arwaky01,test1@gmail.com,pass123\n"
+            "2,arwaky02,test2@gmail.com,pass456\n",
+            encoding="utf-8",
+        )
+        all_dir = tmp_path / "all_dir"
+        profile_dir = tmp_path / "profile_dir"
+        res = export_password_csvs(
+            csv_path=csv_file,
+            output_all_dir=all_dir,
+            output_profile_dir=profile_dir,
+        )
+        assert res["total_accounts"] == 2
+        assert (all_dir / "all_passwords.csv").is_file()
+        assert (profile_dir / "arwaky01.csv").is_file()
+        assert (profile_dir / "arwaky02.csv").is_file()
+
+    def test_load_profile_credentials_from_csv_types(self, tmp_path: Path) -> None:
+        from modules.shared import load_profile_credentials_from_csv
+
+        # 1. profile.csv format
+        f1 = tmp_path / "prof.csv"
+        f1.write_text("no,profile,username,password\n1,p1,u1@gmail.com,secret\n", encoding="utf-8")
+        creds1 = load_profile_credentials_from_csv(f1)
+        assert "p1" in creds1
+        assert creds1["p1"]["username"] == "u1@gmail.com"
+
+        # 2. passwords.csv format
+        f2 = tmp_path / "pwd.csv"
+        f2.write_text("name,url,username,password,note\nGoogle (p2),https://accounts.google.com,u2@gmail.com,pass2,\n", encoding="utf-8")
+        creds2 = load_profile_credentials_from_csv(f2)
+        assert "p2" in creds2
+        assert creds2["p2"]["username"] == "u2@gmail.com"
+
+

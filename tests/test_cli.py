@@ -116,3 +116,52 @@ class TestCLICommands:
             with patch("sys.argv", ["bwc", "profile", "list", "--browser", "chrome"]):
                 main()
 
+    def test_cli_password_import(self, tmp_path: Path) -> None:
+        csv_file = tmp_path / "passwords.csv"
+        csv_file.write_text("name,url,username,password,note\nGoogle,https://accounts.google.com,u@gmail.com,p,\n")
+        with patch("sys.argv", ["bwc", "password", "import", "--csv", str(csv_file)]):
+            main()
+
+    def test_cli_profile_list_with_csv(self, tmp_path: Path) -> None:
+        user_data = tmp_path / "user_data"
+        user_data.mkdir()
+        csv_file = tmp_path / "profile.csv"
+        csv_file.write_text("no,profile,username,password\n1,p1,u1@gmail.com,secret1\n")
+        with patch.dict(os.environ, {"BWC_BRAVE_USER_DATA_DIR": str(user_data)}):
+            with patch("sys.argv", ["bwc", "profile", "list", "--csv", str(csv_file)]):
+                main()
+
+    def test_cli_profile_ensure_with_csv(self, tmp_path: Path) -> None:
+        user_data = tmp_path / "user_data"
+        user_data.mkdir()
+        csv_file = tmp_path / "profile.csv"
+        csv_file.write_text("no,profile,username,password\n1,p1,u1@gmail.com,secret1\n")
+        with patch.dict(os.environ, {"BWC_BRAVE_USER_DATA_DIR": str(user_data)}):
+            with patch("sys.argv", ["bwc", "profile", "ensure", "--csv", str(csv_file), "--dry-run"]):
+                main()
+
+    def test_cli_password_generate_with_csv(self, tmp_path: Path) -> None:
+        csv_file = tmp_path / "profile.csv"
+        csv_file.write_text("no,profile,username,password\n1,p1,u1@gmail.com,secret1\n")
+        all_dir = tmp_path / "all_csv"
+        prof_dir = tmp_path / "prof_csv"
+        with patch(
+            "sys.argv",
+            [
+                "bwc",
+                "password",
+                "generate",
+                "--csv",
+                str(csv_file),
+                "--all-dir",
+                str(all_dir),
+                "--profile-dir",
+                str(prof_dir),
+            ],
+        ):
+            main()
+
+        assert (all_dir / "all_passwords.csv").is_file()
+        assert (prof_dir / "p1.csv").is_file()
+
+

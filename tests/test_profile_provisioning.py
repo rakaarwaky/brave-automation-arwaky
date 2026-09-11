@@ -316,6 +316,21 @@ class TestEnsureProfiles:
             fcntl.flock(fd, fcntl.LOCK_UN)
             os.close(fd)
 
+    def test_ensure_profiles_from_csv(self, tmp_path: Path) -> None:
+        user_data = tmp_path / "user_data"
+        user_data.mkdir()
+        csv_file = tmp_path / "custom.csv"
+        csv_file.write_text("no,profile,username,password\n1,csv_user,u@gmail.com,p\n", encoding="utf-8")
+
+        outcomes = ensure_profiles(
+            user_data_dir=user_data,
+            csv_path=csv_file,
+            assume_not_running=True,
+        )
+        assert len(outcomes) == 1
+        assert outcomes[0]["name"] == "csv_user"
+        assert outcomes[0]["status"] == "created"
+
     def test_discover_profiles(self, tmp_path: Path) -> None:
         user_data = tmp_path / "user_data"
         user_data.mkdir()

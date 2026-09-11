@@ -90,12 +90,17 @@ class CliCommandSurface:
             display = info[folder].get("name", folder)
             logger.info("Mapping", folder=folder, display_name=display)
 
-        csv_path = getattr(args, "csv", "profile.csv")
-        csv_file = Path(csv_path).expanduser() if csv_path else Path("profile.csv")
-        if csv_file.is_file():
+        csv_path = getattr(args, "csv", None)
+        if csv_path:
+            csv_file = Path(csv_path).expanduser()
             wanted = load_profile_credentials_from_csv(csv_file)
         else:
-            wanted = parse_profile_credentials()
+            env_creds = parse_profile_credentials()
+            if env_creds:
+                wanted = env_creds
+            else:
+                csv_file = Path("profile.csv")
+                wanted = load_profile_credentials_from_csv(csv_file) if csv_file.is_file() else {}
 
         if not wanted:
             logger.info("No profile variables defined in CSV or environment.")
@@ -113,23 +118,31 @@ class CliCommandSurface:
             logger.info("Configured profile", name=name, brave_profile=hit)
         if missing:
             logger.warning(f"{len(missing)} profile(s) not created yet: {', '.join(missing)}")
-            logger.info(f"Run: bwc profile ensure --csv {csv_file}")
+            logger.info(f"Run: bwc profile ensure --csv {csv_path or 'profile.csv'}")
 
     def cmd_profile_ensure(self, args: argparse.Namespace) -> None:
         """Create any Brave profile that profile.csv lacks."""
         browser = getattr(args, "browser", "brave")
         base = browser_user_data_dir(browser)
         names = list(args.names) if args.names else None
-        csv_path = getattr(args, "csv", "profile.csv")
+        csv_path = getattr(args, "csv", None)
         if names is None:
-            csv_file = Path(csv_path).expanduser() if csv_path else Path("profile.csv")
-            if csv_file.is_file():
+            if csv_path:
+                csv_file = Path(csv_path).expanduser()
                 names = list(load_profile_credentials_from_csv(csv_file).keys())
             else:
-                names = list(parse_profile_credentials().keys())
+                env_creds = parse_profile_credentials()
+                if env_creds:
+                    names = list(env_creds.keys())
+                else:
+                    csv_file = Path("profile.csv")
+                    if csv_file.is_file():
+                        names = list(load_profile_credentials_from_csv(csv_file).keys())
+                    else:
+                        names = []
         if not names:
             raise ConfigurationError(
-                f"No profile entries found. Provide {csv_path} or pass names explicitly."
+                f"No profile entries found. Provide {csv_path or 'profile.csv'} or pass names explicitly."
             )
         logger.info(f"Ensuring {browser.title()} profiles", user_data_dir=str(base), requested=len(names))
         outcomes = self._profile.ensure_profiles(
@@ -153,7 +166,7 @@ class CliCommandSurface:
 
     def cmd_password_generate(self, args: argparse.Namespace) -> None:
         """Generate CSV files for Brave Password Manager from profile.csv."""
-        csv_path = getattr(args, "csv", "profile.csv")
+        csv_path = getattr(args, "csv", None)
         res = self._password.export_passwords(
             csv_path=csv_path,
             output_all_dir=args.all_dir,
@@ -165,7 +178,7 @@ class CliCommandSurface:
 
     def cmd_password_list(self, args: argparse.Namespace) -> None:
         """List all configured profile passwords from profile.csv or passwords.csv."""
-        csv_path = getattr(args, "csv", "profile.csv")
+        csv_path = getattr(args, "csv", None)
         creds = self._password.list_credentials(csv_path=csv_path)
         if not creds:
             logger.info("No profile credentials found in CSV or environment.")
@@ -308,19 +321,29 @@ def main(argv: list[str] | None = None) -> None:
 
     prof = sub.add_parser("profile", help="Manage browser profiles")
     prof_sub = prof.add_subparsers(dest="profile_action")
-    list_cmd = prof_sub.add_parser("list", help="Show browser profiles and which env names are missing")
+    list_cmd = prof_sub.add_parser("list", help="Show browser profiles and which profile.csv entries are missing")
+    list_cmd.add_argument(
+        "--csv",
+        default=None,
+        help="Path to profile.csv (default: profile.csv)",
+    )
     list_cmd.add_argument(
         "--browser",
         choices=SUPPORTED_BROWSERS,
         default="brave",
         help=f"Target browser (default: brave; choices: {', '.join(SUPPORTED_BROWSERS)})",
     )
-    ensure_cmd = prof_sub.add_parser("ensure", help="Create missing Brave profiles")
+    ensure_cmd = prof_sub.add_parser("ensure", help="Create missing Brave profiles from profile.csv")
     ensure_cmd.add_argument(
         "names",
         nargs="*",
         default=[],
-        help="Profile names to ensure (defaults to all BWC_PROFILE_* in .env)",
+        help="Profile names to ensure (defaults to profile.csv entries)",
+    )
+    ensure_cmd.add_argument(
+        "--csv",
+        default=None,
+        help="Path to profile.csv (default: profile.csv)",
     )
     ensure_cmd.add_argument(
         "--browser",
@@ -342,8 +365,18 @@ def main(argv: list[str] | None = None) -> None:
 
     pwd = sub.add_parser("password", help="Manage browser passwords")
     pwd_sub = pwd.add_subparsers(dest="password_action")
-    pwd_sub.add_parser("list", help="List configured profile logins from .env")
-    gen_cmd = pwd_sub.add_parser("generate", help="Export native Chromium password CSV files")
+    pwd_list = pwd_sub.add_parser("list", help="List configured credentials from profile.csv or passwords.csv")
+    pwd_list.add_argument(
+        "--csv",
+        default=None,
+        help="Path to profile.csv or passwords.csv (default: profile.csv)",
+    )
+    gen_cmd = pwd_sub.add_parser("generate", help="Export native Chromium password CSV files from profile.csv")
+    gen_cmd.add_argument(
+        "--csv",
+        default=None,
+        help="Path to profile.csv (default: profile.csv)",
+    )
     gen_cmd.add_argument(
         "--all-dir",
         default="password_manager",
@@ -353,6 +386,12 @@ def main(argv: list[str] | None = None) -> None:
         "--profile-dir",
         default="profile_passwords",
         help="Directory for per-profile CSVs (default: profile_passwords)",
+    )
+    import_cmd = pwd_sub.add_parser("import", help="Validate and inspect Chromium password CSV file")
+    import_cmd.add_argument(
+        "--csv",
+        default="passwords.csv",
+        help="Path to passwords.csv (default: passwords.csv)",
     )
 
     google_p = sub.add_parser("google", help="Google login & logout automation")
@@ -401,6 +440,8 @@ def main(argv: list[str] | None = None) -> None:
                 surface.cmd_password_generate(args)
             elif args.password_action == "list":
                 surface.cmd_password_list(args)
+            elif args.password_action == "import":
+                surface.cmd_password_import(args)
             else:
                 pwd.print_help()
         elif args.command == "google":

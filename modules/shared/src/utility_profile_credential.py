@@ -161,9 +161,8 @@ def load_profile_credentials_from_csv(
 
 def parse_profile_credentials(
     environ: Mapping[str, str] | None = None,
-    csv_fallback: Path | str = "profile.csv",
 ) -> dict[str, ProfileCreds]:
-    """Parse credentials from environment (legacy) with fallback to profile.csv."""
+    """Parse BWC_PROFILE_<N> and BRAVE_PROFILE_<N> credentials from environment."""
     env = os.environ if environ is None else environ
     profiles: dict[str, ProfileCreds] = {}
 
@@ -188,15 +187,4 @@ def parse_profile_credentials(
             creds_entry["totp_secret"] = parts[4].strip()
         profiles[name] = creds_entry
 
-    if profiles:
-        return dict(sorted(profiles.items()))
-
-    # Automatic fallback to CSV if environ had no profiles
-    csv_file = Path(csv_fallback).expanduser()
-    if csv_file.is_file():
-        try:
-            return load_profile_credentials_from_csv(csv_file)
-        except Exception:
-            return {}
-
-    return {}
+    return dict(sorted(profiles.items()))
