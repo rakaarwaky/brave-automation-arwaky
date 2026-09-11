@@ -12,19 +12,6 @@ from modules.shared.src.taxonomy_common_vo import PortNumber
 from modules.shared.src.utility_common_logger import logger
 
 
-def find_free_port(start_port: PortNumber | int = 9222) -> PortNumber:
-    """Scan ports starting from base port until an available TCP port is bound."""
-    for port in range(int(start_port), int(start_port) + 100):
-        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-            try:
-                s.bind(("127.0.0.1", port))
-                return PortNumber(port)
-            except OSError:
-                continue
-    raise BraveBrowserError(f"Could not find an available TCP port in range {start_port}-{int(start_port) + 100}.")
-
-
 # ─── Block 1: Class Definition & Constructor ──────────────
 class BrowserPortSelector(IBrowserSelectorProtocol):
     """Capability implementing dynamic remote debugging port allocation."""
@@ -43,3 +30,16 @@ class BrowserPortSelector(IBrowserSelectorProtocol):
     # ─── Block 3: Dunder Methods, Factories & Helpers ─────
     def __repr__(self) -> str:
         return f"BrowserPortSelector(default_start={self._default_start})"
+
+
+def find_free_port(start_port: PortNumber | int = 9222) -> PortNumber:
+    """Scan ports starting from base port until an available TCP port is bound."""
+    for port in range(int(start_port), int(start_port) + 100):
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            try:
+                s.bind(("127.0.0.1", port))
+                return PortNumber(port)
+            except OSError:
+                continue
+    raise BraveBrowserError(f"Could not find an available TCP port in range {start_port}-{int(start_port) + 100}.")

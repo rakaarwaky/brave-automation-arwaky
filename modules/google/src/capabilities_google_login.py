@@ -34,6 +34,35 @@ from modules.shared.src.utility_profile_discovery import (
 GOOGLE_SIGNIN_URL: Final[str] = "https://accounts.google.com"
 
 
+
+
+# ─── Block 1: Class Definition & Constructor ──────────────
+class GoogleLoginAutomation(IGoogleLoginProtocol):
+    """Capability implementing Google login automation."""
+
+    def __init__(self) -> None:
+        pass
+
+    # ─── Block 2: Public Contract (domain protocol ONLY) ──
+    async def login_google(
+        self,
+        page: Any,
+        creds: Mapping[str, str],
+        timeout_ms: int = 30000,
+    ) -> dict[str, Any]:
+        return await login_google(page=page, creds=creds, timeout_ms=timeout_ms)
+
+    def load_profiles_from_csv(
+        self,
+        csv_path: Path | str,
+    ) -> list[dict[str, str]]:
+        return load_profiles_from_csv(csv_path)
+
+    # ─── Block 3: Dunder Methods, Factories & Helpers ─────
+    def __repr__(self) -> str:
+        return "GoogleLoginAutomation()"
+
+
 def resolve_profile_dir(profile_name: str, user_data_dir: Path | None = None) -> str:
     """Map a profile name to its actual Chromium profile directory name."""
     base = Path(user_data_dir) if user_data_dir else brave_user_data_dir()
@@ -329,32 +358,6 @@ async def login_google(
         "message": f"Login navigation ended at URL: {page.url}",
     }
 
-
-# ─── Block 1: Class Definition & Constructor ──────────────
-class GoogleLoginAutomation(IGoogleLoginProtocol):
-    """Capability implementing Google login automation."""
-
-    def __init__(self) -> None:
-        pass
-
-    # ─── Block 2: Public Contract (domain protocol ONLY) ──
-    async def login_google(
-        self,
-        page: Any,
-        creds: Mapping[str, str],
-        timeout_ms: int = 30000,
-    ) -> dict[str, Any]:
-        return await login_google(page=page, creds=creds, timeout_ms=timeout_ms)
-
-    def load_profiles_from_csv(
-        self,
-        csv_path: Path | str,
-    ) -> list[dict[str, str]]:
-        return load_profiles_from_csv(csv_path)
-
-    # ─── Block 3: Dunder Methods, Factories & Helpers ─────
-    def __repr__(self) -> str:
-        return "GoogleLoginAutomation()"
 
 
 

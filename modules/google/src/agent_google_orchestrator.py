@@ -40,16 +40,22 @@ class GoogleOrchestrator(IGoogleAggregate):
         self,
         csv_path: Path | str | None = None,
         profile_name: str | None = None,
-        timeout_ms: int = 45000,
+        timeout_ms: int = 30000,
         headless: bool = False,
     ) -> list[dict[str, Any]]:
-        """Run Google login automation."""
+        """Run Google login automation by delegating to capability automation."""
+        from modules.google.src.capabilities_google_login import (
+            login_all_profiles_from_csv,
+        )
+
         target_csv = csv_path or "profile.csv"
-        profiles = self._login.load_profiles_from_csv(target_csv)
-        if profile_name:
-            allowed = {profile_name.strip().lower()}
-            profiles = [p for p in profiles if p["profile"].lower() in allowed]
-        return [{"profile": p["profile"], "username": p["username"], "status": "scheduled"} for p in profiles]
+        profile_filter = [profile_name] if profile_name else None
+        return login_all_profiles_from_csv(
+            csv_path=target_csv,
+            profile_filter=profile_filter,
+            headless=headless,
+            timeout_ms=timeout_ms,
+        )
 
     def logout(
         self,
@@ -57,13 +63,14 @@ class GoogleOrchestrator(IGoogleAggregate):
         timeout_ms: int = 20000,
         headless: bool = False,
     ) -> dict[str, Any]:
-        """Run Google logout automation."""
-        cleared = self._session.clear_session_cookies(profile_name)
-        return {
-            "profile": profile_name,
-            "status": "success",
-            "session_cleared": cleared,
-        }
+        """Run Google logout automation (browser sign-out + cookie purge)."""
+        from modules.google.src.capabilities_google_logout import logout_profile
+
+        return logout_profile(
+            profile_name=profile_name,
+            headless=headless,
+            timeout_ms=timeout_ms,
+        )
 
     def list_sessions(self) -> list[dict[str, Any]]:
         """List active saved sessions."""

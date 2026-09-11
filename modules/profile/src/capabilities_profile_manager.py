@@ -40,6 +40,36 @@ from modules.shared.src.utility_profile_guard import brave_is_running
 _CHROME_EPOCH_SHIFT_SECONDS: Final[float] = 11_644_473_600.0  # 1601-01-01 -> unix epoch
 
 
+# ─── Block 1: Class Definition & Constructor ──────────────
+class ProfileManager(IProfileManagerProtocol):
+    """Capability implementing browser profile provisioning and Local State mutation."""
+
+    def __init__(self) -> None:
+        pass
+
+    # ─── Block 2: Public Contract (domain protocol ONLY) ──
+    def ensure_profiles(
+        self,
+        names: list[ProfileName | str] | None = None,
+        user_data_dir: Path | None = None,
+        dry_run: bool = False,
+        assume_not_running: bool = False,
+        csv_path: Path | str | None = None,
+    ) -> list[ProfileOutcome]:
+        clean_names = [str(n) for n in names] if names is not None else None
+        return ensure_profiles(
+            names=clean_names,
+            user_data_dir=user_data_dir,
+            dry_run=dry_run,
+            assume_not_running=assume_not_running,
+            csv_path=csv_path,
+        )
+
+    # ─── Block 3: Dunder Methods, Factories & Helpers ─────
+    def __repr__(self) -> str:
+        return "ProfileManager()"
+
+
 def _creation_time_us() -> int:
     """Chrome-epoch (1601-01-01) microseconds, as stored in profile.creation_time."""
     return int((time.time() + _CHROME_EPOCH_SHIFT_SECONDS) * 1_000_000)
@@ -196,36 +226,6 @@ def _create_profiles_batch(user_data_dir: Path, names: list[str]) -> None:
 def _create_profile(user_data_dir: Path, name: str) -> None:
     """Register name with Brave and seed its Preferences (single-profile wrapper)."""
     _create_profiles_batch(user_data_dir, [name])
-
-
-# ─── Block 1: Class Definition & Constructor ──────────────
-class ProfileManager(IProfileManagerProtocol):
-    """Capability implementing browser profile provisioning and Local State mutation."""
-
-    def __init__(self) -> None:
-        pass
-
-    # ─── Block 2: Public Contract (domain protocol ONLY) ──
-    def ensure_profiles(
-        self,
-        names: list[ProfileName | str] | None = None,
-        user_data_dir: Path | None = None,
-        dry_run: bool = False,
-        assume_not_running: bool = False,
-        csv_path: Path | str | None = None,
-    ) -> list[ProfileOutcome]:
-        clean_names = [str(n) for n in names] if names is not None else None
-        return ensure_profiles(
-            names=clean_names,
-            user_data_dir=user_data_dir,
-            dry_run=dry_run,
-            assume_not_running=assume_not_running,
-            csv_path=csv_path,
-        )
-
-    # ─── Block 3: Dunder Methods, Factories & Helpers ─────
-    def __repr__(self) -> str:
-        return "ProfileManager()"
 
 
 

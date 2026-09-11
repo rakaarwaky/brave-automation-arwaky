@@ -1,8 +1,10 @@
 """Native Brave Password Manager CSV Exporter Capability."""
 from __future__ import annotations
 
+import contextlib
 import csv
 import os
+import tempfile
 import warnings
 from collections.abc import Mapping
 from pathlib import Path
@@ -22,6 +24,40 @@ _CSV_HEADER = ["name", "url", "username", "password", "note"]
 _DEFAULT_URL = "https://accounts.google.com"
 
 
+# ─── Block 1: Class Definition & Constructor ──────────────
+class PasswordExporter(IPasswordExporterProtocol):
+    """Capability implementing native password manager CSV export."""
+
+    def __init__(self) -> None:
+        pass
+
+    # ─── Block 2: Public Contract (domain protocol ONLY) ──
+    def export_password_csvs(
+        self,
+        creds: Mapping[str, ProfileCreds] | None = None,
+        output_all_dir: Path | str = "password_manager",
+        output_profile_dir: Path | str = "profile_passwords",
+        csv_path: Path | str | None = None,
+    ) -> dict[str, Any]:
+        return export_password_csvs(
+            creds=creds,
+            output_all_dir=output_all_dir,
+            output_profile_dir=output_profile_dir,
+            csv_path=csv_path,
+        )
+
+    def generate_password_csvs(
+        self,
+        *args: Any,
+        **kwargs: Any,
+    ) -> dict[str, Any]:
+        return generate_password_csvs(*args, **kwargs)
+
+    # ─── Block 3: Dunder Methods, Factories & Helpers ─────
+    def __repr__(self) -> str:
+        return "PasswordExporter()"
+
+
 def _resolve_url(raw_url: str | None, profile_name: str) -> str:
     """Resolve login URL with validation and fallback to Google Accounts."""
     cleaned = (raw_url or "").strip()
@@ -38,19 +74,19 @@ def _resolve_url(raw_url: str | None, profile_name: str) -> str:
 
 
 def _atomic_write_csv(target_path: Path, rows: list[list[str]]) -> None:
-    """Write CSV atomically with 0600 mode from inception using temp file and replace."""
+    """Write CSV atomically with 0600 mode from inception using mkstemp and replace."""
     parent_dir = target_path.parent
     ensure_private_dir(parent_dir)
 
     tmp_path: Path | None = None
     fd: int | None = None
     try:
-        fd = os.open(
-            str(parent_dir / f".tmp_{target_path.name}"),
-            os.O_WRONLY | os.O_CREAT | os.O_TRUNC,
-            0o600,
+        fd, tmp_name = tempfile.mkstemp(
+            prefix=f".{target_path.name}.",
+            suffix=".tmp",
+            dir=str(parent_dir),
         )
-        tmp_path = parent_dir / f".tmp_{target_path.name}"
+        tmp_path = Path(tmp_name)
         with os.fdopen(fd, "w", newline="", encoding="utf-8") as f:
             fd = None
             writer = csv.writer(f)
@@ -58,16 +94,15 @@ def _atomic_write_csv(target_path: Path, rows: list[list[str]]) -> None:
             f.flush()
             os.fsync(f.fileno())
 
+        os.chmod(tmp_path, 0o600)
         os.replace(str(tmp_path), str(target_path))
         tmp_path = None
     finally:
         if fd is not None:
             os.close(fd)
         if tmp_path is not None and tmp_path.exists():
-            try:
+            with contextlib.suppress(OSError):
                 tmp_path.unlink()
-            except OSError:
-                pass
 
 
 def _write_consolidated_csv(
@@ -125,40 +160,6 @@ def _write_per_profile_csvs(
     return per_profile_paths
 
 
-# ─── Block 1: Class Definition & Constructor ──────────────
-class PasswordExporter(IPasswordExporterProtocol):
-    """Capability implementing native password manager CSV export."""
-
-    def __init__(self) -> None:
-        pass
-
-    # ─── Block 2: Public Contract (domain protocol ONLY) ──
-    def export_password_csvs(
-        self,
-        creds: Mapping[str, ProfileCreds] | None = None,
-        output_all_dir: Path | str = "password_manager",
-        output_profile_dir: Path | str = "profile_passwords",
-        csv_path: Path | str | None = None,
-    ) -> dict[str, Any]:
-        return export_password_csvs(
-            creds=creds,
-            output_all_dir=output_all_dir,
-            output_profile_dir=output_profile_dir,
-            csv_path=csv_path,
-        )
-
-    def generate_password_csvs(
-        self,
-        *args: Any,
-        **kwargs: Any,
-    ) -> dict[str, Any]:
-        return generate_password_csvs(*args, **kwargs)
-
-    # ─── Block 3: Dunder Methods, Factories & Helpers ─────
-    def __repr__(self) -> str:
-        return "PasswordExporter()"
-
-
 
 def export_password_csvs(
     creds: Mapping[str, ProfileCreds] | None = None,
@@ -190,19 +191,28 @@ def export_password_csvs(
     ensure_private_dir(profile_dir)
 
     all_csv_path = all_dir / "all_passwords.csv"
-    _write_consolidated_csv(credentials, all_csv_path)
-    per_profile_paths = _write_per_profile_csvs(credentials, profile_dir)
+    try:
+        _write_consolidated_csv(credentials, all_csv_path)
+        per_profile_paths = _write_per_profile_csvs(credentials, profile_dir)
+    except Exception:
+        with contextlib.suppress(OSError):
+            if all_csv_path.exists():
+                all_csv_path.unlink()
+        raise
 
     logger.info(
         "Generated Brave password CSV files",
         total_accounts=len(per_profile_paths),
+        total_profiles=len(per_profile_paths),
         all_csv=str(all_csv_path),
         profiles_dir=str(profile_dir),
     )
 
     return {
         "total_accounts": len(per_profile_paths),
+        "total_profiles": len(per_profile_paths),
         "consolidated_csv": str(all_csv_path),
+        "all_passwords_csv": str(all_csv_path),
         "profile_csvs": per_profile_paths,
     }
 

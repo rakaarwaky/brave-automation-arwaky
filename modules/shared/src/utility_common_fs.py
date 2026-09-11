@@ -116,7 +116,12 @@ def copy_private_file(src: Path, dst: Path) -> Path:
         raise FileNotFoundError(f"Source file does not exist: {src}")
 
     ensure_private_dir(dst.parent)
-    src_fd = os.open(src, os.O_RDONLY)
+    src_flags = os.O_RDONLY | _O_NOFOLLOW
+    try:
+        src_fd = os.open(src, src_flags)
+    except OSError as exc:
+        raise OSError(f"Refusing to copy through symlink source: {src}") from exc
+
     try:
         dst_flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | _O_NOFOLLOW
         dst_fd = os.open(dst, dst_flags, _FILE_MODE)

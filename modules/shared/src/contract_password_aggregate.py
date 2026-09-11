@@ -31,3 +31,11 @@ class IPasswordAggregate(ABC):
     ) -> dict[str, ProfileCreds]:
         """List configured credentials from profile.csv or environment."""
         ...
+
+    @abstractmethod
+    def import_password_csv(
+        self,
+        csv_path: Path | str,
+    ) -> dict[str, ProfileCreds]:
+        """Import and parse a Chromium password CSV file."""
+        ...

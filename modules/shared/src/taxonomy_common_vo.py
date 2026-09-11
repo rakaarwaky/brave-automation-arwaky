@@ -72,6 +72,10 @@ class ProfileOutcome(TypedDict):
 
 
 class PortNumber(int):
-    """Domain value object representing a TCP port number."""
-    pass
+    """Domain value object representing a TCP port number (0-65535)."""
+
+    def __new__(cls, value: int) -> "PortNumber":
+        if not (0 <= value <= 65535):
+            raise ValueError(f"PortNumber must be between 0 and 65535, got {value}")
+        return super().__new__(cls, value)
 

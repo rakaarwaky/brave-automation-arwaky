@@ -26,8 +26,13 @@ _STANDARD_BROWSER_FLAGS: Final[list[str]] = [
 class BrowserProcessExecutor(IBrowserExecutorProtocol):
     """Capability implementing browser process lifecycle execution."""
 
-    def __init__(self, readiness_timeout_seconds: int = 60) -> None:
+    def __init__(
+        self,
+        readiness_timeout_seconds: int = 60,
+        poll_interval_seconds: float = 0.2,
+    ) -> None:
         self._timeout_seconds = readiness_timeout_seconds
+        self._poll_interval = poll_interval_seconds
 
     # ─── Block 2: Public Contract (domain protocol ONLY) ──
     def execute_process(
@@ -53,27 +58,47 @@ class BrowserProcessExecutor(IBrowserExecutorProtocol):
 
         logger.info("Executing browser process", binary=binary, port=port, profile=prof_name, headless=headless)
         try:
-            proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
         except FileNotFoundError as exc:
             raise BraveBrowserError(f"Browser executable not found: {binary}") from exc
         except Exception as exc:
             raise BraveBrowserError(f"Failed to spawn browser process: {exc}") from exc
 
-        # Poll endpoint for readiness
-        attempts = max(1, self._timeout_seconds // 2)
+        # Poll endpoint for readiness (200ms per attempt)
+        attempts = max(1, int(self._timeout_seconds / self._poll_interval))
         endpoint = f"http://127.0.0.1:{port}/json/version"
+        last_exc: Exception | None = None
+
         for i in range(attempts):
-            time.sleep(2)
+            if proc.poll() is not None:
+                stderr_out = ""
+                if proc.stderr:
+                    try:
+                        stderr_out = proc.stderr.read().decode(errors="replace")
+                    except Exception:
+                        pass
+                raise BraveBrowserError(
+                    f"Browser process exited prematurely with code {proc.returncode} "
+                    f"before CDP became ready (port {port}): {stderr_out[:200]}"
+                )
+
+            time.sleep(self._poll_interval)
             try:
                 with urllib.request.urlopen(endpoint, timeout=2) as resp:
                     if resp.status == 200:
-                        logger.info("Browser CDP endpoint ready", port=port, seconds=(i + 1) * 2)
+                        logger.info(
+                            "Browser CDP endpoint ready",
+                            port=port,
+                            seconds=round((i + 1) * self._poll_interval, 2),
+                        )
                         return proc
-            except Exception:
-                pass
+            except Exception as exc:
+                last_exc = exc
+                logger.debug("CDP readiness probe failed", port=port, attempt=i + 1, error=str(exc))
 
         self.terminate_process(proc)
-        raise BraveBrowserError(f"Browser CDP did not respond at {endpoint} within {self._timeout_seconds}s.")
+        detail = f" Last error: {last_exc}" if last_exc else ""
+        raise BraveBrowserError(f"Browser CDP did not respond at {endpoint} within {self._timeout_seconds}s.{detail}")
 
     def terminate_process(self, proc: Any) -> None:
         """Gracefully terminate or force-kill browser subprocess."""

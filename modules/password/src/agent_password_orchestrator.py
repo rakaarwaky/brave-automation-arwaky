@@ -58,5 +58,9 @@ class PasswordOrchestrator(IPasswordAggregate):
             return load_profile_credentials_from_csv(csv_file)
         return parse_profile_credentials(environ)
 
+    def import_password_csv(self, csv_path: Path | str) -> dict[str, ProfileCreds]:
+        """Import and parse a Chromium password CSV via the importer capability."""
+        return self._importer.import_password_csv(csv_path)
+
     def __repr__(self) -> str:
         return "PasswordOrchestrator()"

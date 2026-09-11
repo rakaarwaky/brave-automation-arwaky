@@ -16,7 +16,7 @@ class IGoogleAggregate(ABC):
         self,
         csv_path: Path | str | None = None,
         profile_name: str | None = None,
-        timeout_ms: int = 45000,
+        timeout_ms: int = 30000,
         headless: bool = False,
     ) -> list[dict[str, Any]]:
         """Run Google login automation."""

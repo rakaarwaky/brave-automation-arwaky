@@ -16,6 +16,7 @@ from modules.shared.src.contract_browser_protocol import (
     IBrowserResolverProtocol,
     IBrowserSelectorProtocol,
 )
+from modules.shared.src.taxonomy_common_error import BraveBrowserError
 from modules.shared.src.taxonomy_common_vo import BrowserKind, PortNumber, ProfileName
 
 
@@ -90,19 +91,32 @@ class BrowserOrchestrator(IBrowserAggregate):
     ) -> AsyncIterator[Any]:
         """Context manager orchestrating full process launch, CDP attach, and teardown."""
         bin_path, prefix_args = self._resolver.resolve_binary(browser_type)
-        port = self._selector.select_free_port()
-        proc = self._executor.execute_process(
-            binary=bin_path,
-            args=prefix_args,
-            port=port,
-            profile=profile,
-            headless=headless,
-        )
-        try:
-            async with self._connector.connect_cdp(port) as page:
+        last_error: Exception | None = None
+        for _attempt in range(2):
+            port = self._selector.select_free_port()
+            proc = self._executor.execute_process(
+                binary=bin_path,
+                args=prefix_args,
+                port=port,
+                profile=profile,
+                headless=headless,
+            )
+            conn = self._connector.connect_cdp(port)
+            try:
+                page = await conn.__aenter__()
+            except Exception as exc:
+                self._executor.terminate_process(proc)
+                last_error = exc
+                continue
+
+            try:
                 yield page
-        finally:
-            self._executor.terminate_process(proc)
+            finally:
+                await conn.__aexit__(None, None, None)
+                self._executor.terminate_process(proc)
+            return
+
+        raise BraveBrowserError(f"Browser session failed after retries: {last_error}") from last_error
 
     def __repr__(self) -> str:
         return "BrowserOrchestrator()"

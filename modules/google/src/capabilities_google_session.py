@@ -24,6 +24,32 @@ from modules.shared.src.utility_common_logger import logger
 from modules.shared.src.utility_profile_credential import validate_profile_name
 
 
+# ─── Block 1: Class Definition & Constructor ──────────────
+class GoogleSessionStorage(IGoogleSessionProtocol):
+    """Capability implementing Google session cookie persistence."""
+
+    def __init__(self) -> None:
+        pass
+
+    # ─── Block 2: Public Contract (domain protocol ONLY) ──
+    def list_saved_sessions(
+        self,
+        session_dir: Path | None = None,
+    ) -> list[dict[str, Any]]:
+        return list_saved_sessions(session_dir)
+
+    def clear_session_cookies(
+        self,
+        profile_name: str | ProfileName,
+        session_dir: Path | None = None,
+    ) -> bool:
+        return clear_session_cookies(profile_name, session_dir)
+
+    # ─── Block 3: Dunder Methods, Factories & Helpers ─────
+    def __repr__(self) -> str:
+        return "GoogleSessionStorage()"
+
+
 def get_session_path(profile_name: str | ProfileName, session_dir: Path | None = None) -> Path:
     """Resolve the file path for a profile's saved session cookies."""
     safe_name = validate_profile_name(str(profile_name))
@@ -148,30 +174,4 @@ def list_saved_sessions(
             })
 
     return sessions
-
-
-# ─── Block 1: Class Definition & Constructor ──────────────
-class GoogleSessionStorage(IGoogleSessionProtocol):
-    """Capability implementing Google session cookie persistence."""
-
-    def __init__(self) -> None:
-        pass
-
-    # ─── Block 2: Public Contract (domain protocol ONLY) ──
-    def list_saved_sessions(
-        self,
-        session_dir: Path | None = None,
-    ) -> list[dict[str, Any]]:
-        return list_saved_sessions(session_dir)
-
-    def clear_session_cookies(
-        self,
-        profile_name: str | ProfileName,
-        session_dir: Path | None = None,
-    ) -> bool:
-        return clear_session_cookies(profile_name, session_dir)
-
-    # ─── Block 3: Dunder Methods, Factories & Helpers ─────
-    def __repr__(self) -> str:
-        return "GoogleSessionStorage()"
 
