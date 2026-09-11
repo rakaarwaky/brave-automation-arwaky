@@ -36,7 +36,7 @@ The module follows the **1 FR = 1 Capability** design, where each Functional Req
   - `brave_user_data_dir`: Absolute `Path` to verified user-data directory containing `Local State`.
   - `discover_profiles`: Dictionary mapping directory names (e.g. `"Default"`, `"Profile 1"`) to profile metadata (`name`, `shortcut_name`, `is_using_default_name`).
 - **Business Rules**:
-  - Prioritizes `BWC_BRAVE_USER_DATA_DIR` environment override if configured.
+  - Prioritizes `BAA_BRAVE_USER_DATA_DIR` environment override if configured.
   - Probes candidate OS paths in order and selects the first containing `Local State`.
   - If no candidate contains `Local State`, falls back to the default OS installation path for initial bootstrap.
   - Scans `profile.info_cache` inside `Local State` to identify registered profiles and display names.
@@ -77,11 +77,11 @@ The module follows the **1 FR = 1 Capability** design, where each Functional Req
   - List of `ProfileOutcome` typed dictionaries (`name`, `dir_name`, `status` with values `created`, `exists`, `skipped`).
 - **Business Rules**:
   - If `names` is `None`, profile names are loaded directly from `profile.csv` (column `profile`).
-  - Eliminates reliance on `.env` `BWC_PROFILE_*` environment variables for profile identity.
+  - Eliminates reliance on `.env` `BAA_PROFILE_*` environment variables for profile identity.
   - Validates profile names with `validate_profile_name` (rejects path traversal, reserved names, leading dots/hyphens).
   - Deduplicates case-insensitively against existing directory names and display names to prevent profile duplication.
-  - Acquires non-blocking advisory file lock (`.bwc-profile.lock`) during mutations to prevent concurrent process conflicts.
-  - Creates a timestamped private backup (`Local State.bwc-backup-<timestamp>-<nonce>`) with mode `0600` before writing.
+  - Acquires non-blocking advisory file lock (`.baa-profile.lock`) during mutations to prevent concurrent process conflicts.
+  - Creates a timestamped private backup (`Local State.baa-backup-<timestamp>-<nonce>`) with mode `0600` before writing.
   - Provisions physical directory (`0700`) and minimal `Preferences` JSON (`0600`).
   - Updates `profile.info_cache` and `profile.profiles_order`, committing the updated `Local State` via atomic write.
 - **Edge Cases**:
@@ -105,7 +105,7 @@ The module follows the **1 FR = 1 Capability** design, where each Functional Req
 
 - **Internal**:
   - `modules/shared`: Uses `utility_profile_credential` for validation, `utility_common_fs` for atomic I/O, and `taxonomy_common_vo` for `ProfileName` and `ProfileOutcome`.
-  - `modules/cli`: Exposes `bwc profile list` and `bwc profile ensure` commands.
+  - `modules/cli`: Exposes `baa profile list` and `baa profile ensure` commands.
   - `modules/google`: Uses `resolve_profile_dir` to launch browser sessions with appropriate profile directories.
 - **External**:
   - Chromium filesystem state (`Local State`, `Preferences`, `SingletonLock`, `SingletonSocket`).

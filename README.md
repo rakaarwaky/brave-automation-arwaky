@@ -1,4 +1,4 @@
-# Brave Profile & Native Password Manager Automation (`baa`)
+# Brave-Automation-Arwaky (baa)
 
 > Linux CLI to provision local Brave browser profiles and generate native Chromium Password Manager CSVs for zero-master-password autofill.
 
@@ -12,7 +12,7 @@
 
 ```bash
 # 1. Clone repository
-git clone https://github.com/rakaarwaky/brave-automation.git
+git clone https://github.com/rakaarwaky/brave-automation-arwaky.git
 cd brave-automation
 
 # 2. Install editable package
@@ -79,21 +79,22 @@ modules/
 
 ## Available Scripts
 
-| Command | Description |
-| ------- | ----------- |
-| `baa --list` | Quick list of detected Brave profiles |
-| `baa init [--dir PATH]` | Initialize workspace with XDG symlinks, `profile.csv`, and `.gitignore` |
-| `baa profile list [--csv FILE]` | Show user-data directory, mapped profiles, and compare with `profile.csv` |
-| `baa profile ensure [NAMES] [--csv FILE]` | Register profiles from `profile.csv` into Chromium/Brave `Local State` |
-| `baa password list [--csv FILE]` | List configured credentials from `profile.csv` or `passwords.csv` |
-| `baa password generate [--csv FILE]` | Generate consolidated and per-profile password CSVs |
-| `baa password import [--csv FILE]` | Validate and inspect Chromium native password CSV |
-| `baa google login [--csv FILE]` | Automated Google login with 2FA/TOTP and session cookie caching |
-| `baa google logout --profile NAME` | Automated Google logout & session cookie purge |
-| `baa google session list` | List profiles with persisted Google session cookies |
-| `baa google session clear [--profile NAME]` | Clear saved Google session cookies |
-| `pytest` | Run automated test suite |
-| `mypy modules tests` | Perform strict static type checking |
+
+| Command                                     | Description                                                              |
+| --------------------------------------------- | -------------------------------------------------------------------------- |
+| `baa --list`                                | Quick list of detected Brave profiles                                    |
+| `baa init [--dir PATH]`                     | Initialize workspace with XDG symlinks,`profile.csv`, and `.gitignore`   |
+| `baa profile list [--csv FILE]`             | Show user-data directory, mapped profiles, and compare with`profile.csv` |
+| `baa profile ensure [NAMES] [--csv FILE]`   | Register profiles from`profile.csv` into Chromium/Brave `Local State`    |
+| `baa password list [--csv FILE]`            | List configured credentials from`profile.csv` or `passwords.csv`         |
+| `baa password generate [--csv FILE]`        | Generate consolidated and per-profile password CSVs                      |
+| `baa password import [--csv FILE]`          | Validate and inspect Chromium native password CSV                        |
+| `baa google login [--csv FILE]`             | Automated Google login with 2FA/TOTP and session cookie caching          |
+| `baa google logout --profile NAME`          | Automated Google logout & session cookie purge                           |
+| `baa google session list`                   | List profiles with persisted Google session cookies                      |
+| `baa google session clear [--profile NAME]` | Clear saved Google session cookies                                       |
+| `pytest`                                    | Run automated test suite                                                 |
+| `mypy modules tests`                        | Perform strict static type checking                                      |
 
 ## Configuration
 

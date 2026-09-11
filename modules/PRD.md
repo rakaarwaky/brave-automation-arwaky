@@ -1,4 +1,4 @@
-# PRD — Brave Automation (`baa`)
+# PRD — Brave Automation Arwaky (`baa`)
 
 ## Problem Statement
 
@@ -71,7 +71,7 @@ This project strictly adheres to a **Capability-Based Specification** hierarchy:
   - Headless/CDP browser subprocess management with Playwright.
   - Google account login automation, dynamic RFC 6238 TOTP 2FA handling, and session cookie persistence driven by `profile.csv`.
 - **Out of scope**:
-  - Environment variable based profile credential configuration (`BWC_PROFILE_*`).
+  - Environment variable based profile credential configuration (`BAA_PROFILE_*`).
   - Third-party cloud password manager extensions (Bitwarden, 1Password).
   - Modifying Chromium binary source code.
   - Non-Chromium browsers (Firefox, Safari).
@@ -88,7 +88,7 @@ Every product feature corresponds to a dedicated Feature Module, where each Func
 | **Google**     | **FR-001** | Login Automation       | Automated Google authentication from`profile.csv` with 2FA/TOTP and session verification | `capabilities_google_login.py` (`GoogleLoginAutomation`)         |  [FRD](google/FRD.md)  |
 | **Google**     | **FR-002** | Logout Automation      | Invalidate Google session and clear local session cookies                                | `capabilities_google_logout.py` (`GoogleLogoutAutomation`)       |  [FRD](google/FRD.md)  |
 | **Google**     | **FR-003** | Session Storage        | Persist, restore, list, and purge Google session cookies (mode`0600`)                    | `capabilities_google_session.py` (`GoogleSessionStorage`)        |  [FRD](google/FRD.md)  |
-| **Profile**    | **FR-001** | Directory Discovery    | Probes system locations for browser user-data across Linux (Native, Flatpak, Snap)     | `utility_profile_discovery.py`                                   |  [FRD](profile/FRD.md)  |
+| **Profile**    | **FR-001** | Directory Discovery    | Probes system locations for browser user-data across Linux (Native, Flatpak, Snap)       | `utility_profile_discovery.py`                                   |  [FRD](profile/FRD.md)  |
 | **Profile**    | **FR-002** | Process Safety Guard   | Verifies browser running state via sockets & locks before mutations                      | `guard.py` (`brave_is_running`)                                  |  [FRD](profile/FRD.md)  |
 | **Profile**    | **FR-003** | Profile Provisioning   | Provisions profiles from`profile.csv` and updates `Local State` atomically               | `manager.py` (`ensure_profiles`)                                 |  [FRD](profile/FRD.md)  |
 | **Password**   | **FR-001** | CSV Exporter           | Generates Chromium password CSVs from`profile.csv` (consolidated & per-profile, `0600`)  | `capabilities_password_exporter.py` (`PasswordCsvExporter`)      | [FRD](password/FRD.md) |
@@ -115,7 +115,7 @@ Every product feature corresponds to a dedicated Feature Module, where each Func
 
 ### P1 — Should Have
 
-- [X]  **Workspace Provisioner (`bwc init`)**: Setup `.bwc/` symlinks to XDG paths, template path-only `.env`, and update `.gitignore` (`modules/workspace`).
+- [X]  **Workspace Provisioner (`baa init`)**: Setup `.baa/` symlinks to XDG paths, template path-only `.env`, and update `.gitignore` (`modules/workspace`).
 - [X]  **CSV Importer & Validator**: Parse and validate existing Chromium password CSV files (`passwords.csv`) (`modules/password`).
 - [X]  **Browser Subprocess & CDP Driver (`modules/browser`)**: Modular executable resolution, dynamic port scanning, headless process lifecycle, and Playwright CDP session connectivity.
 - [X]  **Google Authentication Workflow (`modules/google`)**: Automated headless login and session cookie persistence using CDP and native autofill driven by `profile.csv`.

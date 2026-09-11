@@ -84,7 +84,7 @@ The module follows the **1 FR = 1 Capability** design, where each Functional Req
 
 - **Internal**:
   - `modules/shared`: Uses `utility_profile_credential` for `validate_profile_name` and CSV parsing, and `taxonomy_common_vo` for `ProfileCreds`.
-  - `modules/cli`: Exposes `bwc password list`, `bwc password generate`, and `bwc password import` commands.
+  - `modules/cli`: Exposes `baa password list`, `baa password generate`, and `baa password import` commands.
 - **External**:
   - Chromium Password Manager (`brave://password-manager/settings` or `chrome://password-manager/settings`) for native browser import.
 

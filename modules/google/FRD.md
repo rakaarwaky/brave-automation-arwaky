@@ -90,14 +90,14 @@ The module follows the **1 FR = 1 Capability** design, where each Functional Req
 - **Input**:
   - `page`: Playwright `Page` instance (for cookie export and context injection).
   - `profile_name`: Profile identifier (`str` or `ProfileName`).
-  - `session_dir`: Optional directory path (`Path | None`, defaults to `$XDG_DATA_HOME/bwc/session`).
+  - `session_dir`: Optional directory path (`Path | None`, defaults to `$XDG_DATA_HOME/baa/session`).
 - **Output**:
   - `save_session_cookies`: Absolute `Path` of the persisted cookie JSON file.
   - `load_session_cookies`: `bool` indicating whether valid cookies were injected.
   - `clear_session_cookies`: `bool` indicating whether the cookie file was deleted.
   - `list_saved_sessions`: `list[dict]` containing session inventory metadata (`profile`, `path`, `cookie_count`, `size_bytes`, `modified`).
 - **Business Rules**:
-  - Session files are stored at `$XDG_DATA_HOME/bwc/session/{safe_profile_name}_cookies.json`.
+  - Session files are stored at `$XDG_DATA_HOME/baa/session/{safe_profile_name}_cookies.json`.
   - Session directory is verified with mode `0700` (`ensure_private_dir`); cookie files are written atomically with mode `0600` (`write_private_text`).
   - Loading validates that the file exists, contains non-empty JSON list data, and catches malformed JSON without raising uncaught exceptions.
   - Purging unlinks the file and returns `True` if removed, `False` if not present.
@@ -128,7 +128,7 @@ The module follows the **1 FR = 1 Capability** design, where each Functional Req
   - `modules/browser`: Manages Brave browser subprocess lifecycle and CDP connectivity (`BraveProcessManager`).
   - `modules/profile`: Provides user-data directory resolution and profile directory mapping (`resolve_profile_dir`).
   - `modules/shared`: Provides atomic file I/O (`utility_common_fs`), sensitive data logging (`utility_common_logger`), and TOTP computation (`utility_common_totp`).
-  - `modules/cli`: Exposes Google automation commands (`bwc google login/logout/session`).
+  - `modules/cli`: Exposes Google automation commands (`baa google login/logout/session`).
 - **3rd Party**:
   - Google Accounts (`https://accounts.google.com`).
   - Google Logout (`https://accounts.google.com/Logout`).
@@ -137,7 +137,7 @@ The module follows the **1 FR = 1 Capability** design, where each Functional Req
 
 - **Security**:
   - Credentials (passwords, TOTP secrets) are never emitted in plaintext logs or error traces.
-  - Cookie persistence files are stored with mode `0600` inside a `0700` directory under `$XDG_DATA_HOME/bwc/session/`.
+  - Cookie persistence files are stored with mode `0600` inside a `0700` directory under `$XDG_DATA_HOME/baa/session/`.
 - **Stealth & Anti-Detection**:
   - Browser is spawned with `--disable-blink-features=AutomationControlled` to minimize bot-detection during Google authentication.
 - **Reliability & Performance**:

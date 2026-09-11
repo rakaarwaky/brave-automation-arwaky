@@ -47,8 +47,8 @@ The Shared Foundation module provides the foundational primitives, type models, 
   - Console renderer respects `NO_COLOR` / `FORCE_COLOR` environment variables.
   - File logging writes to `$XDG_STATE_HOME/baa/log/app.log` using a rotating handler (max 5MB, 3 backups) opened with mode `0600`.
   - Sensitive key-value pairs (`password`, `token`, `secret`, `key`) are automatically redacted in structured event logs.
-  - File logging can be completely disabled via `BWC_NO_FILE_LOG=1`.
-  - Log level is configurable via `BWC_LOG_LEVEL` (default: `INFO`).
+  - File logging can be completely disabled via `BAA_NO_FILE_LOG=1`.
+  - Log level is configurable via `BAA_LOG_LEVEL` (default: `INFO`).
 
 ## API Contract
 
@@ -72,7 +72,7 @@ The Shared Foundation module provides the foundational primitives, type models, 
 
 ## Test Scenarios / QA Checklist
 
-- [x] Resolving absolute custom XDG paths returns custom path + `bwc` (`tests/test_xdg_compliance.py`).
+- [x] Resolving absolute custom XDG paths returns custom path + `baa` (`tests/test_xdg_compliance.py`).
 - [x] Relative paths emit warning and fall back to standard home directories (`tests/test_xdg_compliance.py`).
 - [x] Directory creation sets `stat().st_mode & 0o777 == 0o700` (`tests/test_xdg_compliance.py`).
 - [x] File writes set `stat().st_mode & 0o777 == 0o600` (`tests/test_xdg_compliance.py`).
@@ -83,8 +83,8 @@ The Shared Foundation module provides the foundational primitives, type models, 
 
 | Variable | Type | Default | Description |
 |----------|------|---------|-------------|
-| `BWC_NO_FILE_LOG` | `str` | unset | Set to `1` to disable persistent file logging (used in test suite) |
-| `BWC_LOG_LEVEL` | `str` | `INFO` | Logging level (`DEBUG`, `INFO`, `WARNING`, `ERROR`) |
+| `BAA_NO_FILE_LOG` | `str` | unset | Set to `1` to disable persistent file logging (used in test suite) |
+| `BAA_LOG_LEVEL` | `str` | `INFO` | Logging level (`DEBUG`, `INFO`, `WARNING`, `ERROR`) |
 | `NO_COLOR` | `str` | unset | Set to disable ANSI terminal colors |
 | `FORCE_COLOR` | `str` | unset | Set to force ANSI terminal colors |
 

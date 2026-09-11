@@ -2,7 +2,7 @@
 
 ## System Overview
 
-The Workspace module implements repository and workspace environment provisioning (`bwc init`), establishing isolated XDG directories, linking local `.bwc/` shortcuts, generating private `.env` credential templates, and configuring `.gitignore`.
+The Workspace module implements repository and workspace environment provisioning (`baa init`), establishing isolated XDG directories, linking local `.baa/` shortcuts, generating private `profile.csv` credential templates, and configuring `.gitignore`.
 
 The module follows the **1 FR = 1 Capability** design, where each Functional Requirement declares what a specific capability can do:
 
@@ -28,18 +28,18 @@ The module follows the **1 FR = 1 Capability** design, where each Functional Req
 - **Output**:
   - Structured summary dictionary containing:
     - `target_dir`: Resolved absolute path of the target directory.
-    - `dot_bwc`: Absolute path of the `.bwc/` directory.
+    - `dot_baa`: Absolute path of the `.baa/` directory.
     - `symlinks`: Dictionary of created symlinks (`log`, `output`, `session`, `config`, `cache`).
     - `xdg`: Dictionary of resolved XDG base directory paths.
 - **Business Rules**:
-  - Ensures standard XDG directories (`config`, `data`, `state`, `cache`) exist under `$XDG_*/bwc` with mode `0700`.
-  - Creates `.bwc/` directory in `target_dir` containing relative symlinks pointing to XDG paths.
-  - Stale non-symlink directories inside `.bwc/` are safely renamed to `<name>.stale-<timestamp>` rather than deleted.
+  - Ensures standard XDG directories (`config`, `data`, `state`, `cache`) exist under `$XDG_*/baa` with mode `0700`.
+  - Creates `.baa/` directory in `target_dir` containing relative symlinks pointing to XDG paths.
+  - Stale non-symlink directories inside `.baa/` are safely renamed to `<name>.stale-<timestamp>` rather than deleted.
   - Generates a template `profile.csv` file created with mode `0600` if not already present.
-  - Updates `.gitignore` to ensure `.bwc/`, `.env`, `profile.csv`, `passwords.csv`, and credential outputs are excluded from version control.
+  - Updates `.gitignore` to ensure `.baa/`, `.env`, `profile.csv`, `passwords.csv`, and credential outputs are excluded from version control.
   - Idempotent: safe to run multiple times without corrupting existing configuration.
 - **Edge Cases**:
-  - If a symlink in `.bwc/` exists but is broken, it is updated to point to the correct XDG target.
+  - If a symlink in `.baa/` exists but is broken, it is updated to point to the correct XDG target.
   - If `.gitignore` does not exist, a new `.gitignore` file is created with appropriate exclusion rules.
 - **Error Handling**:
   - Raises `ConfigurationError` if `target_dir` is not a valid directory or permissions prevent creation.
@@ -56,9 +56,9 @@ The module follows the **1 FR = 1 Capability** design, where each Functional Req
 
 - **Internal**:
   - `modules/shared`: Uses `utility_common_fs` for XDG directory resolution (`resolve_base_dir`) and private directory creation (`ensure_private_dir`).
-  - `modules/cli`: Invoked by `bwc init [--dir PATH]`.
+  - `modules/cli`: Invoked by `baa init [--dir PATH]`.
 - **External**:
-  - Target project repository root (`.bwc/`, `profile.csv`, `.gitignore`).
+  - Target project repository root (`.baa/`, `profile.csv`, `.gitignore`).
 
 ## Non-functional Requirements (Detailed)
 
@@ -67,18 +67,18 @@ The module follows the **1 FR = 1 Capability** design, where each Functional Req
   - Template `profile.csv` file is created directly with mode `0600`.
   - Secret paths are automatically appended to `.gitignore` to prevent accidental credential commits.
 - **Idempotency & Safety**:
-  - Re-running `bwc init` never overwrites existing `profile.csv` credentials.
+  - Re-running `baa init` never overwrites existing `profile.csv` credentials.
   - Stale directories are backed up with timestamps, preventing data loss.
 - **Performance**:
   - Workspace bootstrapping completes in `< 20ms`.
 
 ## Test Scenarios / QA Checklist
 
-- [x] Creates `.bwc/` directory with symlinks to XDG defaults (`log`, `output`, `session`, `config`, `cache`).
+- [x] Creates `.baa/` directory with symlinks to XDG defaults (`log`, `output`, `session`, `config`, `cache`).
 - [x] Enforces mode `0700` on created XDG directories.
 - [x] Creates `profile.csv` template with mode `0600` only if missing.
-- [x] Appends `.bwc/` and secret patterns to `.gitignore` idempotently.
-- [x] Safely backs up stale non-symlink directories in `.bwc/` with timestamp.
+- [x] Appends `.baa/` and secret patterns to `.gitignore` idempotently.
+- [x] Safely backs up stale non-symlink directories in `.baa/` with timestamp.
 
 ## Assumptions & Constraints
 
@@ -88,7 +88,7 @@ The module follows the **1 FR = 1 Capability** design, where each Functional Req
 ## Glossary
 
 - **XDG Base Directory**: Specification defining standard Linux locations for user data, configuration, state, and cache.
-- **`.bwc/` Shortcuts**: Convenient local repository symlinks pointing to global `$XDG_*` application paths.
+- **`.baa/` Shortcuts**: Convenient local repository symlinks pointing to global `$XDG_*` application paths.
 
 ## Reference
 

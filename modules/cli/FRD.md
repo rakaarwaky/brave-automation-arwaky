@@ -2,7 +2,7 @@
 
 ## System Overview
 
-The CLI module serves as the primary user-facing orchestrator for `bwc`. It translates command-line flags and subcommands into underlying feature calls (`profile`, `password`, `workspace`) with consistent formatting and robust error handling.
+The CLI module serves as the primary user-facing orchestrator for `baa`. It translates command-line flags and subcommands into underlying feature calls (`profile`, `password`, `workspace`) with consistent formatting and robust error handling.
 
 ```text
 ┌────────────────────────────────────────────────────────┐
@@ -19,16 +19,16 @@ The CLI module serves as the primary user-facing orchestrator for `bwc`. It tran
 
 - **Description**: Parses command-line arguments using `argparse` and dispatches to feature handlers using CSV as the primary input/output format.
 - **Commands**:
-  - `bwc --list`: Quick profile discovery.
-  - `bwc init [--dir PATH]`: Workspace provisioning (creates path-only `.env`).
-  - `bwc profile list [--csv PATH] [--browser BROWSER]`: Mapped profiles and missing profiles report based on `profile.csv`.
-  - `bwc profile ensure [NAMES] [--csv PATH] [--browser BROWSER] [--dry-run] [--yes]`: Profile creation from `profile.csv`.
-  - `bwc password list [--csv PATH]`: Masked credential listing from `profile.csv` or `passwords.csv`.
-  - `bwc password generate [--csv PATH] [--all-dir DIR] [--profile-dir DIR]`: Native password CSV export from `profile.csv`.
-  - `bwc password import [--csv PATH]`: Validate and parse Chromium password CSV (`passwords.csv`).
-  - `bwc google login [--csv PATH] [--profile NAME] [--headless] [--delay SECS]`: Automated Google login from `profile.csv`.
-  - `bwc google logout [--profile NAME] [--headless]`: Automated Google logout.
-  - `bwc google session list|clear`: Session cookie management.
+  - `baa --list`: Quick profile discovery.
+  - `baa init [--dir PATH]`: Workspace provisioning (creates template `profile.csv`).
+  - `baa profile list [--csv PATH] [--browser BROWSER]`: Mapped profiles and missing profiles report based on `profile.csv`.
+  - `baa profile ensure [NAMES] [--csv PATH] [--browser BROWSER] [--dry-run] [--yes]`: Profile creation from `profile.csv`.
+  - `baa password list [--csv PATH]`: Masked credential listing from `profile.csv` or `passwords.csv`.
+  - `baa password generate [--csv PATH] [--all-dir DIR] [--profile-dir DIR]`: Native password CSV export from `profile.csv`.
+  - `baa password import [--csv PATH]`: Validate and parse Chromium password CSV (`passwords.csv`).
+  - `baa google login [--csv PATH] [--profile NAME] [--headless] [--delay SECS]`: Automated Google login from `profile.csv`.
+  - `baa google logout [--profile NAME] [--headless]`: Automated Google logout.
+  - `baa google session list|clear`: Session cookie management.
 - **Error Handling**: Catches `ConfigurationError`, `BraveAutomationError`, and unexpected exceptions, logging user-friendly messages and exiting with code 1.
 
 ### FR-002: Signal Handling
@@ -43,7 +43,7 @@ The CLI module serves as the primary user-facing orchestrator for `bwc`. It tran
 
 ## Integration Points
 
-- **Console Script**: Declared in `pyproject.toml` as `bwc = modules.cli.main:main`.
+- **Console Script**: Declared in `pyproject.toml` as `baa = modules.cli.main:main`.
 - **Internal**: Orchestrates `modules/profile`, `modules/password`, and `modules/workspace`.
 
 ## Non-functional Requirements (Detailed)
@@ -53,7 +53,7 @@ The CLI module serves as the primary user-facing orchestrator for `bwc`. It tran
 
 ## Test Scenarios / QA Checklist
 
-- [x] `bwc --help` exits with code 0.
+- [x] `baa --help` exits with code 0.
 - [x] Subcommands route to correct functions.
 - [x] Dry-run flags prevent mutating state.
 

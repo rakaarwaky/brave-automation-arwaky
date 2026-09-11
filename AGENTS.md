@@ -1,10 +1,10 @@
-# AGENTS.md — Brave Profile & Native Password Manager Automation (`baa`)
+# AGENTS.md — Brave Profile & Native Password Manager Automation (`baa` / `brave-automation-arwaky`)
 
 Context file for AI agents working in this repository. Read before editing.
 
 ## Project Overview
 
-`baa` is a Linux Python CLI that **provisions local Brave profiles** and
+`baa` (`brave-automation-arwaky`) is a Linux Python CLI that **provisions local Brave profiles** and
 **generates native Chromium Password Manager imports** (CSV format) for seamless,
 zero-master-password autofill across all profiles.
 
@@ -20,8 +20,8 @@ Two things drive the whole design:
    correctness property and is enforced by the test suite.
 
 - **Language / runtime:** Python `>=3.10`.
-- **Key deps:** `python-dotenv`, `structlog`, `pydantic`.
-- **Entry point:** console scripts `baa` and `brave-automation` → `modules.cli.main:main`.
+- **Key deps:** `structlog`, `pydantic`.
+- **Entry point:** console scripts `baa` and `brave-automation-arwaky` → `modules.cli.main:main`.
 
 ## Repository Layout
 

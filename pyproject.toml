@@ -3,12 +3,11 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "brave-automation"
-version = "0.2.0"
-description = "Brave Profile Provisioning & Native Password Manager Automation"
+name = "brave-automation-arwaky"
+version = "0.3.0"
+description = "Brave Profile Provisioning & Native Password Manager Automation (baa)"
 requires-python = ">=3.10"
 dependencies = [
-    "python-dotenv>=1.0.0",
     "structlog>=26.1.0",
     "pydantic>=2.0.0",
 ]
@@ -20,7 +19,7 @@ dev = [
 
 [project.scripts]
 baa = "modules.cli:main"
-brave-automation = "modules.cli:main"
+brave-automation-arwaky = "modules.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["."]

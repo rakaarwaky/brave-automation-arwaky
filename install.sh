@@ -51,7 +51,7 @@ fi
 STANDALONE_PYTHON="$STANDALONE_VENV/bin/python"
 
 # 4. Install package dari source tree ke venv standalone.
-#    Console scripts 'baa' dan 'brave-automation' ikut dibuat dari
+#    Console scripts 'baa' dan 'brave-automation-arwaky' ikut dibuat dari
 #    [project.scripts] di pyproject.toml.
 #    (Cara lama menyalin site-packages dev venv secara diam-diam dan
 #    MeLEWATKAN dependency yang tidak terdeclare di pyproject.toml.)
@@ -61,7 +61,7 @@ echo "📦 [install] pip install package dari source tree..."
 echo "✅ [install] Package ter-install ke $STANDALONE_VENV (deps per pyproject.toml)"
 
 # 5. Hubungkan ke ~/.local/bin via symlink
-for CMD in baa brave-automation; do
+for CMD in baa brave-automation-arwaky; do
     SRC="$STANDALONE_VENV/bin/$CMD"
     DST="$LOCAL_BIN/$CMD"
     rm -f "$DST"
