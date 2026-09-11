@@ -35,8 +35,6 @@ from modules.shared.src.utility_profile_discovery import (
 GOOGLE_SIGNIN_URL: Final[str] = "https://accounts.google.com"
 
 
-
-
 # ─── Block 1: Class Definition & Constructor ──────────────
 class GoogleLoginAutomation(IGoogleLoginProtocol):
     """Capability implementing Google login automation."""
@@ -340,7 +338,6 @@ async def login_google(
         "status": "challenge_required" if "challenge" in page.url else "failed",
         "message": f"Login navigation ended at URL: {page.url}",
     }
-
 
 
 

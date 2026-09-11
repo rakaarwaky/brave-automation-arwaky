@@ -44,13 +44,11 @@ class GoogleOrchestrator(IGoogleAggregate):
         headless: bool = False,
     ) -> list[dict[str, Any]]:
         """Run Google login automation by delegating to capability automation."""
-        from modules.google.src.capabilities_google_login import (
-            login_all_profiles_from_csv,
-        )
+        import modules.google as google_mod
 
         target_csv = csv_path or "profile.csv"
         profile_filter = [profile_name] if profile_name else None
-        return login_all_profiles_from_csv(
+        return google_mod.login_all_profiles_from_csv(
             csv_path=target_csv,
             profile_filter=profile_filter,
             headless=headless,
@@ -64,9 +62,9 @@ class GoogleOrchestrator(IGoogleAggregate):
         headless: bool = False,
     ) -> dict[str, Any]:
         """Run Google logout automation (browser sign-out + cookie purge)."""
-        from modules.google.src.capabilities_google_logout import logout_profile
+        import modules.google as google_mod
 
-        return logout_profile(
+        return google_mod.logout_profile(
             profile_name=profile_name,
             headless=headless,
             timeout_ms=timeout_ms,

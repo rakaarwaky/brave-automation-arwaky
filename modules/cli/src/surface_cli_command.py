@@ -5,10 +5,12 @@ Coordinates user-facing commands by delegating to domain aggregate contracts.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import importlib
 import signal
 import sys
 import traceback
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -33,15 +35,21 @@ from modules.shared.src.utility_profile_discovery import (
     get_existing_brave_profiles,
 )
 
+_shutdown_hooks: list[Callable[[], None]] = []
+
+
+def register_shutdown_hook(cb: Callable[[], None]) -> None:
+    """Register a teardown callback executed on SIGINT/SIGTERM before exit."""
+    _shutdown_hooks.append(cb)
+
 
 def handle_sigint(signum: Any, frame: Any) -> None:
     """Gracefully handle OS interrupt signals."""
-    logger.warning("Interrupt received. Exiting...")
-    sys.exit(1)
-
-
-signal.signal(signal.SIGINT, handle_sigint)
-signal.signal(signal.SIGTERM, handle_sigint)
+    print("\nInterrupted. Cleaning up managed resources...", file=sys.stderr)
+    for cb in reversed(_shutdown_hooks):
+        with contextlib.suppress(Exception):
+            cb()
+    sys.exit(130 if signum == signal.SIGINT else 143)
 
 
 class CliCommandSurface:
