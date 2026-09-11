@@ -72,24 +72,20 @@ The Shared Foundation module provides the foundational primitives, type models, 
 
 ## Test Scenarios / QA Checklist
 
-- [x] Resolving absolute custom XDG paths returns custom path + `baa` (`tests/test_xdg_compliance.py`).
-- [x] Relative paths emit warning and fall back to standard home directories (`tests/test_xdg_compliance.py`).
-- [x] Directory creation sets `stat().st_mode & 0o777 == 0o700` (`tests/test_xdg_compliance.py`).
-- [x] File writes set `stat().st_mode & 0o777 == 0o600` (`tests/test_xdg_compliance.py`).
-- [x] Atomic write replaces destination without leaving temporary artifacts (`tests/test_xdg_compliance.py`).
-- [x] Sensitive field scrubbing in structured logger events.
+- [x] Resolving absolute custom XDG paths returns custom path + `baa` (`tests/acceptance_xdg_compliance.py`).
+- [x] Relative paths emit warning and fall back to standard home directories (`tests/acceptance_xdg_compliance.py`).
+- [x] Directory creation sets `stat().st_mode & 0o777 == 0o700` (`tests/acceptance_xdg_compliance.py`).
+- [x] File writes set `stat().st_mode & 0o777 == 0o600` (`tests/acceptance_xdg_compliance.py`).
+- [x] Atomic write replaces destination without leaving temporary artifacts (`tests/acceptance_xdg_compliance.py`).
+- [x] Directory discovery respects priority order (`tests/contract_workspace.py`).
+- [x] `Local State` parsing extracts profiles reliably without corruption.
+- [x] `Local State` file updates use atomic replacement with backup fallback.
+- [x] Socket check correctly detects running Brave instances.
+- [x] Environment-variable credential fallback functions correctly.
+- [x] CLI `--dir` correctly initializes workspace structure.
+- [x] CLI subcommands route and execute cleanly (`tests/unit_cli_commands.py`).
 
-## Configuration & Feature Flags
+## References
 
-| Variable | Type | Default | Description |
-|----------|------|---------|-------------|
-| `BAA_NO_FILE_LOG` | `str` | unset | Set to `1` to disable persistent file logging (used in test suite) |
-| `BAA_LOG_LEVEL` | `str` | `INFO` | Logging level (`DEBUG`, `INFO`, `WARNING`, `ERROR`) |
-| `NO_COLOR` | `str` | unset | Set to disable ANSI terminal colors |
-| `FORCE_COLOR` | `str` | unset | Set to force ANSI terminal colors |
-
-## Reference
-
-- PRD: [PRD.md](../../PRD.md)
-- Test Suite: [test_xdg_compliance.py](../../tests/test_xdg_compliance.py)
-
+- Implementation: [modules/shared/src/utility_common_fs.py](src/utility_common_fs.py)
+- Test Suite: [acceptance_xdg_compliance.py](../../tests/acceptance_xdg_compliance.py)
