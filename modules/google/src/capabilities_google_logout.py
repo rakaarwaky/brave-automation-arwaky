@@ -22,27 +22,6 @@ from modules.shared.src.utility_profile_discovery import resolve_profile_dir
 GOOGLE_SIGNOUT_URL: Final[str] = "https://accounts.google.com/Logout"
 
 
-async def logout_google(
-    page: Page,
-    timeout_ms: int = 20000,
-) -> dict[str, Any]:
-    """Execute Google signout on a Playwright Page instance."""
-    logger.info("Executing Google sign-out")
-    try:
-        await page.goto(GOOGLE_SIGNOUT_URL, wait_until="domcontentloaded", timeout=timeout_ms)
-        await page.wait_for_timeout(3000)
-        return {
-            "status": "success",
-            "message": "Successfully logged out from Google Account.",
-        }
-    except Exception as exc:
-        logger.warning("Error during Google logout", error=str(exc))
-        return {
-            "status": "failed",
-            "message": f"Logout error: {exc}",
-        }
-
-
 # ─── Block 1: Class Definition & Constructor ──────────────
 class GoogleLogoutAutomation(IGoogleLogoutProtocol):
     """Capability implementing Google logout automation."""
@@ -65,6 +44,27 @@ class GoogleLogoutAutomation(IGoogleLogoutProtocol):
     def to_config_error(self, message: str) -> ConfigurationError:
         """Helper to create ConfigurationError."""
         return ConfigurationError(message)
+
+
+async def logout_google(
+    page: Page,
+    timeout_ms: int = 20000,
+) -> dict[str, Any]:
+    """Execute Google signout on a Playwright Page instance."""
+    logger.info("Executing Google sign-out")
+    try:
+        await page.goto(GOOGLE_SIGNOUT_URL, wait_until="domcontentloaded", timeout=timeout_ms)
+        await page.wait_for_timeout(3000)
+        return {
+            "status": "success",
+            "message": "Successfully logged out from Google Account.",
+        }
+    except Exception as exc:
+        logger.warning("Error during Google logout", error=str(exc))
+        return {
+            "status": "failed",
+            "message": f"Logout error: {exc}",
+        }
 
 
 async def logout_profile_async(

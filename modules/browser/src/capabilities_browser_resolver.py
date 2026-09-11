@@ -36,6 +36,28 @@ _NATIVE_CANDIDATES: Final[dict[str, list[str]]] = {
 }
 
 
+# ─── Block 1: Class Definition & Constructor ──────────────
+class BrowserBinaryResolver(IBrowserResolverProtocol):
+    """Capability implementing browser executable resolution."""
+
+    def __init__(self) -> None:
+        pass
+
+    # ─── Block 2: Public Contract (domain protocol ONLY) ──
+    def resolve_binary(
+        self,
+        browser_type: BrowserKind | str = "brave",
+    ) -> tuple[str, list[str]]:
+        """Detect and resolve browser executable binary and prefix arguments."""
+        cmd, args = detect_browser_bin(browser_type)
+        logger.info("Resolved browser executable", browser=str(browser_type), binary=cmd, prefix=args)
+        return cmd, args
+
+    # ─── Block 3: Dunder Methods, Factories & Helpers ─────
+    def __repr__(self) -> str:
+        return "BrowserBinaryResolver()"
+
+
 def detect_browser_bin(browser_type: BrowserKind | str = "brave") -> tuple[str, list[str]]:
     """Resolve browser binary and arguments across Native, Snap, and Flatpak."""
     b_key = str(browser_type).lower()
@@ -65,25 +87,3 @@ def detect_browser_bin(browser_type: BrowserKind | str = "brave") -> tuple[str, 
             return flatpak_bin, ["run", app_id]
 
     raise BraveBrowserError(f"No executable found for browser '{browser_type}' across Native, Snap, or Flatpak.")
-
-
-# ─── Block 1: Class Definition & Constructor ──────────────
-class BrowserBinaryResolver(IBrowserResolverProtocol):
-    """Capability implementing browser executable resolution."""
-
-    def __init__(self) -> None:
-        pass
-
-    # ─── Block 2: Public Contract (domain protocol ONLY) ──
-    def resolve_binary(
-        self,
-        browser_type: BrowserKind | str = "brave",
-    ) -> tuple[str, list[str]]:
-        """Detect and resolve browser executable binary and prefix arguments."""
-        cmd, args = detect_browser_bin(browser_type)
-        logger.info("Resolved browser executable", browser=str(browser_type), binary=cmd, prefix=args)
-        return cmd, args
-
-    # ─── Block 3: Dunder Methods, Factories & Helpers ─────
-    def __repr__(self) -> str:
-        return "BrowserBinaryResolver()"
