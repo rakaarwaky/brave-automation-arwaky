@@ -50,7 +50,7 @@ class TestXDGConstants:
     def test_resolve_base_dir_relative_warns_and_falls_back(self) -> None:
         with pytest.warns(RuntimeWarning, match="is not an absolute path"):
             res = resolve_base_dir("XDG_DATA_HOME", {"XDG_DATA_HOME": "relative/path"}, vendor=True)
-            assert res.name == APP_NAME
+        assert res.name == APP_NAME
 
 
 class TestFSUtilPermissions:
