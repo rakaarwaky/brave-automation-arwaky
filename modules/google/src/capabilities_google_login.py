@@ -138,15 +138,24 @@ async def login_google(
     await page.wait_for_timeout(2000)
 
     current_url = page.url
-    if "myaccount.google.com" in current_url or "google.com/search" in current_url:
+    if "myaccount.google.com" in current_url:
         logger.info("Already authenticated to Google", username=username)
         return {
             "status": "already_logged_in",
             "message": "Account is already logged in.",
         }
 
-    signed_in_selector = "a[href*='SignOutOptions'], a[aria-label*='Google Account'], img.gb_k"
-    if await page.query_selector(signed_in_selector):
+    email_selector = "input[type='email'], #identifierId, input[name='identifier']"
+    email_input_probe = await page.query_selector(email_selector)
+
+    signed_in_selector = (
+        "a[href*='SignOutOptions'], "
+        "a[aria-label*='Google Account: '], "
+        "a[aria-label*='Akun Google: '], "
+        "a[aria-label*='Google Account ('], "
+        "a[aria-label*='Akun Google (']"
+    )
+    if not email_input_probe and await page.query_selector(signed_in_selector):
         logger.info("Detected active Google session", username=username)
         return {
             "status": "already_logged_in",
@@ -203,9 +212,20 @@ async def login_google(
 
     password_selector = "input[type='password'], input[name='Passwd'], input[name='password']"
     try:
-        pass_input = await page.wait_for_selector(password_selector, timeout=12000)
+        pass_input = await page.wait_for_selector(password_selector, timeout=8000)
     except PlaywrightTimeoutError:
         pass_input = None
+
+    if not pass_input:
+        logger.info(
+            "Password input not immediately visible; waiting up to 45s for CAPTCHA or prompt resolution...",
+            username=username,
+        )
+        for _ in range(22):
+            await page.wait_for_timeout(2000)
+            pass_input = await page.query_selector(password_selector)
+            if pass_input:
+                break
 
     if pass_input:
         logger.info("Filling Google password", username=username)
@@ -319,6 +339,23 @@ async def login_google(
                             "status": "success",
                             "message": "Successfully authenticated to Google Account using 2FA/TOTP.",
                         }
+
+            # Allow user time to tap Yes on phone or resolve interactive prompt
+            logger.info(
+                "Phone prompt / 2FA challenge active. Waiting up to 45s for phone approval or challenge completion...",
+                username=username,
+            )
+            for _ in range(22):
+                await page.wait_for_timeout(2000)
+                curr_url = page.url
+                if "myaccount.google.com" in curr_url or (
+                    "accounts.google.com" not in curr_url and "google.com" in curr_url
+                ):
+                    logger.info("Google 2FA / challenge approved successfully", username=username)
+                    return {
+                        "status": "success",
+                        "message": "Successfully authenticated to Google Account after verification.",
+                    }
 
             logger.warning("2FA or security challenge required", username=username)
             return {

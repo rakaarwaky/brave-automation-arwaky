@@ -22,12 +22,12 @@ _xdg_base() {
             printf '%s' "$default" ;;
     esac
 }
-XDG_DATA_HOME="$(_xdg_base XDG_DATA_HOME "$HOME/.local/share")/baa"
-XDG_STATE_HOME="$(_xdg_base XDG_STATE_HOME "$HOME/.local/state")/baa"
-XDG_CONFIG_HOME="$(_xdg_base XDG_CONFIG_HOME "$HOME/.config")/baa"
-XDG_CACHE_HOME="$(_xdg_base XDG_CACHE_HOME "$HOME/.cache")/baa"
+APP_DATA_DIR="$(_xdg_base XDG_DATA_HOME "$HOME/.local/share")/baa"
+APP_STATE_DIR="$(_xdg_base XDG_STATE_HOME "$HOME/.local/state")/baa"
+APP_CONFIG_DIR="$(_xdg_base XDG_CONFIG_HOME "$HOME/.config")/baa"
+APP_CACHE_DIR="$(_xdg_base XDG_CACHE_HOME "$HOME/.cache")/baa"
 
-STANDALONE_VENV="$XDG_DATA_HOME/venv"
+STANDALONE_VENV="$APP_DATA_DIR/venv"
 
 echo "🚀 [install] Starting standalone XDG installation for baa..."
 echo "📂 Source Code  : $PROJECT_ROOT"
@@ -35,14 +35,14 @@ echo "⚙️  Target Venv  : $STANDALONE_VENV"
 echo "📁 Target Bin   : $LOCAL_BIN/baa"
 
 # 2. Create the XDG directory structure (spec: provisioned directories are created with mode 0700)
-mkdir -p "$XDG_DATA_HOME/output"
-mkdir -p "$XDG_DATA_HOME/session"
-mkdir -p "$XDG_STATE_HOME/log"
-mkdir -p "$XDG_CONFIG_HOME"
-mkdir -p "$XDG_CACHE_HOME"
+mkdir -p "$APP_DATA_DIR/output"
+mkdir -p "$APP_DATA_DIR/session"
+mkdir -p "$APP_STATE_DIR/log"
+mkdir -p "$APP_CONFIG_DIR"
+mkdir -p "$APP_CACHE_DIR"
 mkdir -p "$LOCAL_BIN"
-chmod 700 "$XDG_DATA_HOME" "$XDG_DATA_HOME/output" "$XDG_DATA_HOME/session" \
-          "$XDG_STATE_HOME" "$XDG_STATE_HOME/log" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" 2>/dev/null || true
+chmod 700 "$APP_DATA_DIR" "$APP_DATA_DIR/output" "$APP_DATA_DIR/session" \
+          "$APP_STATE_DIR" "$APP_STATE_DIR/log" "$APP_CONFIG_DIR" "$APP_CACHE_DIR" 2>/dev/null || true
 
 # 3. Setup Standalone Python Virtual Environment di XDG
 STANDALONE_PYTHON="$STANDALONE_VENV/bin/python"

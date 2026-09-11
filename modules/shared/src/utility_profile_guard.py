@@ -55,8 +55,9 @@ def brave_is_running(user_data_dir: Path | str | None = None) -> bool | None:
         if raw_env:
             target_dir = Path(raw_env).expanduser()
         else:
-            config_root = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
-            target_dir = config_root / "BraveSoftware" / "Brave-Browser"
+            from modules.shared.src.utility_profile_discovery import brave_user_data_dir
+
+            target_dir = brave_user_data_dir()
     else:
         target_dir = Path(user_data_dir)
 
@@ -96,3 +97,34 @@ def brave_is_running(user_data_dir: Path | str | None = None) -> bool | None:
         return pid_state
 
     return None
+
+
+def close_running_brave() -> bool:
+    """Terminate any active Brave browser instances across Native, Snap, and Flatpak."""
+    import shutil
+    import subprocess
+    import time
+
+    if shutil.which("flatpak"):
+        subprocess.run(
+            ["flatpak", "kill", "com.brave.Browser"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=False,
+        )
+
+    subprocess.run(
+        ["pkill", "-f", "/app/brave/brave"],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        check=False,
+    )
+    subprocess.run(
+        ["pkill", "-f", "brave-browser"],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        check=False,
+    )
+    time.sleep(0.5)
+    return True
+

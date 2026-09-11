@@ -5,6 +5,8 @@ Launches, monitors, and terminates isolated Chromium browser processes.
 from __future__ import annotations
 
 import os
+import shutil
+import signal
 import subprocess
 import time
 import urllib.request
@@ -67,9 +69,20 @@ class BrowserProcessExecutor(IBrowserExecutorProtocol):
             cmd.append("--headless=new")
         cmd.append("about:blank")
 
+        from modules.shared.src.utility_profile_guard import brave_is_running, close_running_brave
+
+        if brave_is_running():
+            logger.info("Closing active Brave instance to acquire CDP remote debugging lock")
+            close_running_brave()
+
         logger.info("Executing browser process", binary=binary, port=port, profile=prof_name, headless=headless)
         try:
-            proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            proc = subprocess.Popen(
+                cmd,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                start_new_session=True,
+            )
         except FileNotFoundError as exc:
             raise BraveBrowserError(f"Browser executable not found: {binary}") from exc
         except Exception as exc:
@@ -106,26 +119,45 @@ class BrowserProcessExecutor(IBrowserExecutorProtocol):
         raise BraveBrowserError(f"Browser CDP did not respond at {endpoint} within {self._timeout_seconds}s.{detail}")
 
     def terminate_process(self, proc: Any) -> None:
-        """Gracefully terminate or force-kill browser subprocess."""
+        """Gracefully terminate or force-kill browser subprocess and its process tree."""
         if proc is None:
             return
         if not isinstance(proc, subprocess.Popen):
             return
-        if proc.poll() is not None:
-            return
 
         pid = proc.pid
+        # 1. Clean up Flatpak sandbox if flatpak was used
+        if shutil.which("flatpak"):
+            subprocess.run(
+                ["flatpak", "kill", "com.brave.Browser"],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                check=False,
+            )
+
+        # 2. Terminate the process group
+        try:
+            pgid = os.getpgid(pid)
+            os.killpg(pgid, signal.SIGTERM)
+        except (ProcessLookupError, OSError):
+            pass
+
         proc.terminate()
         try:
             proc.wait(timeout=5)
             logger.info("Browser process terminated gracefully", pid=pid)
         except subprocess.TimeoutExpired:
             logger.warning("Browser process did not exit within timeout, force killing", pid=pid)
+            try:
+                pgid = os.getpgid(pid)
+                os.killpg(pgid, signal.SIGKILL)
+            except (ProcessLookupError, OSError):
+                pass
             proc.kill()
         except Exception as exc:
             logger.error("Error while terminating browser process", pid=pid, error=str(exc))
         finally:
-            time.sleep(0.5)
+            time.sleep(0.8)
 
     def is_process_running(self, proc: Any) -> bool:
         """Check if browser process is currently active."""
