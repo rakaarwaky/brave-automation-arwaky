@@ -150,17 +150,21 @@ def setup_logger(name: str = "baa") -> Any:
     root_logger = logging.getLogger()
     root_logger.setLevel(log_level)
 
-    # Clear pre-existing handlers
+    # Clear pre-existing handlers owned by baa
     for handler in list(root_logger.handlers):
-        root_logger.removeHandler(handler)
+        if getattr(handler, "_baa_owned", False):
+            root_logger.removeHandler(handler)
 
     # Console handler
     console_handler = logging.StreamHandler(sys.stdout)
     console_handler.setFormatter(console_formatter)
+    console_handler._baa_owned = True  # type: ignore[attr-defined]
     root_logger.addHandler(console_handler)
 
     # XDG State File handler (opens lazily, owner-only permissions, rotating)
-    root_logger.addHandler(_create_lazy_file_handler(file_formatter))
+    file_handler = _create_lazy_file_handler(file_formatter)
+    file_handler._baa_owned = True  # type: ignore[attr-defined]
+    root_logger.addHandler(file_handler)
 
     structlog.configure(
         processors=shared_processors + [structlog.stdlib.ProcessorFormatter.wrap_for_formatter],

@@ -29,6 +29,7 @@ from modules.shared.src.utility_profile_discovery import (
     brave_user_data_dir,
     discover_profiles,
     display_name_index,
+    resolve_profile_dir,
 )
 
 GOOGLE_SIGNIN_URL: Final[str] = "https://accounts.google.com"
@@ -63,24 +64,6 @@ class GoogleLoginAutomation(IGoogleLoginProtocol):
         return "GoogleLoginAutomation()"
 
 
-def resolve_profile_dir(profile_name: str, user_data_dir: Path | None = None) -> str:
-    """Map a profile name to its actual Chromium profile directory name."""
-    base = Path(user_data_dir) if user_data_dir else brave_user_data_dir()
-    info_cache = discover_profiles(base)
-
-    if profile_name in info_cache:
-        return profile_name
-
-    lowered = profile_name.lower()
-    for dir_name in info_cache:
-        if dir_name.lower() == lowered:
-            return dir_name
-
-    d_index = display_name_index(info_cache)
-    if lowered in d_index:
-        return d_index[lowered]
-
-    return profile_name
 
 
 
@@ -354,7 +337,7 @@ async def login_google(
         return {"status": "success", "message": "Successfully authenticated to Google Account."}
 
     return {
-        "status": "challenge_required" if "challenge" in page.url else "unknown",
+        "status": "challenge_required" if "challenge" in page.url else "failed",
         "message": f"Login navigation ended at URL: {page.url}",
     }
 
@@ -474,6 +457,12 @@ def login_all_profiles_from_csv(
         pwd = p["password"]
         totp = p.get("totp_secret")
 
+        logger.info(
+            "Processing profile",
+            progress=f"[{idx}/{total}]",
+            profile=prof,
+            username=user,
+        )
         outcome = login_profile(
             profile_name=prof,
             username=user,
@@ -489,7 +478,13 @@ def login_all_profiles_from_csv(
 
         status = outcome.get("status", "unknown")
         msg = outcome.get("message", "")
-        logger.info("Result for profile", profile=prof, status=status, message=msg)
+        logger.info(
+            "Result for profile",
+            progress=f"[{idx}/{total}]",
+            profile=prof,
+            status=status,
+            message=msg,
+        )
 
         if idx < total and delay_between > 0:
             time.sleep(delay_between)
