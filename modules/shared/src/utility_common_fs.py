@@ -17,6 +17,8 @@ import shutil
 import tempfile
 from pathlib import Path
 
+from modules.shared.src.utility_common_path import resolve_base_dir
+
 _log = logging.getLogger(__name__)
 
 _DIR_MODE = 0o700

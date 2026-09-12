@@ -83,20 +83,20 @@ def build_cli_parser(version: str = "0.3.0") -> argparse.ArgumentParser:
     pwd = sub.add_parser("password", help="Manage browser passwords")
     pwd_sub = pwd.add_subparsers(dest="password_action")
     pwd_list = pwd_sub.add_parser(
-        "list", help="List configured credentials from profile.csv or passwords.csv"
+        "list", help="List configured credentials from passwords.csv"
     )
     pwd_list.add_argument(
         "--csv",
         default=None,
-        help="Path to profile.csv or passwords.csv (default: profile.csv)",
+        help="Path to passwords.csv (default: passwords.csv)",
     )
     gen_cmd = pwd_sub.add_parser(
-        "generate", help="Export native Chromium password CSV files from profile.csv"
+        "generate", help="Export native Chromium password CSV (passwords.csv)"
     )
     gen_cmd.add_argument(
         "--csv",
         default=None,
-        help="Path to profile.csv (default: profile.csv)",
+        help="Path to credentials CSV (default: passwords.csv)",
     )
     gen_cmd.add_argument(
         "--all-dir",

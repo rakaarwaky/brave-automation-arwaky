@@ -68,7 +68,6 @@ class TestCLICommands:
         csv_file = tmp_path / "profile.csv"
         csv_file.write_text("no,profile,username,password\n1,bob,bob@gmail.com,bobpass\n")
         all_dir = tmp_path / "all_csv"
-        prof_dir = tmp_path / "prof_csv"
         with patch(
             "sys.argv",
             [
@@ -79,14 +78,11 @@ class TestCLICommands:
                 str(csv_file),
                 "--all-dir",
                 str(all_dir),
-                "--profile-dir",
-                str(prof_dir),
             ],
         ):
             main()
 
-        assert (all_dir / "all_passwords.csv").is_file()
-        assert (prof_dir / "bob.csv").is_file()
+        assert (all_dir / "passwords.csv").is_file()
 
     def test_cli_list_flag(self, tmp_path: Path) -> None:
         user_data = tmp_path / "user_data"
@@ -129,7 +125,7 @@ class TestCLICommands:
 
     def test_cli_password_import(self, tmp_path: Path) -> None:
         csv_file = tmp_path / "passwords.csv"
-        csv_file.write_text("name,url,username,password,note\nGoogle,https://accounts.google.com,u@gmail.com,p,\n")
+        csv_file.write_text("username,password,sites,note\nu@gmail.com,p,https://accounts.google.com,\n")
         with patch("sys.argv", ["baa", "password", "import", "--csv", str(csv_file)]):
             main()
 
@@ -155,7 +151,6 @@ class TestCLICommands:
         csv_file = tmp_path / "profile.csv"
         csv_file.write_text("no,profile,username,password\n1,p1,u1@gmail.com,secret1\n")
         all_dir = tmp_path / "all_csv"
-        prof_dir = tmp_path / "prof_csv"
         with patch(
             "sys.argv",
             [
@@ -166,14 +161,11 @@ class TestCLICommands:
                 str(csv_file),
                 "--all-dir",
                 str(all_dir),
-                "--profile-dir",
-                str(prof_dir),
             ],
         ):
             main()
 
-        assert (all_dir / "all_passwords.csv").is_file()
-        assert (prof_dir / "p1.csv").is_file()
+        assert (all_dir / "passwords.csv").is_file()
 
     def test_cli_interactive_exit(self) -> None:
         with patch("sys.argv", ["baa", "interactive"]), patch("builtins.input", side_effect=["0"]):

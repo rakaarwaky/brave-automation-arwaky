@@ -5,7 +5,6 @@ import contextlib
 import csv
 import os
 import tempfile
-import warnings
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
@@ -17,6 +16,7 @@ from modules.shared.src.utility_common_fs import ensure_private_dir
 from modules.shared.src.utility_common_logger import logger
 from modules.shared.src.utility_profile_credential import (
     load_profile_credentials_from_csv,
+    validate_profile_name,
 )
 
 _CSV_HEADER = ["username", "password", "sites", "note"]
@@ -35,22 +35,13 @@ class PasswordExporter(IPasswordExporterProtocol):
         self,
         creds: Mapping[str, ProfileCreds] | None = None,
         output_all_dir: Path | str = "password_manager",
-        output_profile_dir: Path | str = "profile_passwords",
         csv_path: Path | str | None = None,
     ) -> dict[str, Any]:
         return export_password_csvs(
             creds=creds,
             output_all_dir=output_all_dir,
-            output_profile_dir=output_profile_dir,
             csv_path=csv_path,
         )
-
-    def generate_password_csvs(
-        self,
-        *args: Any,
-        **kwargs: Any,
-    ) -> dict[str, Any]:
-        return generate_password_csvs(*args, **kwargs)
 
     # ─── Block 3: Dunder Methods, Factories & Helpers ─────
     def __repr__(self) -> str:
@@ -106,10 +97,12 @@ def _atomic_write_csv(target_path: Path, rows: list[list[str]]) -> None:
 
 def _write_consolidated_csv(
     credentials: Mapping[str, ProfileCreds], all_csv_path: Path
-) -> None:
-    """Write the consolidated passwords.csv file."""
+) -> int:
+    """Write the consolidated passwords.csv file and return count of exported accounts."""
     rows: list[list[str]] = [_CSV_HEADER]
+    exported_count = 0
     for name, c in credentials.items():
+        validate_profile_name(name)
         if not c.get("password"):
             logger.warning("Skipping export for profile with empty password", profile=name)
             continue
@@ -119,8 +112,10 @@ def _write_consolidated_csv(
 
         url = _resolve_url(c.get("url"), name)
         rows.append([c["username"], c["password"], url, ""])
+        exported_count += 1
 
     _atomic_write_csv(all_csv_path, rows)
+    return exported_count
 
 
 def export_password_csvs(
@@ -134,13 +129,17 @@ def export_password_csvs(
     elif csv_path is not None:
         credentials = load_profile_credentials_from_csv(csv_path)
     else:
-        target_csv = Path("profile.csv")
+        target_csv = Path("passwords.csv")
         if target_csv.is_file():
             credentials = load_profile_credentials_from_csv(target_csv)
         else:
-            raise ConfigurationError(
-                "No profile credentials found to generate password CSV. Please provide profile.csv or specify --csv."
-            )
+            alt_csv = Path("profile.csv")
+            if alt_csv.is_file():
+                credentials = load_profile_credentials_from_csv(alt_csv)
+            else:
+                raise ConfigurationError(
+                    "No credentials found to generate password CSV. Please provide passwords.csv or specify --csv."
+                )
 
     if not credentials:
         raise ConfigurationError("No profile credentials found to generate password CSV.")
@@ -148,26 +147,16 @@ def export_password_csvs(
     out_dir = Path(str(output_all_dir)).resolve()
     ensure_private_dir(out_dir)
 
-    csv_path = out_dir / "passwords.csv"
-    _write_consolidated_csv(credentials, csv_path)
+    target_file = out_dir / "passwords.csv"
+    written_count = _write_consolidated_csv(credentials, target_file)
 
     logger.info(
         "Generated passwords.csv",
-        total_accounts=len(credentials),
-        path=str(csv_path),
+        total_accounts=written_count,
+        path=str(target_file),
     )
 
     return {
-        "total_accounts": len(credentials),
-        "passwords_csv": str(csv_path),
+        "total_accounts": written_count,
+        "passwords_csv": str(target_file),
     }
-
-
-def generate_password_csvs(*args: Any, **kwargs: Any) -> dict[str, Any]:
-    """Backwards compatibility alias for export_password_csvs."""
-    warnings.warn(
-        "generate_password_csvs is deprecated. Use export_password_csvs instead.",
-        DeprecationWarning,
-        stacklevel=2,
-    )
-    return export_password_csvs(*args, **kwargs)

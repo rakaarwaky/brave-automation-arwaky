@@ -50,10 +50,14 @@ class PasswordOrchestrator(IPasswordAggregate):
         environ: Mapping[str, str] | None = None,
     ) -> dict[str, ProfileCreds]:
         """List configured credentials from profile.csv, passwords.csv, or environment."""
-        target_csv = csv_path or "profile.csv"
+        target_csv = csv_path or "passwords.csv"
         csv_file = Path(target_csv).expanduser()
         if csv_file.is_file():
             return load_profile_credentials_from_csv(csv_file)
+        if not csv_path:
+            alt_file = Path("profile.csv").expanduser()
+            if alt_file.is_file():
+                return load_profile_credentials_from_csv(alt_file)
         return parse_profile_credentials(environ)
 
     def import_password_csv(self, csv_path: Path | str) -> dict[str, ProfileCreds]:

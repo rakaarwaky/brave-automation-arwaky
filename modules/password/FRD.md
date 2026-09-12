@@ -2,7 +2,7 @@
 
 ## System Overview
 
-The Password module handles the generation, export, import, and validation of credentials adhering strictly to the native Chromium Password Manager CSV format (`name,url,username,password,note`) with strict permissions and atomic writes.
+The Password module handles the generation, export, import, and validation of credentials adhering strictly to the native Chromium Password Manager CSV format (`username,password,sites,note`) with strict permissions and atomic writes.
 
 The module follows the **1 FR = 1 Capability** design, where each Functional Requirement declares what a specific capability can do:
 
@@ -25,18 +25,18 @@ The module follows the **1 FR = 1 Capability** design, where each Functional Req
 
 ### FR-001: Chromium Password CSV Export
 
-- **Description**: Generates a single `passwords.csv` file from `profile.csv` formatted for native import into Chromium Password Manager (`brave://password-manager/settings`), created with strict `0600` file permissions.
+- **Description**: Generates a single `passwords.csv` file formatted for native import into Chromium Password Manager (`brave://password-manager/settings`), created with strict `0600` file permissions.
 - **Input**:
-  - `csv_path`: Input path to master identity CSV (`Path | str | None`, default: `"profile.csv"`).
+  - `csv_path`: Input path to credentials CSV (`Path | str | None`, default: `"passwords.csv"`).
   - `creds`: Optional pre-parsed credentials mapping (`Mapping[str, ProfileCreds] | None`, defaults to loading from `csv_path`).
   - `output_all_dir`: Target directory for passwords.csv (`Path | str`, default: `"password_manager"`).
 - **Output**:
   - Structured summary dictionary:
-    - `total_profiles`: Integer count of exported profiles.
+    - `total_accounts`: Integer count of exported profiles.
     - `passwords_csv`: Absolute `Path` to the generated CSV file.
 - **Business Rules**:
-  - Reads credential entries directly from `profile.csv` (`no,profile,username,password`).
-  - Completely eliminates parsing from `.env` environment variables.
+  - Reads credential entries from `passwords.csv` (`username,password,sites,note`) or takes pre-parsed credentials.
+  - Profile lifecycle and profile registration is strictly the responsibility of `modules/profile`. The password module is exclusively responsible for credential management and generating native `passwords.csv`.
   - CSV header must strictly match Chromium's native schema: `username,password,sites,note`.
   - Empty or missing sites values default to `https://accounts.google.com`.
   - Note column defaults to empty string.
@@ -47,36 +47,35 @@ The module follows the **1 FR = 1 Capability** design, where each Functional Req
   - Profile names containing path traversal characters (`..`, `/`, `\`) or reserved names are caught and rejected via `validate_profile_name`.
   - If output directory does not exist, it is created automatically with mode `0700`.
 - **Error Handling**:
-  - Raises `ConfigurationError` if `profile.csv` is missing or contains no valid credentials.
+  - Raises `ConfigurationError` if password CSV is missing or contains no valid credentials.
   - Secret passwords are never included in error messages or logs.
 
 ### FR-002: Chromium Password CSV Import & Validation
 
 - **Description**: Parses and validates an existing Chromium-compatible password CSV file (`passwords.csv`), extracts structured credentials into domain models, and guards against malformed input or resource exhaustion.
 - **Input**:
-  - `csv_path`: File system path to the password CSV file (`Path | str`, e.g. `"passwords.csv"`).
+  - `csv_path`: File system path to the password CSV file (`Path | str`, default: `"passwords.csv"`).
 - **Output**:
   - Structured mapping of profile names to credentials (`dict[str, ProfileCreds]`).
 - **Business Rules**:
-  - Validates CSV header contains required columns: `name`, `url`, `username`, `password` (column `note` is optional).
+  - Validates CSV header contains required columns: `username`, `password`, `sites` (column `note` is optional).
   - Enforces a maximum file size limit of 50 MB (`MAX_CSV_SIZE_BYTES`) to protect against memory exhaustion.
-  - Skips empty rows, rows with whitespace-only names, or rows missing username/password with structured warnings.
-  - Validates entry name uniqueness; duplicate names within the same CSV trigger a `ConfigurationError` to prevent silent overwrites.
+  - Skips empty rows or rows missing username/password with structured warnings.
+  - Validates entry uniqueness; duplicate usernames within the same CSV trigger a `ConfigurationError` to prevent silent overwrites.
 - **Edge Cases**:
   - Handles UTF-8 BOM encoding (`utf-8-sig`) transparently.
   - Trailing commas or empty lines at the end of the file are safely ignored.
 - **Error Handling**:
-  - Raises `ConfigurationError` with clear diagnostics if the file is missing, exceeds size limits, has empty contents, or lacks required column headers.
+  - Raises `ConfigurationError` with clear diagnostics if the file is missing, exceeds size limits, has empty contents, or lacks required column headers (`username,password,sites`).
 
 ## API Contract
 
-
 | Operation                       | Input                                                                                | Output                    | Description                                                                       |
 | --------------------------------- | -------------------------------------------------------------------------------------- | --------------------------- | ----------------------------------------------------------------------------------- |
-| `export_password_csvs(...)`     | `Path | str | None`, `Mapping[str, ProfileCreds] | None`, `Path | str`, `Path | str` | `dict[str, Any]`          | Generate consolidated and per-profile password CSVs from`profile.csv` (0600 mode) |
+| `export_password_csvs(...)`     | `Path | str | None`, `Mapping[str, ProfileCreds] | None`, `Path | str`                  | `dict[str, Any]`          | Generate single passwords.csv (0600 mode)                                          |
 | `import_password_csv(csv_path)` | `Path | str`                                                                         | `dict[str, ProfileCreds]` | Parse, validate, and extract credentials from Chromium CSV (`passwords.csv`)      |
-| `export_passwords(...)`         | `Path | str | None`, `Mapping[str, ProfileCreds] | None`, `Path | str`, `Path | str` | `dict[str, Any]`          | High-level orchestrator export workflow driven by`profile.csv`                    |
-| `list_credentials(csv_path)`    | `Path | str | None`                                                                  | `dict[str, ProfileCreds]` | Parse and list credentials loaded from`profile.csv` or `passwords.csv`            |
+| `export_passwords(...)`         | `Path | str | None`, `Mapping[str, ProfileCreds] | None`, `Path | str`                  | `dict[str, Any]`          | High-level orchestrator export workflow driven by `passwords.csv` or `creds`      |
+| `list_credentials(csv_path)`    | `Path | str | None`                                                                  | `dict[str, ProfileCreds]` | Parse and list credentials loaded from `passwords.csv`                            |
 
 ## Integration Points
 
@@ -94,16 +93,16 @@ The module follows the **1 FR = 1 Capability** design, where each Functional Req
 - **Performance**:
   - CSV generation and parsing of 100+ accounts completes in `< 50ms`.
 - **Compliance**:
-  - Strictly adheres to Chromium's native password export/import comma-separated specification.
+  - Strictly adheres to Chromium's native password export/import comma-separated specification (`username,password,sites,note`).
 
 ## Test Scenarios / QA Checklist
 
-- [X]  Generates valid 5-column header (`name,url,username,password,note`).
+- [X]  Generates valid 4-column header (`username,password,sites,note`).
 - [X]  Applies `0600` mode at creation time on all generated CSV files.
 - [X]  Validates profile names against directory traversal attempts.
-- [X]  Successfully parses 4-column and 5-column Chromium CSV files.
+- [X]  Successfully parses Chromium native CSV files (`username,password,sites,note`).
 - [X]  Rejects files exceeding 50 MB size limit.
-- [X]  Rejects CSVs with missing required headers or duplicate names.
+- [X]  Rejects CSVs with missing required headers or duplicate entries.
 - [X]  Skips empty username or password entries gracefully.
 
 ## Assumptions & Constraints
@@ -113,7 +112,7 @@ The module follows the **1 FR = 1 Capability** design, where each Functional Req
 
 ## Glossary
 
-- **Chromium Password CSV**: The standard 5-column comma-separated format recognized by all Chromium-based browsers for credential backup and migration.
+- **Chromium Password CSV**: The standard comma-separated format recognized by Chromium-based browsers (`username,password,sites,note`) for credential backup and migration.
 - **TOCTOU**: Time-of-check to time-of-use race condition, prevented by setting file mode `0600` at creation time.
 
 ## Reference

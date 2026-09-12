@@ -228,7 +228,7 @@ class TestCliInteractiveWizardMenus:
         surface = MagicMock()
         wizard = CliInteractiveWizard(surface)
         with patch.object(wizard, "_pause"), patch(
-            "builtins.input", side_effect=["1", "prof.csv", "all_dir", "prof_dir", "0"]
+            "builtins.input", side_effect=["1", "prof.csv", "all_dir", "0"]
         ):
             wizard._interactive_password_menu()
 
@@ -236,7 +236,6 @@ class TestCliInteractiveWizardMenus:
         args = surface.cmd_password_generate.call_args[0][0]
         assert args.csv == "prof.csv"
         assert args.all_dir == "all_dir"
-        assert args.profile_dir == "prof_dir"
 
     def test_interactive_password_menu_list(self) -> None:
         surface = MagicMock()

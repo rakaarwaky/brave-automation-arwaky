@@ -38,7 +38,6 @@ class TestE2ECliWorkflow:
 
         # 2. Generate passwords
         all_dir = workspace / "password_manager"
-        profile_dir = workspace / "profile_passwords"
 
         with patch(
             "sys.argv",
@@ -50,19 +49,13 @@ class TestE2ECliWorkflow:
                 str(profile_csv),
                 "--all-dir",
                 str(all_dir),
-                "--profile-dir",
-                str(profile_dir),
             ],
         ):
             main()
 
-        consolidated = all_dir / "all_passwords.csv"
-        alice_csv = profile_dir / "dev_alice.csv"
-        bob_csv = profile_dir / "dev_bob.csv"
+        consolidated = all_dir / "passwords.csv"
 
         assert consolidated.is_file()
-        assert alice_csv.is_file()
-        assert bob_csv.is_file()
 
         consolidated_text = consolidated.read_text()
         assert "alice@example.com" in consolidated_text

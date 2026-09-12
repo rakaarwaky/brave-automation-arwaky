@@ -31,8 +31,8 @@ def mock_profile_aggregate() -> MagicMock:
 def mock_password_aggregate() -> MagicMock:
     mock = MagicMock(spec=IPasswordAggregate)
     mock.export_passwords.return_value = {
-        "consolidated_csv": Path("/fake/all.csv"),
-        "profile_csvs": [Path("/fake/p1.csv")],
+        "passwords_csv": Path("/fake/passwords.csv"),
+        "total_accounts": 1,
     }
     mock.list_credentials.return_value = {
         "p1": {"username": "user1@gmail.com", "password": "pass", "url": "https://accounts.google.com"}
@@ -111,13 +111,12 @@ class TestCliIntegration:
     ) -> None:
         surface = cli_container.get_surface()
         args = argparse.Namespace(
-            csv="profile.csv", all_dir="all_dir", profile_dir="prof_dir"
+            csv="profile.csv", all_dir="all_dir"
         )
         surface.cmd_password_generate(args)
         mock_password_aggregate.export_passwords.assert_called_once_with(
             csv_path="profile.csv",
             output_all_dir="all_dir",
-            output_profile_dir="prof_dir",
         )
 
     def test_cmd_password_list_delegates_to_password_aggregate(

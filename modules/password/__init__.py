@@ -14,14 +14,12 @@ sys.modules["modules.password.src.importer"] = importer
 
 from .src import (
     export_password_csvs,
-    generate_password_csvs,
     import_password_csv,
 )
 
 __all__ = [
     "export_password_csvs",
     "exporter",
-    "generate_password_csvs",
     "import_password_csv",
     "importer",
 ]

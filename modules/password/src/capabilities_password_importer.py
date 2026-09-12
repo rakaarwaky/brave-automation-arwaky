@@ -56,48 +56,47 @@ def import_password_csv(csv_path: Path | str) -> dict[str, ProfileCreds]:
                 f"Password CSV file is empty: {path}. Please provide a valid CSV file."
             ) from None
 
-        expected_header = ["name", "url", "username", "password", "note"]
+        expected_header = ["username", "password", "sites", "note"]
         normalized_header = [h.strip().lower() for h in header if h is not None]
 
-        if len(normalized_header) < 4 or normalized_header[:4] != expected_header[:4]:
+        if len(normalized_header) < 3 or normalized_header[:3] != expected_header[:3]:
             raise ConfigurationError(
-                f"Invalid CSV header: {header}. Expected format: name,url,username,password[,note]"
+                f"Invalid CSV header: {header}. Expected format: username,password,sites[,note]"
             )
 
         for row_idx, row in enumerate(reader, start=2):
-            if not row or len(row) < 4:
+            if not row or len(row) < 2:
                 skipped_rows += 1
                 continue
 
-            name = row[0].strip()
-            url = row[1].strip()
-            username = row[2].strip()
-            password = row[3].strip()
-
-            if not name:
-                logger.warning("Skipping row with empty name in CSV", line=row_idx, file=str(path))
-                skipped_rows += 1
-                continue
+            username = row[0].strip()
+            password = row[1].strip()
+            sites = row[2].strip() if len(row) > 2 else ""
 
             if not username or not password:
                 logger.warning(
                     "Skipping row with empty username or password in CSV",
                     line=row_idx,
-                    name=name,
+                    username=username,
                     file=str(path),
                 )
                 skipped_rows += 1
                 continue
 
-            if name in creds:
+            if not sites:
+                sites = "https://accounts.google.com"
+
+            prof_name = username.split("@")[0].strip() if "@" in username else username
+
+            if prof_name in creds:
                 raise ConfigurationError(
-                    f"Duplicate entry name '{name}' detected at line {row_idx} in CSV: {path}."
+                    f"Duplicate entry name '{prof_name}' detected at line {row_idx} in CSV: {path}."
                 )
 
-            creds[name] = ProfileCreds(
+            creds[prof_name] = ProfileCreds(
                 username=username,
                 password=password,
-                url=url,
+                url=sites,
             )
 
     logger.info(

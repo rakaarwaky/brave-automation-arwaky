@@ -18,9 +18,8 @@ class IPasswordAggregate(ABC):
         csv_path: Path | str | None = None,
         creds: Mapping[str, ProfileCreds] | None = None,
         output_all_dir: Path | str = "password_manager",
-        output_profile_dir: Path | str = "profile_passwords",
     ) -> dict[str, Any]:
-        """Generate and export password CSVs."""
+        """Generate and export passwords.csv."""
         ...
 
     @abstractmethod

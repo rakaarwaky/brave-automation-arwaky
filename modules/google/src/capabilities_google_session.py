@@ -4,12 +4,10 @@ from __future__ import annotations
 import asyncio
 import json
 import time
-from collections.abc import Sequence
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from playwright._impl._api_structures import SetCookieParam
     from playwright.async_api import Error as PlaywrightError
     from playwright.async_api import Page
 else:
@@ -158,7 +156,8 @@ async def load_session_cookies(
         return False
 
     try:
-        await page.context.add_cookies(cast("Sequence[SetCookieParam]", valid_cookies))
+        context: Any = page.context
+        await context.add_cookies(valid_cookies)
         logger.info(
             "Restored session cookies",
             profile=profile_name,

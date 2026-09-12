@@ -130,31 +130,33 @@ def load_profile_credentials_from_csv(
                     entry["totp_secret"] = str(row[totp_col]).strip()
                 profiles[safe_name] = entry
 
-        elif "name" in field_map and "username" in field_map and "password" in field_map:
-            name_col = field_map["name"]
+        elif "username" in field_map and "password" in field_map and "sites" in field_map:
             user_col = field_map["username"]
             pass_col = field_map["password"]
-            url_col = field_map.get("url")
+            sites_col = field_map["sites"]
             for row in reader:
-                raw_name = (row.get(name_col) or "").strip()
                 username = (row.get(user_col) or "").strip()
                 password = row.get(pass_col) or ""
-                if not raw_name or not username or not password:
+                sites = (row.get(sites_col) or "").strip() or "https://accounts.google.com"
+                if not username or not password:
                     continue
-                match = re.search(r"\(([^)]+)\)", raw_name)
-                prof_key = match.group(1).strip() if match else raw_name
+                prof_key = username.split("@")[0].strip() if "@" in username else username
                 try:
                     safe_name = validate_profile_name(prof_key)
                 except ConfigurationError:
                     safe_name = prof_key
+                if safe_name in profiles:
+                    raise ConfigurationError(
+                        f"Duplicate entry name {safe_name!r} found in {path}"
+                    )
                 profiles[safe_name] = ProfileCreds(
                     username=username,
                     password=password,
-                    url=(row.get(url_col) or "").strip() if url_col else "https://accounts.google.com",
+                    url=sites,
                 )
         else:
             raise ConfigurationError(
-                f"CSV must contain 'profile', 'username', and 'password' (or 'name', 'username', 'password'): {path}"
+                f"CSV must contain 'profile,username,password' or 'username,password,sites': {path}"
             )
 
     return dict(sorted(profiles.items()))

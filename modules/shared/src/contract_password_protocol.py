@@ -17,19 +17,9 @@ class IPasswordExporterProtocol(ABC):
         self,
         creds: Mapping[str, ProfileCreds] | None = None,
         output_all_dir: Path | str = "password_manager",
-        output_profile_dir: Path | str = "profile_passwords",
         csv_path: Path | str | None = None,
     ) -> dict[str, Any]:
-        """Generate and export consolidated and per-profile password CSVs."""
-        ...
-
-    @abstractmethod
-    def generate_password_csvs(
-        self,
-        *args: Any,
-        **kwargs: Any,
-    ) -> dict[str, Any]:
-        """Generate password CSVs (backwards compatible alias)."""
+        """Generate and export password CSV."""
         ...
 
 
