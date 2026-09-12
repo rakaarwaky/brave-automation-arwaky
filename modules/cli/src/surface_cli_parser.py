@@ -101,12 +101,7 @@ def build_cli_parser(version: str = "0.3.0") -> argparse.ArgumentParser:
     gen_cmd.add_argument(
         "--all-dir",
         default="password_manager",
-        help="Directory for all_passwords.csv (default: password_manager)",
-    )
-    gen_cmd.add_argument(
-        "--profile-dir",
-        default="profile_passwords",
-        help="Directory for per-profile CSVs (default: profile_passwords)",
+        help="Output directory for passwords.csv (default: password_manager)",
     )
     import_cmd = pwd_sub.add_parser("import", help="Validate and inspect Chromium password CSV file")
     import_cmd.add_argument(
