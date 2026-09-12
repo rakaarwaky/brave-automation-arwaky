@@ -48,7 +48,7 @@ chmod 700 "$APP_DATA_DIR" "$APP_DATA_DIR/output" "$APP_DATA_DIR/session" \
 STANDALONE_PYTHON="$STANDALONE_VENV/bin/python"
 if [ ! -d "$STANDALONE_VENV" ] || [ ! -f "$STANDALONE_PYTHON" ]; then
     echo "🐍 [install] Creating standalone virtual environment at $STANDALONE_VENV..."
-    python3 -m venv "$STANDALONE_VENV"
+    python3 -m venv --system-site-packages "$STANDALONE_VENV"
     chmod 700 "$STANDALONE_VENV" 2>/dev/null || true
 fi
 

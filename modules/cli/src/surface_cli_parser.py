@@ -80,6 +80,72 @@ def build_cli_parser(version: str = "0.3.0") -> argparse.ArgumentParser:
         help="Proceed without safety prompt even if Brave appears to be running",
     )
 
+    import_cmd = prof_sub.add_parser("import", help="Import profiles from profile.csv into browser")
+    import_cmd.add_argument(
+        "names",
+        nargs="*",
+        default=[],
+        help="Profile names to import (defaults to profile.csv entries)",
+    )
+    import_cmd.add_argument(
+        "--csv",
+        default=None,
+        help="Path to profile.csv (default: profile.csv)",
+    )
+    import_cmd.add_argument(
+        "--browser",
+        choices=SUPPORTED_BROWSERS,
+        default="brave",
+        help=f"Target browser (default: brave; choices: {', '.join(SUPPORTED_BROWSERS)})",
+    )
+    import_cmd.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Print what would be created without touching Local State",
+    )
+    import_cmd.add_argument(
+        "-y",
+        "--yes",
+        action="store_true",
+        help="Proceed without safety prompt even if Brave appears to be running",
+    )
+
+    export_cmd = prof_sub.add_parser("export", help="Export browser profiles into profile.csv")
+    export_cmd.add_argument(
+        "--csv",
+        "-o",
+        dest="csv",
+        default="profile.csv",
+        help="Output CSV path (default: profile.csv)",
+    )
+    export_cmd.add_argument(
+        "--browser",
+        choices=SUPPORTED_BROWSERS,
+        default="brave",
+        help=f"Target browser (default: brave; choices: {', '.join(SUPPORTED_BROWSERS)})",
+    )
+
+    reset_prof_cmd = prof_sub.add_parser("reset", help="Wipe browser profiles from Local State and disk")
+    reset_prof_cmd.add_argument(
+        "names",
+        nargs="*",
+        default=[],
+        help="Specific profile names to reset (defaults to all non-Default profiles)",
+    )
+    reset_prof_cmd.add_argument(
+        "--browser",
+        choices=SUPPORTED_BROWSERS,
+        default="brave",
+        help=f"Target browser (default: brave; choices: {', '.join(SUPPORTED_BROWSERS)})",
+    )
+    reset_prof_cmd.add_argument(
+        "-y",
+        "--yes",
+        action="store_true",
+        help="Proceed without interactive confirmation",
+    )
+
+
     pwd = sub.add_parser("password", help="Manage browser passwords")
     pwd_sub = pwd.add_subparsers(dest="password_action")
     pwd_list = pwd_sub.add_parser(
@@ -100,21 +166,28 @@ def build_cli_parser(version: str = "0.3.0") -> argparse.ArgumentParser:
     )
     gen_cmd.add_argument(
         "--all-dir",
-        default="password_manager",
-        help="Output directory for passwords.csv (default: password_manager)",
+        default=None,
+        help="Optional output directory for passwords.csv",
     )
     export_cmd = pwd_sub.add_parser(
-        "export", help="Export native Chromium password CSV (passwords.csv)"
+        "export", help="Export all Brave and configured passwords into passwords.csv"
     )
     export_cmd.add_argument(
         "--csv",
         default=None,
-        help="Path to credentials CSV (default: passwords.csv)",
+        help="Optional input credentials CSV to merge",
+    )
+    export_cmd.add_argument(
+        "--output",
+        "-o",
+        dest="output_file",
+        default="passwords.csv",
+        help="Destination CSV path (default: passwords.csv)",
     )
     export_cmd.add_argument(
         "--all-dir",
-        default="password_manager",
-        help="Output directory for passwords.csv (default: password_manager)",
+        default=None,
+        help="Optional output directory for passwords.csv",
     )
     import_cmd = pwd_sub.add_parser(
         "import", help="Import Chromium password CSV into all Brave profiles"
@@ -128,6 +201,15 @@ def build_cli_parser(version: str = "0.3.0") -> argparse.ArgumentParser:
         "--no-sync",
         action="store_true",
         help="Validate CSV without synchronizing into browser profile databases",
+    )
+    reset_cmd = pwd_sub.add_parser(
+        "reset", help="Wipe all saved passwords from all Brave profiles"
+    )
+    reset_cmd.add_argument(
+        "--yes",
+        "-y",
+        action="store_true",
+        help="Confirm deletion without interactive prompt",
     )
 
     google_p = sub.add_parser("google", help="Google login & logout automation")

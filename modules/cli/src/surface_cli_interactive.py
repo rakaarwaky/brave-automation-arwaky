@@ -96,8 +96,10 @@ class CliInteractiveWizard:
         """Submenu for profile management."""
         while True:
             print("\n--- Profile Management ---")
-            print("  1. List Profiles (Compare Local State & profile.csv)")
-            print("  2. Ensure / Create Profiles (Create profiles from profile.csv)")
+            print("  1. List Profile")
+            print("  2. Import Profile")
+            print("  3. Export Profile")
+            print("  4. Reset Profile")
             print("  0. Back to Main Menu")
             choice = self._prompt("Choose action", "1")
             if choice == "0":
@@ -128,6 +130,28 @@ class CliInteractiveWizard:
                     yes=force_yes,
                 )
                 self._run_action(partial(self._surface.cmd_profile_ensure, args))
+            elif choice == "3":
+                csv_path = self._prompt("Path to profile.csv", "profile.csv")
+                browser = self._prompt_browser(
+                    "Target browser (brave/chrome/edge/chromium)", "brave"
+                )
+                args = argparse.Namespace(csv=csv_path, browser=browser)
+                self._run_action(partial(self._surface.cmd_profile_export, args))
+            elif choice == "4":
+                browser = self._prompt_browser(
+                    "Target browser (brave/chrome/edge/chromium)", "brave"
+                )
+                names_raw = self._prompt(
+                    "Specific profile names to reset (leave empty for all non-Default profiles)", ""
+                )
+                names = names_raw.split() if names_raw else []
+                force_yes = self._prompt_bool("Confirm reset / skip safety prompt?", False)
+                args = argparse.Namespace(
+                    browser=browser,
+                    names=names,
+                    yes=force_yes,
+                )
+                self._run_action(partial(self._surface.cmd_profile_reset, args))
             else:
                 print("Invalid choice.")
 
@@ -135,26 +159,36 @@ class CliInteractiveWizard:
         """Submenu for password management."""
         while True:
             print("\n--- Password Management ---")
-            print("  1. Generate Password CSVs (Chromium native format)")
-            print("  2. List Credentials (Show credentials from profile.csv)")
-            print("  3. Import & Inspect Password CSV (Validate passwords.csv)")
+            print("  1. List Password")
+            print("  2. Import Password")
+            print("  3. Export Password")
+            print("  4. Reset Password")
             print("  0. Back to Main Menu")
             choice = self._prompt("Choose action", "1")
             if choice == "0":
                 break
             if choice == "1":
-                csv_path = self._prompt("Path to profile.csv", "profile.csv")
-                all_dir = self._prompt("Output directory for passwords.csv", "password_manager")
-                args = argparse.Namespace(csv=csv_path, all_dir=all_dir)
-                self._run_action(partial(self._surface.cmd_password_generate, args))
-            elif choice == "2":
-                csv_path = self._prompt("Path to profile.csv or passwords.csv", "profile.csv")
+                csv_path = self._prompt("Path to passwords.csv or profile.csv", "passwords.csv")
                 args = argparse.Namespace(csv=csv_path)
                 self._run_action(partial(self._surface.cmd_password_list, args))
-            elif choice == "3":
+            elif choice == "2":
                 csv_path = self._prompt("Path to passwords.csv", "passwords.csv")
-                args = argparse.Namespace(csv=csv_path)
+                no_sync = self._prompt_bool("Validate only without syncing into browser databases?", False)
+                args = argparse.Namespace(csv=csv_path, no_sync=no_sync)
                 self._run_action(partial(self._surface.cmd_password_import, args))
+            elif choice == "3":
+                output_file = self._prompt("Destination passwords.csv path", "passwords.csv")
+                csv_path = self._prompt("Path to input profile.csv (leave empty if none)", "")
+                args = argparse.Namespace(
+                    csv=csv_path or None,
+                    output_file=output_file,
+                    all_dir=None,
+                )
+                self._run_action(partial(self._surface.cmd_password_export, args))
+            elif choice == "4":
+                force_yes = self._prompt_bool("Confirm deletion of ALL passwords across all profiles?", False)
+                args = argparse.Namespace(yes=force_yes)
+                self._run_action(partial(self._surface.cmd_password_reset, args))
             else:
                 print("Invalid choice.")
 
@@ -162,10 +196,8 @@ class CliInteractiveWizard:
         """Submenu for Google automation."""
         while True:
             print("\n--- Google Automation ---")
-            print("  1. Google Login (Automate login from profile.csv)")
-            print("  2. Google Logout (Log out a specific profile)")
-            print("  3. List Saved Sessions (Show saved sessions)")
-            print("  4. Clear Saved Sessions (Delete session cookies)")
+            print("  1. Login")
+            print("  2. Logout")
             print("  0. Back to Main Menu")
             choice = self._prompt("Choose action", "1")
             if choice == "0":
@@ -192,14 +224,6 @@ class CliInteractiveWizard:
                 headless = self._prompt_bool("Headless mode (without browser GUI)?", False)
                 args = argparse.Namespace(profile_name=prof_name, headless=headless)
                 self._run_action(partial(self._surface.cmd_google_logout, args))
-            elif choice == "3":
-                args = argparse.Namespace()
-                self._run_action(partial(self._surface.cmd_google_session_list, args))
-            elif choice == "4":
-                prof_name = self._prompt("Specific profile to clear (leave empty for all)", "")
-                yes = self._prompt_bool("Confirm session deletion?", False)
-                args = argparse.Namespace(profile_name=prof_name or None, yes=yes)
-                self._run_action(partial(self._surface.cmd_google_session_clear, args))
             else:
                 print("Invalid choice.")
 
@@ -218,16 +242,15 @@ class CliInteractiveWizard:
 
         while True:
             print("\n[Main Menu]")
-            print("  1. Profile Management (List & Ensure Profiles)")
-            print("  2. Password Management (Generate & Validate CSV)")
-            print("  3. Google Automation (Login, Logout & Sessions)")
-            print("  4. Workspace Initialization (baa init)")
-            print("  5. Quick Browser Profile Detection (baa --list)")
-            print("  6. CLI Instructions / Help")
+            print("  1. Profile Management (List, Import, Export, Reset)")
+            print("  2. Password Management (List, Import, Export, Reset)")
+            print("  3. Google Automation (Login, Logout)")
+            print("  4. Workspace Initialization")
+            print("  5. CLI Help")
             print("  0. Exit")
 
             try:
-                choice = self._prompt("Choose menu [0-6]", "1")
+                choice = self._prompt("Choose menu [0-5]", "1")
             except _MenuExit:
                 print("\nExiting interactive mode.")
                 break
@@ -245,25 +268,26 @@ class CliInteractiveWizard:
                 elif choice == "4":
                     self._interactive_workspace_menu()
                 elif choice == "5":
-                    self._run_action(lambda: self._surface.cmd_list(argparse.Namespace()))
-                elif choice == "6":
                     print("\nbaa CLI Command Instructions:")
                     print("  baa --list                         : Detect Brave profiles on the system")
                     print("  baa init [--dir PATH]              : Initialize workspace & XDG symlinks")
                     print("  baa profile list [--csv PATH]      : Compare system profiles & profile.csv")
-                    print("  baa profile ensure [--csv PATH]    : Create profiles from profile.csv")
-                    print("  baa password generate [--csv PATH] : Export Chromium-format password CSVs")
+                    print("  baa profile import [--csv PATH]    : Import/create profiles from profile.csv")
+                    print("  baa profile export [-o PATH]       : Export registered profiles into profile.csv")
+                    print("  baa profile reset [-y]             : Wipe non-Default profiles from Brave")
                     print("  baa password list [--csv PATH]     : Show registered credentials")
-                    print("  baa password import [--csv PATH]   : Validate Chromium password CSV files")
-                    print("  baa google login [--csv PATH]      : Automate Google login")
+                    print("  baa password import [--csv PATH]   : Import & sync passwords into Brave profiles")
+                    print("  baa password export [-o PATH]      : Export all Brave passwords into passwords.csv")
+                    print("  baa password reset [-y]            : Wipe all passwords from all Brave profiles")
+                    print("  baa google login [--csv PATH]      : Automate Google login from profile.csv")
                     print("  baa google logout --profile NAME   : Automate Google logout")
-                    print("  baa google session list|clear      : Manage Google session cookies")
                     print("  baa interactive (or baa -i)        : Open this interactive menu")
                     self._pause()
                 else:
-                    print("Invalid choice. Enter a number from 0 to 6.")
+                    print("Invalid choice. Enter a number from 0 to 5.")
             except _MenuExit:
                 print("\nReturning to the main menu.")
+
 
 
 def run_interactive_wizard(surface: Any) -> None:

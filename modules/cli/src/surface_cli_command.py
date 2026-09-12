@@ -15,6 +15,8 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from modules.cli.src.surface_cli_interactive import run_interactive_wizard
+from modules.cli.src.surface_cli_parser import build_cli_parser
 from modules.shared.src.contract_google_aggregate import IGoogleAggregate
 from modules.shared.src.contract_password_aggregate import IPasswordAggregate
 from modules.shared.src.contract_profile_aggregate import IProfileAggregate
@@ -34,9 +36,6 @@ from modules.shared.src.utility_profile_discovery import (
     discover_profiles,
     get_existing_brave_profiles,
 )
-
-from modules.cli.src.surface_cli_interactive import run_interactive_wizard
-from modules.cli.src.surface_cli_parser import build_cli_parser
 
 _shutdown_hooks: list[Callable[[], None]] = []
 
@@ -153,19 +152,77 @@ class CliCommandSurface:
         if created:
             logger.info("New profiles created: " + ", ".join(created))
 
-    def cmd_password_generate(self, args: argparse.Namespace) -> None:
-        """Generate passwords.csv for Brave Password Manager from profile.csv."""
+    def cmd_profile_import(self, args: argparse.Namespace) -> None:
+        """Import/ensure browser profiles from profile.csv."""
+        self.cmd_profile_ensure(args)
+
+    def cmd_profile_export(self, args: argparse.Namespace) -> None:
+        """Export browser profiles into profile.csv."""
         csv_path = getattr(args, "csv", None)
-        res = self._password.export_passwords(
-            csv_path=csv_path,
-            output_all_dir=args.all_dir,
+        browser = getattr(args, "browser", "brave")
+        base = browser_user_data_dir(browser)
+        res = self._profile.export_profiles(
+            output_path=csv_path,
+            user_data_dir=base,
+            browser_type=browser,
         )
+        logger.info(
+            "Profile export complete",
+            target=res["target_file"],
+            total_profiles=res["total_profiles"],
+        )
+
+    def cmd_profile_reset(self, args: argparse.Namespace) -> None:
+        """Wipe non-default browser profiles from Local State and disk."""
+        yes = getattr(args, "yes", False)
+        browser = getattr(args, "browser", "brave")
+        base = browser_user_data_dir(browser)
+        names = list(getattr(args, "names", []))
+
+        if not yes:
+            if sys.stdin.isatty():
+                prompt_msg = (
+                    f"⚠️  Are you sure you want to delete profile(s) {names}? [y/N]: "
+                    if names
+                    else "⚠️  Are you sure you want to delete ALL non-Default profiles from Brave? [y/N]: "
+                )
+                ans = input(prompt_msg).strip().lower()
+                if ans not in {"y", "yes"}:
+                    logger.info("Profile reset cancelled.")
+                    return
+            else:
+                raise ConfigurationError("Profile reset requires --yes confirmation in non-interactive mode.")
+
+        res = self._profile.reset_profiles(
+            names=names or None,
+            user_data_dir=base,
+            browser_type=browser,
+            assume_not_running=yes,
+        )
+        logger.info(
+            "Profile reset complete",
+            total_deleted=res["total_deleted"],
+            deleted_profiles=res["deleted_profiles"],
+        )
+
+
+    def cmd_password_generate(self, args: argparse.Namespace) -> None:
+        """Generate passwords.csv for Brave Password Manager."""
+        csv_path = getattr(args, "csv", None)
+        output_file = getattr(args, "output_file", None)
+        kwargs: dict[str, Any] = {
+            "csv_path": csv_path,
+            "output_all_dir": getattr(args, "all_dir", None),
+        }
+        if output_file is not None:
+            kwargs["output_file"] = output_file
+        res = self._password.export_passwords(**kwargs)
         logger.info("Password CSV export successful!")
         logger.info(f"Passwords CSV: {res['passwords_csv']}")
         logger.info(f"Total accounts: {res['total_accounts']}")
 
     def cmd_password_export(self, args: argparse.Namespace) -> None:
-        """Export native Chromium password CSV (passwords.csv)."""
+        """Export all Brave and configured passwords into passwords.csv."""
         self.cmd_password_generate(args)
 
     def cmd_password_list(self, args: argparse.Namespace) -> None:
@@ -190,6 +247,25 @@ class CliCommandSurface:
         logger.info(f"Successfully processed password CSV: {csv_file} ({len(creds)} entries)")
         for name, c in creds.items():
             logger.info("Account", name=name, username=c["username"], password="********", sites=c["url"])
+
+    def cmd_password_reset(self, args: argparse.Namespace) -> None:
+        """Wipe all saved passwords from all Brave profiles."""
+        yes = getattr(args, "yes", False)
+        if not yes:
+            if sys.stdin.isatty():
+                ans = input("⚠️  Are you sure you want to delete ALL passwords across all Brave profiles? [y/N]: ").strip().lower()
+                if ans not in {"y", "yes"}:
+                    logger.info("Password reset cancelled.")
+                    return
+            else:
+                raise ConfigurationError("Password reset requires --yes confirmation in non-interactive mode.")
+
+        res = self._password.reset_passwords()
+        logger.info(
+            "Password reset complete",
+            profiles_reset=res["profiles_reset"],
+            total_deleted=res["total_deleted"],
+        )
 
     def cmd_init(self, args: argparse.Namespace) -> None:
         """CLI command handler for workspace initialization with XDG symlinks."""
@@ -327,9 +403,11 @@ def main(
         active_surface = get_default_surface()
 
     try:
+        from importlib.metadata import PackageNotFoundError
         from importlib.metadata import version as pkg_version
+
         __version__ = pkg_version("brave-automation-arwaky")
-    except Exception:
+    except PackageNotFoundError:
         __version__ = "0.3.0"
 
     parser = build_cli_parser(version=__version__)
@@ -356,10 +434,15 @@ def main(
         elif args.command == "profile":
             if args.profile_action == "list":
                 active_surface.cmd_profile_list(args)
-            elif args.profile_action == "ensure":
+            elif args.profile_action in {"ensure", "import"}:
                 active_surface.cmd_profile_ensure(args)
+            elif args.profile_action == "export":
+                active_surface.cmd_profile_export(args)
+            elif args.profile_action == "reset":
+                active_surface.cmd_profile_reset(args)
             else:
                 parser.print_help()
+
         elif args.command == "password":
             if args.password_action in {"generate", "export"}:
                 active_surface.cmd_password_export(args)
@@ -367,6 +450,8 @@ def main(
                 active_surface.cmd_password_list(args)
             elif args.password_action == "import":
                 active_surface.cmd_password_import(args)
+            elif args.password_action == "reset":
+                active_surface.cmd_password_reset(args)
             else:
                 parser.print_help()
         elif args.command == "google":
@@ -390,7 +475,7 @@ def main(
         sys.exit(1)
     except KeyboardInterrupt:
         sys.exit(130)
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - CLI top-level exception handler
         logger.error(f"Unexpected fatal error: {exc}")
         if os.environ.get("BAA_LOG_LEVEL", "").upper() == "DEBUG":
             traceback.print_exc()
