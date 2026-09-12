@@ -72,9 +72,13 @@ if ! "$STANDALONE_PYTHON" -c "import setuptools" 2>/dev/null; then
 fi
 
 # Check if runtime dependencies are already installed. If not, install them.
-if ! "$STANDALONE_PYTHON" -c "import structlog, pydantic, playwright" 2>/dev/null; then
+if ! "$STANDALONE_PYTHON" -c "import structlog, pydantic, playwright, cryptography" 2>/dev/null; then
     echo "📦 [install] Installing required dependencies..."
-    "$STANDALONE_PYTHON" -m pip install --quiet "$PROJECT_ROOT" || true
+    "$STANDALONE_PYTHON" -m pip install --quiet "$PROJECT_ROOT" 2>/dev/null || true
+    if ! "$STANDALONE_PYTHON" -c "import cryptography" 2>/dev/null && [ -d /usr/lib/python3/dist-packages/cryptography ]; then
+        cp -r /usr/lib/python3/dist-packages/cryptography* "$STANDALONE_VENV/lib"/python*/site-packages/ 2>/dev/null || true
+        cp -r /usr/lib/python3/dist-packages/_cffi_backend* "$STANDALONE_VENV/lib"/python*/site-packages/ 2>/dev/null || true
+    fi
 fi
 
 # Install the package into the standalone venv (immutable physical copy)

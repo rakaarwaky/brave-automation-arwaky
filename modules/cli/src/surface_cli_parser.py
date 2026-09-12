@@ -103,11 +103,31 @@ def build_cli_parser(version: str = "0.3.0") -> argparse.ArgumentParser:
         default="password_manager",
         help="Output directory for passwords.csv (default: password_manager)",
     )
-    import_cmd = pwd_sub.add_parser("import", help="Validate and inspect Chromium password CSV file")
+    export_cmd = pwd_sub.add_parser(
+        "export", help="Export native Chromium password CSV (passwords.csv)"
+    )
+    export_cmd.add_argument(
+        "--csv",
+        default=None,
+        help="Path to credentials CSV (default: passwords.csv)",
+    )
+    export_cmd.add_argument(
+        "--all-dir",
+        default="password_manager",
+        help="Output directory for passwords.csv (default: password_manager)",
+    )
+    import_cmd = pwd_sub.add_parser(
+        "import", help="Import Chromium password CSV into all Brave profiles"
+    )
     import_cmd.add_argument(
         "--csv",
         default="passwords.csv",
         help="Path to passwords.csv (default: passwords.csv)",
+    )
+    import_cmd.add_argument(
+        "--no-sync",
+        action="store_true",
+        help="Validate CSV without synchronizing into browser profile databases",
     )
 
     google_p = sub.add_parser("google", help="Google login & logout automation")

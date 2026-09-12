@@ -8,6 +8,11 @@ from modules.shared.src.contract_password_protocol import IPasswordImporterProto
 from modules.shared.src.taxonomy_common_error import ConfigurationError
 from modules.shared.src.taxonomy_common_vo import ProfileCreds
 from modules.shared.src.utility_common_logger import logger
+from modules.shared.src.utility_password_crypto import sync_credentials_to_profile_logins
+from modules.shared.src.utility_profile_discovery import (
+    brave_user_data_dir,
+    get_existing_brave_profiles,
+)
 
 # Maximum allowed CSV file size to prevent memory exhaustion (50 MB)
 MAX_CSV_SIZE_BYTES = 50 * 1024 * 1024
@@ -21,17 +26,29 @@ class PasswordImporter(IPasswordImporterProtocol):
         pass
 
     # ─── Block 2: Public Contract (domain protocol ONLY) ──
-    def import_password_csv(self, csv_path: Path | str) -> dict[str, ProfileCreds]:
-        return import_password_csv(csv_path)
+    def import_password_csv(
+        self,
+        csv_path: Path | str,
+        sync_profiles: bool = True,
+        user_data_dir: Path | str | None = None,
+    ) -> dict[str, ProfileCreds]:
+        return import_password_csv(
+            csv_path=csv_path,
+            sync_profiles=sync_profiles,
+            user_data_dir=user_data_dir,
+        )
 
     # ─── Block 3: Dunder Methods, Factories & Helpers ─────
     def __repr__(self) -> str:
         return "PasswordImporter()"
 
 
-
-def import_password_csv(csv_path: Path | str) -> dict[str, ProfileCreds]:
-    """Import and parse a Chromium password CSV file."""
+def import_password_csv(
+    csv_path: Path | str,
+    sync_profiles: bool = True,
+    user_data_dir: Path | str | None = None,
+) -> dict[str, ProfileCreds]:
+    """Import and parse a Chromium password CSV file and sync to Brave profiles."""
     path = Path(csv_path).resolve()
     if not path.is_file():
         raise ConfigurationError(
@@ -56,22 +73,33 @@ def import_password_csv(csv_path: Path | str) -> dict[str, ProfileCreds]:
                 f"Password CSV file is empty: {path}. Please provide a valid CSV file."
             ) from None
 
-        expected_header = ["username", "password", "sites", "note"]
         normalized_header = [h.strip().lower() for h in header if h is not None]
 
-        if len(normalized_header) < 3 or normalized_header[:3] != expected_header[:3]:
+        url_idx: int | None = None
+        user_idx: int | None = None
+        pass_idx: int | None = None
+
+        for idx, col in enumerate(normalized_header):
+            if col in {"sites", "site", "url", "website", "origin", "hostname"}:
+                url_idx = idx
+            elif col in {"username", "user", "login", "account"}:
+                user_idx = idx
+            elif col in {"password", "pass"}:
+                pass_idx = idx
+
+        if user_idx is None or pass_idx is None or url_idx is None:
             raise ConfigurationError(
                 f"Invalid CSV header: {header}. Expected format: username,password,sites[,note]"
             )
 
         for row_idx, row in enumerate(reader, start=2):
-            if not row or len(row) < 2:
+            if not row or len(row) <= max(user_idx, pass_idx):
                 skipped_rows += 1
                 continue
 
-            username = row[0].strip()
-            password = row[1].strip()
-            sites = row[2].strip() if len(row) > 2 else ""
+            username = row[user_idx].strip()
+            password = row[pass_idx].strip()
+            sites = row[url_idx].strip() if len(row) > url_idx else ""
 
             if not username or not password:
                 logger.warning(
@@ -105,4 +133,22 @@ def import_password_csv(csv_path: Path | str) -> dict[str, ProfileCreds]:
         skipped_rows=skipped_rows,
         path=str(path),
     )
+
+    if sync_profiles and creds:
+        try:
+            base = Path(user_data_dir) if user_data_dir else brave_user_data_dir()
+            if base.is_dir():
+                profile_names = get_existing_brave_profiles(base)
+                profile_dirs = [base / name for name in profile_names]
+                updated = sync_credentials_to_profile_logins(profile_dirs, creds)
+                if updated:
+                    logger.info(
+                        "Synchronized passwords across all Brave profiles",
+                        credentials=len(creds),
+                        profiles_count=len(updated),
+                        profiles=updated,
+                    )
+        except Exception as exc:
+            logger.warning("Could not synchronize passwords to profiles", error=str(exc))
+
     return creds

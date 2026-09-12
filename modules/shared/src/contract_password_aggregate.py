@@ -35,6 +35,8 @@ class IPasswordAggregate(ABC):
     def import_password_csv(
         self,
         csv_path: Path | str,
+        sync_profiles: bool = True,
+        user_data_dir: Path | str | None = None,
     ) -> dict[str, ProfileCreds]:
         """Import and parse a Chromium password CSV file."""
         ...

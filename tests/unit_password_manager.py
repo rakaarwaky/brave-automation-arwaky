@@ -231,3 +231,80 @@ class TestPasswordCSVImport:
         assert creds2["u2"]["username"] == "u2@gmail.com"
 
 
+class TestPasswordCryptoAndSync:
+    """Test password encryption, decryption, and cross-profile Login Data sync."""
+
+    def test_encrypt_decrypt_roundtrip(self) -> None:
+        from modules.shared.src.utility_password_crypto import (
+            decrypt_brave_password,
+            encrypt_brave_password,
+        )
+
+        test_key = b"0123456789abcdef"
+        test_pass = "MySecretP@ssw0rd123!"
+
+        enc = encrypt_brave_password(test_pass, key=test_key)
+        assert enc.startswith(b"v11")
+
+        dec = decrypt_brave_password(enc, key=test_key)
+        assert dec == test_pass
+
+    def test_sync_credentials_across_multiple_profiles(self, tmp_path: Path) -> None:
+        import sqlite3
+        from modules.shared.src.utility_password_crypto import (
+            decrypt_brave_password,
+            sync_credentials_to_profile_logins,
+        )
+
+        test_key = b"0123456789abcdef"
+        prof1_dir = tmp_path / "Default"
+        prof2_dir = tmp_path / "arwaky001"
+        prof3_dir = tmp_path / "arwaky002"
+
+        prof1_dir.mkdir(parents=True)
+        prof2_dir.mkdir(parents=True)
+        prof3_dir.mkdir(parents=True)
+
+        creds: dict[str, ProfileCreds] = {
+            "user1": {
+                "username": "user1@gmail.com",
+                "password": "PasswordOne!",
+                "url": "https://accounts.google.com",
+            },
+            "user2": {
+                "username": "user2@gmail.com",
+                "password": "PasswordTwo!",
+                "url": "https://github.com",
+            },
+        }
+
+        updated = sync_credentials_to_profile_logins(
+            profile_dirs=[prof1_dir, prof2_dir, prof3_dir],
+            creds=creds,
+            key=test_key,
+        )
+
+        assert len(updated) == 3
+        assert set(updated) == {"Default", "arwaky001", "arwaky002"}
+
+        # Verify every profile received both logins correctly encrypted
+        for p_dir in [prof1_dir, prof2_dir, prof3_dir]:
+            db_path = p_dir / "Login Data"
+            assert db_path.is_file()
+            conn = sqlite3.connect(str(db_path))
+            rows = conn.execute(
+                "SELECT username_value, password_value, origin_url FROM logins ORDER BY username_value"
+            ).fetchall()
+            conn.close()
+
+            assert len(rows) == 2
+            assert rows[0][0] == "user1@gmail.com"
+            assert decrypt_brave_password(rows[0][1], test_key) == "PasswordOne!"
+            assert rows[0][2] == "https://accounts.google.com"
+
+            assert rows[1][0] == "user2@gmail.com"
+            assert decrypt_brave_password(rows[1][1], test_key) == "PasswordTwo!"
+            assert rows[1][2] == "https://github.com"
+
+
+

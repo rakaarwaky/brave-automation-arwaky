@@ -130,14 +130,18 @@ def load_profile_credentials_from_csv(
                     entry["totp_secret"] = str(row[totp_col]).strip()
                 profiles[safe_name] = entry
 
-        elif "username" in field_map and "password" in field_map and "sites" in field_map:
+        elif "username" in field_map and "password" in field_map and (
+            "url" in field_map or "sites" in field_map or "site" in field_map
+        ):
             user_col = field_map["username"]
             pass_col = field_map["password"]
-            sites_col = field_map["sites"]
+            sites_col = field_map.get("url") or field_map.get("sites") or field_map.get("site")
             for row in reader:
                 username = (row.get(user_col) or "").strip()
                 password = row.get(pass_col) or ""
-                sites = (row.get(sites_col) or "").strip() or "https://accounts.google.com"
+                sites = (row.get(sites_col) or "").strip() if sites_col else "https://accounts.google.com"
+                if not sites:
+                    sites = "https://accounts.google.com"
                 if not username or not password:
                     continue
                 prof_key = username.split("@")[0].strip() if "@" in username else username
@@ -156,7 +160,7 @@ def load_profile_credentials_from_csv(
                 )
         else:
             raise ConfigurationError(
-                f"CSV must contain 'profile,username,password' or 'username,password,sites': {path}"
+                f"CSV must contain 'profile,username,password' or 'url,username,password': {path}"
             )
 
     return dict(sorted(profiles.items()))

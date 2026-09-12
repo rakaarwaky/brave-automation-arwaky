@@ -140,9 +140,11 @@ def get_existing_brave_profiles(
 ) -> list[str]:
     """Return list of existing profile directory names."""
     base = Path(user_data_dir) if user_data_dir else browser_user_data_dir(browser_type)
-    names = list(discover_profiles(base).keys())
-    if names:
-        return sorted(names)
+    discovered = set(discover_profiles(base).keys())
+    if (base / "Default").is_dir():
+        discovered.add("Default")
+    if discovered:
+        return sorted(discovered)
 
     profiles: list[str] = []
     if (base / "Default").is_dir():

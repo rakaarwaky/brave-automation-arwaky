@@ -160,9 +160,13 @@ class CliCommandSurface:
             csv_path=csv_path,
             output_all_dir=args.all_dir,
         )
-        logger.info("Password CSV generation successful!")
+        logger.info("Password CSV export successful!")
         logger.info(f"Passwords CSV: {res['passwords_csv']}")
         logger.info(f"Total accounts: {res['total_accounts']}")
+
+    def cmd_password_export(self, args: argparse.Namespace) -> None:
+        """Export native Chromium password CSV (passwords.csv)."""
+        self.cmd_password_generate(args)
 
     def cmd_password_list(self, args: argparse.Namespace) -> None:
         """List all configured profile passwords from profile.csv or passwords.csv."""
@@ -176,12 +180,16 @@ class CliCommandSurface:
             logger.info("Account", profile=name, username=c["username"], password="********", url=c["url"])
 
     def cmd_password_import(self, args: argparse.Namespace) -> None:
-        """Validate and inspect Chromium password CSV file (e.g. passwords.csv)."""
+        """Import Chromium password CSV file into all Brave profiles."""
         csv_file = Path(args.csv).expanduser()
-        creds = self._password.import_password_csv(csv_file)
-        logger.info(f"Successfully validated password CSV: {csv_file} ({len(creds)} entries)")
+        no_sync = getattr(args, "no_sync", False)
+        if no_sync:
+            creds = self._password.import_password_csv(csv_file, sync_profiles=False)
+        else:
+            creds = self._password.import_password_csv(csv_file)
+        logger.info(f"Successfully processed password CSV: {csv_file} ({len(creds)} entries)")
         for name, c in creds.items():
-            logger.info("Account", name=name, username=c["username"], password="********", url=c["url"])
+            logger.info("Account", name=name, username=c["username"], password="********", sites=c["url"])
 
     def cmd_init(self, args: argparse.Namespace) -> None:
         """CLI command handler for workspace initialization with XDG symlinks."""
@@ -353,8 +361,8 @@ def main(
             else:
                 parser.print_help()
         elif args.command == "password":
-            if args.password_action == "generate":
-                active_surface.cmd_password_generate(args)
+            if args.password_action in {"generate", "export"}:
+                active_surface.cmd_password_export(args)
             elif args.password_action == "list":
                 active_surface.cmd_password_list(args)
             elif args.password_action == "import":

@@ -50,15 +50,18 @@ The module follows the **1 FR = 1 Capability** design, where each Functional Req
   - Raises `ConfigurationError` if password CSV is missing or contains no valid credentials.
   - Secret passwords are never included in error messages or logs.
 
-### FR-002: Chromium Password CSV Import & Validation
+### FR-002: Chromium Password CSV Import & Profile Synchronization
 
-- **Description**: Parses and validates an existing Chromium-compatible password CSV file (`passwords.csv`), extracts structured credentials into domain models, and guards against malformed input or resource exhaustion.
+- **Description**: Parses and validates an existing Chromium-compatible password CSV file (`passwords.csv`), extracts structured credentials into domain models, and automatically synchronizes them into the native `Login Data` SQLite databases across all discovered Brave profiles.
 - **Input**:
   - `csv_path`: File system path to the password CSV file (`Path | str`, default: `"passwords.csv"`).
+  - `sync_profiles`: Boolean indicating whether to synchronize credentials into browser profile SQLite databases (default: `True`).
 - **Output**:
   - Structured mapping of profile names to credentials (`dict[str, ProfileCreds]`).
 - **Business Rules**:
   - Validates CSV header contains required columns: `username`, `password`, `sites` (column `note` is optional).
+  - All browser profiles share the exact same credentials; importing a `passwords.csv` updates all profiles (`Default`, `arwaky001`, `arwaky002`, etc.) automatically.
+  - Plaintext passwords are encrypted into Chromium `v11` OSCrypt format using the system's Brave Safe Storage key.
   - Enforces a maximum file size limit of 50 MB (`MAX_CSV_SIZE_BYTES`) to protect against memory exhaustion.
   - Skips empty rows or rows missing username/password with structured warnings.
   - Validates entry uniqueness; duplicate usernames within the same CSV trigger a `ConfigurationError` to prevent silent overwrites.
@@ -73,15 +76,15 @@ The module follows the **1 FR = 1 Capability** design, where each Functional Req
 | Operation                       | Input                                                                                | Output                    | Description                                                                       |
 | --------------------------------- | -------------------------------------------------------------------------------------- | --------------------------- | ----------------------------------------------------------------------------------- |
 | `export_password_csvs(...)`     | `Path | str | None`, `Mapping[str, ProfileCreds] | None`, `Path | str`                  | `dict[str, Any]`          | Generate single passwords.csv (0600 mode)                                          |
-| `import_password_csv(csv_path)` | `Path | str`                                                                         | `dict[str, ProfileCreds]` | Parse, validate, and extract credentials from Chromium CSV (`passwords.csv`)      |
+| `import_password_csv(csv_path)` | `Path | str`, `bool`                                                                         | `dict[str, ProfileCreds]` | Parse, validate, and synchronize credentials across all profiles (`passwords.csv`) |
 | `export_passwords(...)`         | `Path | str | None`, `Mapping[str, ProfileCreds] | None`, `Path | str`                  | `dict[str, Any]`          | High-level orchestrator export workflow driven by `passwords.csv` or `creds`      |
 | `list_credentials(csv_path)`    | `Path | str | None`                                                                  | `dict[str, ProfileCreds]` | Parse and list credentials loaded from `passwords.csv`                            |
 
 ## Integration Points
 
 - **Internal**:
-  - `modules/shared`: Uses `utility_profile_credential` for `validate_profile_name` and CSV parsing, and `taxonomy_common_vo` for `ProfileCreds`.
-  - `modules/cli`: Exposes `baa password list`, `baa password generate`, and `baa password import` commands.
+  - `modules/shared`: Uses `utility_profile_credential` for `validate_profile_name` and CSV parsing, `utility_password_crypto` for AES encryption and SQLite sync, and `taxonomy_common_vo` for `ProfileCreds`.
+  - `modules/cli`: Exposes `baa password list`, `baa password export`, `baa password generate`, and `baa password import` commands.
 - **External**:
   - Chromium Password Manager (`brave://password-manager/settings` or `chrome://password-manager/settings`) for native browser import.
 
