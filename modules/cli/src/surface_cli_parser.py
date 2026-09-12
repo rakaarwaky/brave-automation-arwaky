@@ -145,6 +145,34 @@ def build_cli_parser(version: str = "0.3.0") -> argparse.ArgumentParser:
         help="Proceed without interactive confirmation",
     )
 
+    sync_cmd = prof_sub.add_parser("sync", help="Synchronize Brave profiles using Brave Sync Chain")
+    sync_cmd.add_argument(
+        "names",
+        nargs="*",
+        default=[],
+        help="Target profile names to join to the Sync Chain (defaults to all other profiles)",
+    )
+    sync_cmd.add_argument(
+        "--source",
+        default="Default",
+        help="Source profile name to create/retrieve Sync Chain code from (default: Default)",
+    )
+    sync_cmd.add_argument(
+        "--code",
+        default=None,
+        help="Existing 24-word Sync Chain code to join (bypasses reading from source profile)",
+    )
+    sync_cmd.add_argument(
+        "--browser",
+        choices=SUPPORTED_BROWSERS,
+        default="brave",
+        help=f"Target browser (default: brave; choices: {', '.join(SUPPORTED_BROWSERS)})",
+    )
+    sync_cmd.add_argument(
+        "--headless",
+        action="store_true",
+        help="Run browser automation in headless mode",
+    )
 
     pwd = sub.add_parser("password", help="Manage browser passwords")
     pwd_sub = pwd.add_subparsers(dest="password_action")

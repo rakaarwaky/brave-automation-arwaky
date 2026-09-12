@@ -205,6 +205,46 @@ class CliCommandSurface:
             deleted_profiles=res["deleted_profiles"],
         )
 
+    def cmd_profile_sync(self, args: argparse.Namespace) -> None:
+        """Synchronize Brave profiles to a shared Brave Sync Chain."""
+        source = getattr(args, "source", "Default")
+        targets = list(getattr(args, "names", [])) or None
+        code = getattr(args, "code", None)
+        browser = getattr(args, "browser", "brave")
+        headless = getattr(args, "headless", False)
+
+        logger.info(
+            "Starting Brave Profile Sync Chain",
+            source=source,
+            targets=targets or "all",
+            browser=browser,
+            headless=headless,
+        )
+
+        res = self._profile.sync_profiles(
+            source_profile=source,
+            target_profiles=targets,
+            sync_code=code,
+            headless=headless,
+            browser_type=browser,
+        )
+
+        logger.info(
+            "Sync Chain completed",
+            source=res.get("source_profile"),
+            sync_code=res.get("sync_code"),
+            joined=res.get("joined_count"),
+            total=res.get("total_targets"),
+        )
+        for outcome in res.get("outcomes", []):
+            logger.info(
+                "Profile sync status",
+                profile=outcome.get("profile"),
+                status=outcome.get("status"),
+                error=outcome.get("error"),
+            )
+
+
 
     def cmd_password_generate(self, args: argparse.Namespace) -> None:
         """Generate passwords.csv for Brave Password Manager."""
@@ -440,6 +480,8 @@ def main(
                 active_surface.cmd_profile_export(args)
             elif args.profile_action == "reset":
                 active_surface.cmd_profile_reset(args)
+            elif args.profile_action == "sync":
+                active_surface.cmd_profile_sync(args)
             else:
                 parser.print_help()
 
