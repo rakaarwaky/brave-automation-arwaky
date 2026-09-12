@@ -5,18 +5,22 @@ Manages remote DevTools Protocol (CDP) connections via Playwright.
 from __future__ import annotations
 
 import asyncio
-from typing import TYPE_CHECKING, Any, AsyncContextManager
+from contextlib import AbstractAsyncContextManager
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from playwright.async_api import Browser, Page, Playwright, async_playwright
+    from playwright.async_api import Error as PlaywrightError
 else:
     try:
         from playwright.async_api import Browser, Page, Playwright, async_playwright
+        from playwright.async_api import Error as PlaywrightError
     except ImportError:
         async_playwright = None
         Browser = object
         Page = object
         Playwright = object
+        PlaywrightError = Exception
 
 from modules.shared.src.contract_browser_protocol import IBrowserConnectorProtocol
 from modules.shared.src.taxonomy_common_error import BraveBrowserError
@@ -45,7 +49,7 @@ class BraveConnection:
                 page = context.pages[0] if context.pages else await context.new_page()
                 await page.set_viewport_size({"width": 1280, "height": 800})
                 return page
-            except Exception as exc:
+            except (PlaywrightError, OSError, ConnectionError, RuntimeError, TimeoutError) as exc:
                 last_exc = exc
                 await self._cleanup()
                 if attempt < 2:
@@ -54,7 +58,12 @@ class BraveConnection:
             f"Failed to connect to browser CDP on port {self.port} after retries: {last_exc}"
         ) from last_exc
 
-    async def __aexit__(self, exc_type: Any, exc_val: Any, exc_tb: Any) -> None:
+    async def __aexit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_val: BaseException | None,
+        exc_tb: object,
+    ) -> None:
         """Ensure resources are cleanly released upon context exit."""
         await self._cleanup()
 
@@ -63,13 +72,13 @@ class BraveConnection:
         if self.browser:
             try:
                 await self.browser.close()
-            except Exception as exc:
+            except (PlaywrightError, OSError, ConnectionError, RuntimeError) as exc:
                 logger.warning("CDP browser close failed during cleanup", port=self.port, error=str(exc))
             self.browser = None
         if self.pw:
             try:
                 await self.pw.stop()
-            except Exception as exc:
+            except (PlaywrightError, OSError, ConnectionError, RuntimeError) as exc:
                 logger.warning("Playwright driver stop failed during cleanup", port=self.port, error=str(exc))
             self.pw = None
 
@@ -85,7 +94,7 @@ class BrowserCdpConnector(IBrowserConnectorProtocol):
         pass
 
     # ─── Block 2: Public Contract (domain protocol ONLY) ──
-    def connect_cdp(self, port: PortNumber) -> AsyncContextManager[Page]:
+    def connect_cdp(self, port: PortNumber) -> AbstractAsyncContextManager[Page]:
         """Establish CDP connection context yielding active Page."""
         return BraveConnection(port)
 

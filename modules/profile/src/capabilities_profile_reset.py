@@ -65,9 +65,13 @@ class ProfileResetter(IProfileResetterProtocol):
         all_dirs = set(info_cache.keys())
         if base.is_dir():
             for child in base.iterdir():
-                if child.is_dir() and not child.is_symlink() and not child.name.startswith("."):
-                    if (child / "Preferences").is_file():
-                        all_dirs.add(child.name)
+                if (
+                    child.is_dir()
+                    and not child.is_symlink()
+                    and not child.name.startswith(".")
+                    and (child / "Preferences").is_file()
+                ):
+                    all_dirs.add(child.name)
 
         if names:
             wanted_lower = {n.strip().lower() for n in names if n.strip()}

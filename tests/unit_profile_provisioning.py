@@ -403,6 +403,7 @@ class TestProfileAlphabeticalSorting:
 
     def test_export_profiles_sorts_alphabetically(self, tmp_path: Path) -> None:
         import csv
+
         from modules.profile.src.capabilities_profile_exporter import ProfileExporter
 
         user_data = tmp_path / "user_data"

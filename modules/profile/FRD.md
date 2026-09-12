@@ -24,6 +24,9 @@ The module follows the **1 FR = 1 Capability** design, where each Functional Req
 ├────────────────────────────────────────────────────────┤
 │  FR-004: Profile Reset Capability                      │
 │          (capabilities_profile_reset.py)               │
+├────────────────────────────────────────────────────────┤
+│  FR-005: Profile Sync Automation Capability            │
+│          (capabilities_profile_sync.py)                │
 └────────────────────────────────────────────────────────┘
 ```
 *Note: Browser process safety guard (`brave_is_running`, `socket_live`, `pid_alive`) is implemented as a technical adaptation utility (`modules/shared/src/utility_profile_guard.py`) called directly by capabilities when mutation safety is required.*
@@ -108,6 +111,29 @@ The module follows the **1 FR = 1 Capability** design, where each Functional Req
   - Creates a timestamped backup of `Local State` before modifying.
   - Removes profiles from `info_cache` and `profiles_order` before deleting directories.
 
+### FR-005: Browser Profile Sync Automation
+
+- **Description**: Automates Brave's native Sync Chain (Sync v2) via Playwright/CDP across multiple local profiles. Enables creating or extracting a 24-word sync code from a source profile and enrolling target profiles into the same sync chain with configurable sync categories.
+- **Input**:
+  - `source_profile`: Name of source profile to create or read Sync Chain code from (`str`, default: `"Default"`).
+  - `target_profiles`: Optional list of target profile names to join to the Sync Chain (`list[str] | None`). If omitted, targets all non-source discovered profiles.
+  - `sync_code`: Optional 24-word Sync Chain passphrase (`str | None`).
+  - `sync_everything`: Whether to enable full sync (`bool`, default: `True`).
+  - `custom_categories`: Optional mapping of specific sync categories to enable/disable (`Mapping[str, bool] | None`).
+  - `headless`: Whether to launch browser in headless mode (`bool`, default: `False`).
+  - `browser_type`: Target browser engine (`str`, default: `"brave"`).
+- **Output**:
+  - Dictionary containing `source_profile`, `sync_code`, `total_targets`, `joined_count`, and `outcomes` list.
+- **Business Rules**:
+  - Navigates to `brave://settings/braveSync` (with fallback to `/setup`).
+  - If source profile is not yet in a Sync Chain, creates one and selects device type "Computer" to obtain 24-word code.
+  - If source profile is already enrolled, extracts existing 24-word code via "View Sync Code".
+  - Enrolls each target profile via "I have a sync code", populates the passphrase, and confirms.
+  - Configures "Sync everything" or individual toggles (History, Bookmarks, Passwords, Extensions, Settings, Open tabs, Saved tab groups, Autofill, Themes).
+- **Edge Cases**:
+  - Profiles already enrolled in a sync chain are preserved and skip re-enrollment.
+  - Gracefully handles modal popups and shadow DOM elements inside Brave WebUI settings.
+
 ## API Contract
 
 | Operation | Input | Output | Description |
@@ -119,13 +145,15 @@ The module follows the **1 FR = 1 Capability** design, where each Functional Req
 | `ensure_profiles(...)` | `list[str] \| None`, `Path \| str \| None`, `Path \| None`, `bool`, `bool` | `list[ProfileOutcome]` | Alias / core method for profile import & provisioning |
 | `export_profiles(...)` | `Path \| str \| None`, `Path \| str \| None`, `str` | `dict[str, Any]` | Export discovered browser profiles into `profile.csv` |
 | `reset_profiles(...)` | `list[str] \| None`, `Path \| str \| None`, `str`, `bool` | `dict[str, Any]` | Wipe non-Default profiles from `Local State` and filesystem |
+| `sync_profiles(...)` | `str \| None`, `list[str] \| None`, `str \| None`, `bool`, `str`, `bool` | `dict[str, Any]` | Synchronize multiple Brave profiles using Brave Sync Chain |
+| `get_sync_code(...)` | `str`, `bool`, `str` | `str` | Retrieve or create 24-word Brave Sync Chain code |
 | `resolve_profile_dir(profile_name, ...)` | `str`, `Path \| None` | `str` | Map profile name to physical directory |
 
 ## Integration Points
 
 - **Internal**:
   - `modules/shared`: Uses `utility_profile_credential` for validation, `utility_common_fs` for atomic I/O, and `taxonomy_common_vo` for `ProfileName` and `ProfileOutcome`.
-  - `modules/cli`: Exposes `baa profile list`, `baa profile import`, `baa profile export`, and `baa profile reset` commands.
+  - `modules/cli`: Exposes `baa profile list`, `baa profile import`, `baa profile export`, `baa profile reset`, and `baa profile sync` commands.
 
   - `modules/google`: Uses `resolve_profile_dir` to launch browser sessions with appropriate profile directories.
 - **External**:

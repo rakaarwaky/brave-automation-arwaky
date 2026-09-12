@@ -68,11 +68,15 @@ class TestProfileContract:
         assert hasattr(orchestrator, "ensure_profiles")
         assert hasattr(orchestrator, "export_profiles")
         assert hasattr(orchestrator, "reset_profiles")
+        assert hasattr(orchestrator, "sync_profiles")
+        assert hasattr(orchestrator, "get_sync_code")
         assert callable(orchestrator.list_profiles)
         assert callable(orchestrator.import_profiles)
         assert callable(orchestrator.ensure_profiles)
         assert callable(orchestrator.export_profiles)
         assert callable(orchestrator.reset_profiles)
+        assert callable(orchestrator.sync_profiles)
+        assert callable(orchestrator.get_sync_code)
 
     def test_all_abstract_methods_implemented(self) -> None:
         assert not inspect.isabstract(ProfileLister)

@@ -8,7 +8,8 @@ from __future__ import annotations
 import contextlib
 import subprocess
 from collections.abc import AsyncIterator
-from typing import Any, AsyncContextManager
+from contextlib import AbstractAsyncContextManager
+from typing import Any
 
 from modules.shared.src.contract_browser_aggregate import IBrowserAggregate
 from modules.shared.src.contract_browser_protocol import (
@@ -45,7 +46,7 @@ class BrowserOrchestrator(IBrowserAggregate):
         profile: ProfileName | str | None = None,
         headless: bool = False,
         browser_type: BrowserKind | str = "brave",
-    ) -> AsyncContextManager[Any]:
+    ) -> AbstractAsyncContextManager[Any]:
         """Orchestrated session: launches browser, connects CDP, yields Page, and ensures teardown."""
         return self._create_session_context(profile=profile, headless=headless, browser_type=browser_type)
 
@@ -105,7 +106,7 @@ class BrowserOrchestrator(IBrowserAggregate):
             conn = self._connector.connect_cdp(port)
             try:
                 page = await conn.__aenter__()
-            except Exception as exc:
+            except (BraveBrowserError, OSError, ConnectionError, RuntimeError) as exc:
                 self._executor.terminate_process(proc)
                 last_error = exc
                 continue
