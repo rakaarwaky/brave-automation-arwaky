@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 
 from modules.shared.src.contract_password_protocol import IPasswordResetterProtocol
+from modules.shared.src.taxonomy_common_vo import ProfileDirectory
 from modules.shared.src.utility_common_logger import logger
 from modules.shared.src.utility_password_crypto import reset_profile_logins
 from modules.shared.src.utility_profile_discovery import (
@@ -47,7 +48,7 @@ def reset_all_passwords(
         if child.is_dir() and (child / "Login Data").is_file() and child.name not in profile_names:
             profile_names.append(child.name)
 
-    profile_dirs = [base / name for name in profile_names]
+    profile_dirs = [base / ProfileDirectory(name).value for name in profile_names]
     results = reset_profile_logins(profile_dirs)
 
     total_deleted = sum(results.values())

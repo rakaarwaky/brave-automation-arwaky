@@ -4,12 +4,11 @@ from __future__ import annotations
 import contextlib
 import csv
 import os
+import sqlite3
 import tempfile
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
-
-import sqlite3
 
 from modules.shared.src.contract_password_protocol import IPasswordExporterProtocol
 from modules.shared.src.taxonomy_common_error import ConfigurationError
@@ -22,6 +21,7 @@ from modules.shared.src.utility_password_crypto import (
 )
 from modules.shared.src.utility_profile_credential import (
     load_profile_credentials_from_csv,
+    sort_password_rows,
     validate_profile_name,
 )
 from modules.shared.src.utility_profile_discovery import (
@@ -218,6 +218,10 @@ def export_password_csvs(
 
     if len(rows) <= 1:
         raise ConfigurationError("No profile credentials found to generate password CSV.")
+
+    header = rows[0]
+    data_rows = sort_password_rows(rows[1:])
+    rows = [header] + data_rows
 
     _atomic_write_csv(target_file, rows)
     written_count = len(rows) - 1

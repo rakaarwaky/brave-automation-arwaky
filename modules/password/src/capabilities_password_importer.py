@@ -8,7 +8,10 @@ from modules.shared.src.contract_password_protocol import IPasswordImporterProto
 from modules.shared.src.taxonomy_common_error import ConfigurationError
 from modules.shared.src.taxonomy_common_vo import ProfileCreds
 from modules.shared.src.utility_common_logger import logger
-from modules.shared.src.utility_password_crypto import sync_credentials_to_profile_logins
+from modules.shared.src.utility_password_crypto import (
+    sync_credentials_to_profile_logins,
+)
+from modules.shared.src.utility_profile_credential import sort_credentials_by_site
 from modules.shared.src.utility_profile_discovery import (
     brave_user_data_dir,
     get_existing_brave_profiles,
@@ -126,6 +129,8 @@ def import_password_csv(
                 password=password,
                 url=sites,
             )
+
+    creds = sort_credentials_by_site(creds)
 
     logger.info(
         "Imported passwords from CSV",

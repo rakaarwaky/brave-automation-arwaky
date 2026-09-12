@@ -25,23 +25,13 @@ class PasswordOrchestrator(IPasswordAggregate):
         self,
         exporter: IPasswordExporterProtocol,
         importer: IPasswordImporterProtocol,
-        resetter: IPasswordResetterProtocol | None = None,
-        lister: IPasswordListerProtocol | None = None,
+        lister: IPasswordListerProtocol,
+        resetter: IPasswordResetterProtocol,
     ) -> None:
         self._exporter = exporter
         self._importer = importer
-        if lister is None:
-            from modules.password.src.capabilities_password_lister import PasswordLister
-
-            self._lister: IPasswordListerProtocol = PasswordLister()
-        else:
-            self._lister = lister
-        if resetter is None:
-            from modules.password.src.capabilities_password_reset import PasswordResetter
-
-            self._resetter: IPasswordResetterProtocol = PasswordResetter()
-        else:
-            self._resetter = resetter
+        self._lister = lister
+        self._resetter = resetter
 
     def export_passwords(
         self,
