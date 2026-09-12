@@ -29,6 +29,7 @@ from modules.shared.src.utility_common_fs import (
 from modules.shared.src.utility_common_logger import logger
 from modules.shared.src.utility_profile_credential import (
     load_profile_credentials_from_csv,
+    sort_profile_names,
     validate_profile_name,
 )
 from modules.shared.src.utility_profile_discovery import (
@@ -279,6 +280,8 @@ def ensure_profiles(
         names = list(load_profile_credentials_from_csv(csv_file).keys())
     if not names:
         return []
+
+    names = sort_profile_names(names)
 
     base = user_data_dir or brave_user_data_dir()
 

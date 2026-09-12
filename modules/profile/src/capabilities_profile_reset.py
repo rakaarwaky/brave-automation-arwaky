@@ -17,7 +17,6 @@ from modules.shared.src.utility_common_fs import write_private_text
 from modules.shared.src.utility_common_logger import logger
 from modules.shared.src.utility_profile_discovery import (
     browser_user_data_dir,
-    discover_profiles,
     local_state_path,
     read_local_state,
 )

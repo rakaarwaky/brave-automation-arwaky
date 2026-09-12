@@ -15,6 +15,7 @@ from modules.shared.src.utility_common_fs import write_private_text
 from modules.shared.src.utility_common_logger import logger
 from modules.shared.src.utility_profile_credential import (
     load_profile_credentials_from_csv,
+    sort_profile_records,
     validate_profile_name,
 )
 from modules.shared.src.utility_profile_discovery import (
@@ -91,6 +92,8 @@ class ProfileExporter(IProfileExporterProtocol):
                     "username": cred["username"],
                     "password": cred["password"],
                 })
+
+        all_profiles = sort_profile_records(all_profiles)
 
         output_io = io.StringIO()
         fieldnames = ["no", "profile", "username", "password"]
