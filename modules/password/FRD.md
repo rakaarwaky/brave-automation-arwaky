@@ -37,8 +37,8 @@ The module follows the **1 FR = 1 Capability** design, where each Functional Req
 - **Business Rules**:
   - Reads credential entries directly from `profile.csv` (`no,profile,username,password`).
   - Completely eliminates parsing from `.env` environment variables.
-  - CSV header must strictly match Chromium's native schema: `username,password,url,note`.
-  - Empty or missing URL values default to `https://accounts.google.com`.
+  - CSV header must strictly match Chromium's native schema: `username,password,sites,note`.
+  - Empty or missing sites values default to `https://accounts.google.com`.
   - Note column defaults to empty string.
   - Output file is created with mode `0600` directly at file-creation time via private file descriptor to eliminate race conditions (TOCTOU).
   - Parent output directory is ensured with mode `0700`.
