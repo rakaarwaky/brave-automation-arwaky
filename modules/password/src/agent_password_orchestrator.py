@@ -25,8 +25,8 @@ class PasswordOrchestrator(IPasswordAggregate):
         self,
         exporter: IPasswordExporterProtocol,
         importer: IPasswordImporterProtocol,
-        lister: IPasswordListerProtocol | None = None,
         resetter: IPasswordResetterProtocol | None = None,
+        lister: IPasswordListerProtocol | None = None,
     ) -> None:
         self._exporter = exporter
         self._importer = importer
