@@ -1,10 +1,13 @@
-"""Brave Profile and User-Data Directory Discovery Capability."""
+"""Brave Profile Listing Capability.
+
+Discovers and lists browser profile directories and Local State metadata.
+"""
 from __future__ import annotations
 
 from pathlib import Path
 from typing import Any
 
-from modules.shared.src.contract_profile_protocol import IProfileDiscoveryProtocol
+from modules.shared.src.contract_profile_protocol import IProfileListerProtocol
 from modules.shared.src.taxonomy_common_vo import ProfileName
 from modules.shared.src.utility_profile_discovery import (
     discover_profiles,
@@ -13,8 +16,8 @@ from modules.shared.src.utility_profile_discovery import (
 
 
 # ─── Block 1: Class Definition & Constructor ──────────────
-class ProfileDiscoverer(IProfileDiscoveryProtocol):
-    """Capability implementing browser profile discovery."""
+class ProfileLister(IProfileListerProtocol):
+    """Capability implementing browser profile listing."""
 
     def __init__(self) -> None:
         pass
@@ -35,7 +38,7 @@ class ProfileDiscoverer(IProfileDiscoveryProtocol):
 
     # ─── Block 3: Dunder Methods, Factories & Helpers ─────
     def __repr__(self) -> str:
-        return "ProfileDiscoverer()"
+        return "ProfileLister()"
 
     def to_profile_name(self, name: str) -> ProfileName:
         """Wrap profile name string in domain ProfileName value object."""

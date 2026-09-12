@@ -5,14 +5,16 @@ Wires Profile capabilities to ProfileOrchestrator agent.
 from __future__ import annotations
 
 from modules.profile.src.agent_profile_orchestrator import ProfileOrchestrator
-from modules.profile.src.capabilities_profile_discovery import ProfileDiscoverer
-from modules.profile.src.capabilities_profile_guard import ProfileGuard
-from modules.profile.src.capabilities_profile_manager import ProfileManager
+from modules.profile.src.capabilities_profile_exporter import ProfileExporter
+from modules.profile.src.capabilities_profile_importer import ProfileImporter
+from modules.profile.src.capabilities_profile_lister import ProfileLister
+from modules.profile.src.capabilities_profile_reset import ProfileResetter
 from modules.shared.src.contract_profile_aggregate import IProfileAggregate
 from modules.shared.src.contract_profile_protocol import (
-    IProfileDiscoveryProtocol,
-    IProfileGuardProtocol,
-    IProfileManagerProtocol,
+    IProfileExporterProtocol,
+    IProfileImporterProtocol,
+    IProfileListerProtocol,
+    IProfileResetterProtocol,
 )
 
 
@@ -20,15 +22,19 @@ class ProfileContainer:
     """DI container wiring profile capabilities and agent orchestrator."""
 
     def __init__(self) -> None:
-        self.discovery: IProfileDiscoveryProtocol = ProfileDiscoverer()
-        self.guard: IProfileGuardProtocol = ProfileGuard()
-        self.manager: IProfileManagerProtocol = ProfileManager()
+        self.lister: IProfileListerProtocol = ProfileLister()
+        self.importer: IProfileImporterProtocol = ProfileImporter()
+        self.exporter: IProfileExporterProtocol = ProfileExporter()
+        self.resetter: IProfileResetterProtocol = ProfileResetter()
         self.orchestrator: IProfileAggregate = ProfileOrchestrator(
-            discovery=self.discovery,
-            guard=self.guard,
-            manager=self.manager,
+            lister=self.lister,
+            importer=self.importer,
+            exporter=self.exporter,
+            resetter=self.resetter,
         )
 
     def get_aggregate(self) -> IProfileAggregate:
         """Return initialized profile aggregate."""
         return self.orchestrator
+
+

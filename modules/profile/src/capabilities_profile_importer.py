@@ -16,7 +16,7 @@ try:
 except ImportError:
     fcntl = None
 
-from modules.shared.src.contract_profile_protocol import IProfileManagerProtocol
+from modules.shared.src.contract_profile_protocol import IProfileImporterProtocol
 from modules.shared.src.taxonomy_common_error import (
     BraveBrowserError,
     ConfigurationError,
@@ -44,14 +44,14 @@ _CHROME_EPOCH_SHIFT_SECONDS: Final[float] = 11_644_473_600.0  # 1601-01-01 -> un
 
 
 # ─── Block 1: Class Definition & Constructor ──────────────
-class ProfileManager(IProfileManagerProtocol):
-    """Capability implementing browser profile provisioning and Local State mutation."""
+class ProfileImporter(IProfileImporterProtocol):
+    """Capability implementing browser profile import and Local State provisioning."""
 
     def __init__(self) -> None:
         pass
 
     # ─── Block 2: Public Contract (domain protocol ONLY) ──
-    def ensure_profiles(
+    def import_profiles(
         self,
         names: list[ProfileName | str] | None = None,
         user_data_dir: Path | None = None,
@@ -68,9 +68,27 @@ class ProfileManager(IProfileManagerProtocol):
             csv_path=csv_path,
         )
 
+    def ensure_profiles(
+        self,
+        names: list[ProfileName | str] | None = None,
+        user_data_dir: Path | None = None,
+        dry_run: bool = False,
+        assume_not_running: bool = False,
+        csv_path: Path | str | None = None,
+    ) -> list[ProfileOutcome]:
+        """Alias for import_profiles."""
+        return self.import_profiles(
+            names=names,
+            user_data_dir=user_data_dir,
+            dry_run=dry_run,
+            assume_not_running=assume_not_running,
+            csv_path=csv_path,
+        )
+
     # ─── Block 3: Dunder Methods, Factories & Helpers ─────
     def __repr__(self) -> str:
-        return "ProfileManager()"
+        return "ProfileImporter()"
+
 
 
 def _creation_time_us() -> int:
