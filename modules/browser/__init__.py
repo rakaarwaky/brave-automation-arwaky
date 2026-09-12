@@ -25,4 +25,16 @@ BrowserProcessExecutor = brave.BrowserProcessExecutor
 detect_browser_bin = brave.detect_browser_bin
 find_free_port = brave.find_free_port
 
-__all__ = ["brave", *brave.__all__]
+__all__ = [
+    "BraveConnection",
+    "BraveProcessManager",
+    "BrowserBinaryResolver",
+    "BrowserCdpConnector",
+    "BrowserContainer",
+    "BrowserOrchestrator",
+    "BrowserPortSelector",
+    "BrowserProcessExecutor",
+    "brave",
+    "detect_browser_bin",
+    "find_free_port",
+]

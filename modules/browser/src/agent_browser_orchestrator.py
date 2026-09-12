@@ -7,7 +7,8 @@ from __future__ import annotations
 
 import contextlib
 import subprocess
-from typing import Any, AsyncContextManager, AsyncIterator
+from collections.abc import AsyncIterator
+from typing import Any, AsyncContextManager
 
 from modules.shared.src.contract_browser_aggregate import IBrowserAggregate
 from modules.shared.src.contract_browser_protocol import (

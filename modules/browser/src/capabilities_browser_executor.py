@@ -9,6 +9,7 @@ import shutil
 import signal
 import subprocess
 import time
+import urllib.error
 import urllib.request
 from typing import Any, Final
 
@@ -69,7 +70,10 @@ class BrowserProcessExecutor(IBrowserExecutorProtocol):
             cmd.append("--headless=new")
         cmd.append("about:blank")
 
-        from modules.shared.src.utility_profile_guard import brave_is_running, close_running_brave
+        from modules.shared.src.utility_profile_guard import (
+            brave_is_running,
+            close_running_brave,
+        )
 
         if brave_is_running():
             logger.info("Closing active Brave instance to acquire CDP remote debugging lock")
@@ -110,7 +114,7 @@ class BrowserProcessExecutor(IBrowserExecutorProtocol):
                             seconds=round((i + 1) * self._poll_interval, 2),
                         )
                         return proc
-            except Exception as exc:
+            except (urllib.error.URLError, OSError, TimeoutError) as exc:
                 last_exc = exc
                 logger.debug("CDP readiness probe failed", port=port, attempt=i + 1, error=str(exc))
 
@@ -154,7 +158,7 @@ class BrowserProcessExecutor(IBrowserExecutorProtocol):
             except (ProcessLookupError, OSError):
                 pass
             proc.kill()
-        except Exception as exc:
+        except (subprocess.SubprocessError, OSError) as exc:
             logger.error("Error while terminating browser process", pid=pid, error=str(exc))
         finally:
             time.sleep(0.8)

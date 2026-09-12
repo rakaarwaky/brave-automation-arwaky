@@ -475,7 +475,7 @@ def main(
         sys.exit(1)
     except KeyboardInterrupt:
         sys.exit(130)
-    except Exception as exc:  # noqa: BLE001 - CLI top-level exception handler
+    except Exception as exc:
         logger.error(f"Unexpected fatal error: {exc}")
         if os.environ.get("BAA_LOG_LEVEL", "").upper() == "DEBUG":
             traceback.print_exc()
