@@ -155,16 +155,15 @@ class CliCommandSurface:
             logger.info("New profiles created: " + ", ".join(created))
 
     def cmd_password_generate(self, args: argparse.Namespace) -> None:
-        """Generate CSV files for Brave Password Manager from profile.csv."""
+        """Generate passwords.csv for Brave Password Manager from profile.csv."""
         csv_path = getattr(args, "csv", None)
         res = self._password.export_passwords(
             csv_path=csv_path,
             output_all_dir=args.all_dir,
-            output_profile_dir=args.profile_dir,
         )
         logger.info("Password CSV generation successful!")
-        logger.info(f"Consolidated CSV: {res['consolidated_csv']}")
-        logger.info(f"Per-profile directory: {args.profile_dir} ({len(res['profile_csvs'])} files)")
+        logger.info(f"Passwords CSV: {res['passwords_csv']}")
+        logger.info(f"Total accounts: {res['total_accounts']}")
 
     def cmd_password_list(self, args: argparse.Namespace) -> None:
         """List all configured profile passwords from profile.csv or passwords.csv."""

@@ -108,14 +108,14 @@ def _atomic_write_csv(target_path: Path, rows: list[list[str]]) -> None:
 def _write_consolidated_csv(
     credentials: Mapping[str, ProfileCreds], all_csv_path: Path
 ) -> None:
-    """Write the consolidated all_passwords.csv file."""
+    """Write the consolidated passwords.csv file."""
     rows: list[list[str]] = [_CSV_HEADER]
     for name, c in credentials.items():
         if not c.get("password"):
-            logger.warning("Skipping consolidated export for profile with empty password", profile=name)
+            logger.warning("Skipping export for profile with empty password", profile=name)
             continue
         if not c.get("username"):
-            logger.warning("Skipping consolidated export for profile with empty username", profile=name)
+            logger.warning("Skipping export for profile with empty username", profile=name)
             continue
 
         url = _resolve_url(c.get("url"), name)
@@ -124,50 +124,12 @@ def _write_consolidated_csv(
     _atomic_write_csv(all_csv_path, rows)
 
 
-def _write_per_profile_csvs(
-    credentials: Mapping[str, ProfileCreds], profile_dir: Path
-) -> list[str]:
-    """Write per-profile CSV files and return list of generated paths."""
-    per_profile_paths: list[str] = []
-    created_files: list[Path] = []
-    try:
-        for name, c in credentials.items():
-            if not c.get("password") or not c.get("username"):
-                continue
-
-            safe_name = validate_profile_name(name)
-            prof_file = profile_dir / f"{safe_name}.csv"
-            if prof_file.resolve().parent != profile_dir.resolve():
-                raise ConfigurationError(f"Profile name {name!r} attempts path traversal.")
-
-            url = _resolve_url(c.get("url"), name)
-            rows = [
-                _CSV_HEADER,
-                ["Google", url, c["username"], c["password"], ""],
-            ]
-            _atomic_write_csv(prof_file, rows)
-            created_files.append(prof_file)
-            per_profile_paths.append(str(prof_file))
-    except Exception:
-        for f in created_files:
-            if f.exists():
-                try:
-                    f.unlink()
-                except OSError:
-                    pass
-        raise
-
-    return per_profile_paths
-
-
-
 def export_password_csvs(
     creds: Mapping[str, ProfileCreds] | None = None,
     output_all_dir: Path | str = "password_manager",
-    output_profile_dir: Path | str = "profile_passwords",
     csv_path: Path | str | None = None,
 ) -> dict[str, Any]:
-    """Generate and export Chromium-standard password CSV files from profile credentials."""
+    """Generate and export a single passwords.csv from profile credentials."""
     if creds is not None:
         credentials = creds
     elif csv_path is not None:
@@ -184,36 +146,21 @@ def export_password_csvs(
     if not credentials:
         raise ConfigurationError("No profile credentials found to generate password CSV.")
 
-    all_dir = Path(str(output_all_dir)).resolve()
-    profile_dir = Path(str(output_profile_dir)).resolve()
+    out_dir = Path(str(output_all_dir)).resolve()
+    ensure_private_dir(out_dir)
 
-    ensure_private_dir(all_dir)
-    ensure_private_dir(profile_dir)
-
-    all_csv_path = all_dir / "all_passwords.csv"
-    try:
-        _write_consolidated_csv(credentials, all_csv_path)
-        per_profile_paths = _write_per_profile_csvs(credentials, profile_dir)
-    except Exception:
-        with contextlib.suppress(OSError):
-            if all_csv_path.exists():
-                all_csv_path.unlink()
-        raise
+    csv_path = out_dir / "passwords.csv"
+    _write_consolidated_csv(credentials, csv_path)
 
     logger.info(
-        "Generated Brave password CSV files",
-        total_accounts=len(per_profile_paths),
-        total_profiles=len(per_profile_paths),
-        all_csv=str(all_csv_path),
-        profiles_dir=str(profile_dir),
+        "Generated passwords.csv",
+        total_accounts=len(credentials),
+        path=str(csv_path),
     )
 
     return {
-        "total_accounts": len(per_profile_paths),
-        "total_profiles": len(per_profile_paths),
-        "consolidated_csv": str(all_csv_path),
-        "all_passwords_csv": str(all_csv_path),
-        "profile_csvs": per_profile_paths,
+        "total_accounts": len(credentials),
+        "passwords_csv": str(csv_path),
     }
 
 

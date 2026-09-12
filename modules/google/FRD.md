@@ -49,11 +49,12 @@ The module follows the **1 FR = 1 Capability** design, where each Functional Req
   - Restores existing session cookies prior to navigation; if already authenticated (`myaccount.google.com` or active avatar), skips credential entry and returns `already_logged_in`.
   - Handles Google Account Chooser tiles or navigates email input (`#identifierId`) followed by password field.
   - When a 2-Step Verification prompt appears (`input[type="tel"]` or `input[name="totpPin"]`), automatically generates and submits a 6-digit TOTP code if `totp_secret` is configured.
+  - When Google returns a verification challenge (`Verify it's you`, `Couldn't sign you in`, `This browser or app may not be secure`), browser stays open up to 60 seconds for manual CAPTCHA resolution; script polls error element and continues to password field once challenge is cleared.
   - Confirms authentication by checking redirection to `myaccount.google.com` or avatar presence.
   - Persists session cookies via FR-003 upon `success` or `already_logged_in`.
 - **Edge Cases**:
   - Missing or blank rows in `profile.csv` are skipped with structured warnings without failing the entire batch.
-  - Google presenting an unassisted verification challenge (CAPTCHA, phone prompt) cleanly yields `challenge_required` without hanging.
+  - Google presenting an unassisted verification challenge (CAPTCHA, phone prompt) keeps browser open up to 60s; script polls for error clearance and continues to password field automatically once resolved.
   - Profile directory not matching display name is resolved case-insensitively using `Local State` cache.
 - **Error Handling**:
   - Catches navigation and selector timeouts, returning `{ "status": "failed", "message": ... }`.
@@ -151,7 +152,8 @@ The module follows the **1 FR = 1 Capability** design, where each Functional Req
 - [x] Resolve logical profile display names to physical profile directories.
 - [x] Detect pre-existing authenticated session and return `already_logged_in`.
 - [x] Fill email, password, and resolve RFC 6238 TOTP prompts automatically.
-- [x] Return structured `challenge_required` status when manual verification is prompted.
+- [x] Browser stays open on CAPTCHA/verification challenge for manual resolution (up to 60s).
+- [x] After CAPTCHA cleared, script continues to password field automatically.
 - [x] Navigate Google Logout endpoint and confirm clean sign-out.
 - [x] Persist session cookies with mode `0600` upon successful authentication.
 - [x] Inject stored cookies into browser context on subsequent runs.
@@ -161,7 +163,7 @@ The module follows the **1 FR = 1 Capability** design, where each Functional Req
 ## Assumptions & Constraints
 
 - Requires Brave browser or Chromium binary installed on the host.
-- Interactive CAPTCHA or Google Phone Prompts require manual user interaction or yield `challenge_required`.
+- Interactive CAPTCHA or Google Phone Prompts: browser stays open up to 60s for manual resolution; script continues automatically once challenge clears.
 - Network access to `accounts.google.com` is required.
 
 ## Glossary

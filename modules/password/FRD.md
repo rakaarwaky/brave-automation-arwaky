@@ -73,12 +73,13 @@ The module follows the **1 FR = 1 Capability** design, where each Functional Req
 
 ## API Contract
 
-| Operation | Input | Output | Description |
-|-----------|-------|--------|-------------|
-| `export_password_csvs(...)` | `Path \| str \| None`, `Mapping[str, ProfileCreds] \| None`, `Path \| str`, `Path \| str` | `dict[str, Any]` | Generate consolidated and per-profile password CSVs from `profile.csv` (0600 mode) |
-| `import_password_csv(csv_path)` | `Path \| str` | `dict[str, ProfileCreds]` | Parse, validate, and extract credentials from Chromium CSV (`passwords.csv`) |
-| `export_passwords(...)` | `Path \| str \| None`, `Mapping[str, ProfileCreds] \| None`, `Path \| str`, `Path \| str` | `dict[str, Any]` | High-level orchestrator export workflow driven by `profile.csv` |
-| `list_credentials(csv_path)` | `Path \| str \| None` | `dict[str, ProfileCreds]` | Parse and list credentials loaded from `profile.csv` or `passwords.csv` |
+
+| Operation                       | Input                                                                                | Output                    | Description                                                                       |
+| --------------------------------- | -------------------------------------------------------------------------------------- | --------------------------- | ----------------------------------------------------------------------------------- |
+| `export_password_csvs(...)`     | `Path | str | None`, `Mapping[str, ProfileCreds] | None`, `Path | str`, `Path | str` | `dict[str, Any]`          | Generate consolidated and per-profile password CSVs from`profile.csv` (0600 mode) |
+| `import_password_csv(csv_path)` | `Path | str`                                                                         | `dict[str, ProfileCreds]` | Parse, validate, and extract credentials from Chromium CSV (`passwords.csv`)      |
+| `export_passwords(...)`         | `Path | str | None`, `Mapping[str, ProfileCreds] | None`, `Path | str`, `Path | str` | `dict[str, Any]`          | High-level orchestrator export workflow driven by`profile.csv`                    |
+| `list_credentials(csv_path)`    | `Path | str | None`                                                                  | `dict[str, ProfileCreds]` | Parse and list credentials loaded from`profile.csv` or `passwords.csv`            |
 
 ## Integration Points
 
@@ -100,13 +101,13 @@ The module follows the **1 FR = 1 Capability** design, where each Functional Req
 
 ## Test Scenarios / QA Checklist
 
-- [x] Generates valid 5-column header (`name,url,username,password,note`).
-- [x] Applies `0600` mode at creation time on all generated CSV files.
-- [x] Validates profile names against directory traversal attempts.
-- [x] Successfully parses 4-column and 5-column Chromium CSV files.
-- [x] Rejects files exceeding 50 MB size limit.
-- [x] Rejects CSVs with missing required headers or duplicate names.
-- [x] Skips empty username or password entries gracefully.
+- [X]  Generates valid 5-column header (`name,url,username,password,note`).
+- [X]  Applies `0600` mode at creation time on all generated CSV files.
+- [X]  Validates profile names against directory traversal attempts.
+- [X]  Successfully parses 4-column and 5-column Chromium CSV files.
+- [X]  Rejects files exceeding 50 MB size limit.
+- [X]  Rejects CSVs with missing required headers or duplicate names.
+- [X]  Skips empty username or password entries gracefully.
 
 ## Assumptions & Constraints
 
