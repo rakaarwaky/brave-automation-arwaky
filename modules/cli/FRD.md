@@ -20,18 +20,24 @@ The CLI module serves as the primary user-facing orchestrator for `baa`. It tran
 
 ### FR-001: Subcommand Routing
 
-- **Description**: Parses command-line arguments using `argparse` and dispatches to feature handlers using CSV as the primary input/output format.
+- **Description**: Parses command-line arguments using `argparse` and dispatches to feature handlers using CSV as the primary input/output format with a symmetrical 4-verb command architecture (`list`, `import`, `export`, `reset`).
 - **Commands**:
   - `baa --list`: Quick profile discovery.
-  - `baa init [--dir PATH]`: Workspace provisioning (creates template `profile.csv`).
-  - `baa profile list [--csv PATH] [--browser BROWSER]`: Mapped profiles and missing profiles report based on `profile.csv`.
-  - `baa profile ensure [NAMES] [--csv PATH] [--browser BROWSER] [--dry-run] [--yes]`: Profile creation from `profile.csv`.
-  - `baa password list [--csv PATH]`: Masked credential listing from `profile.csv` or `passwords.csv`.
-  - `baa password generate [--csv PATH] [--all-dir DIR] [--profile-dir DIR]`: Native password CSV export from `profile.csv`.
-  - `baa password import [--csv PATH]`: Validate and parse Chromium password CSV (`passwords.csv`).
-  - `baa google login [--csv PATH] [--profile NAME] [--headless] [--delay SECS]`: Automated Google login from `profile.csv`.
-  - `baa google logout [--profile NAME] [--headless]`: Automated Google logout.
-  - `baa google session list|clear`: Session cookie management.
+  - `baa init [--dir PATH]`: Workspace provisioning (creates template `profile.csv`, `.baa/` symlinks, `.gitignore`).
+  - **Profile Management**:
+    - `baa profile list [--csv PATH] [--browser BROWSER]`: Mapped profiles and missing profiles report based on `profile.csv`.
+    - `baa profile import [NAMES] [--csv PATH] [--browser BROWSER] [--dry-run] [--yes]`: Import/provision profiles from `profile.csv` (aliased as `ensure`).
+    - `baa profile export [--csv PATH] [--browser BROWSER]`: Export registered browser profiles into `profile.csv`.
+    - `baa profile reset [NAMES] [--browser BROWSER] [--yes]`: Safely wipe non-Default browser profiles from `Local State` and filesystem.
+  - **Password Management**:
+    - `baa password list [--csv PATH]`: Masked credential listing from `profile.csv` or `passwords.csv`.
+    - `baa password import [--csv PATH] [--no-sync]`: Import Chromium password CSV (`passwords.csv`) and synchronize directly into all Brave profile SQLite `Login Data` databases.
+    - `baa password export [--csv PATH] [-o OUTPUT]`: Export all Brave profile logins and input CSVs into single `passwords.csv` (aliased as `generate`).
+    - `baa password reset [--yes]`: Wipe all saved credentials across all Brave profiles' SQLite databases.
+  - **Google Automation**:
+    - `baa google login [--csv PATH] [--profile NAME] [--headless] [--delay SECS] [--no-session]`: Automated Google login from `profile.csv`.
+    - `baa google logout --profile NAME [--headless]`: Automated Google logout.
+    - `baa google session list|clear`: Session cookie management.
 - **Error Handling**: Catches `ConfigurationError`, `BraveAutomationError`, and unexpected exceptions, logging user-friendly messages and exiting with code 1.
 
 ### FR-002: Signal Handling
@@ -41,11 +47,35 @@ The CLI module serves as the primary user-facing orchestrator for `baa`. It tran
 ### FR-003: Interactive Menu Mode
 
 - **Description**: Provides an interactive terminal menu when `baa` is run without subcommands in an interactive TTY session, or explicitly via `baa -i` / `baa interactive`.
+- **Menu Hierarchy**:
+  - **Main Menu `[0-5]`**:
+    1. Profile Management (List, Import, Export, Reset)
+    2. Password Management (List, Import, Export, Reset)
+    3. Google Automation (Login, Logout)
+    4. Workspace Initialization
+    5. CLI Help
+    0. Exit
+  - **Profile Submenu `[0-4]`**:
+    1. List Profile (`cmd_profile_list`)
+    2. Import Profile (`cmd_profile_ensure`)
+    3. Export Profile (`cmd_profile_export`)
+    4. Reset Profile (`cmd_profile_reset`)
+    0. Back to Main Menu
+  - **Password Submenu `[0-4]`**:
+    1. List Password (`cmd_password_list`)
+    2. Import Password (`cmd_password_import`)
+    3. Export Password (`cmd_password_export`)
+    4. Reset Password (`cmd_password_reset`)
+    0. Back to Main Menu
+  - **Google Submenu `[0-2]`**:
+    1. Login (`cmd_google_login`)
+    2. Logout (`cmd_google_logout`)
+    0. Back to Main Menu
 - **Features**:
-  - Menu navigation for Profiles, Passwords, Google Automation, and Workspace Init.
   - Interactive prompts with sensible default values (paths, browser types, flags).
   - Graceful exit on `Ctrl+C` or `Ctrl+D` (`_MenuExit`).
   - Fallback to standard `argparse` help in non-interactive/piped environments.
+
 
 ## API Contract
 
@@ -56,7 +86,7 @@ The CLI module serves as the primary user-facing orchestrator for `baa`. It tran
 ## Integration Points
 
 - **Console Script**: Declared in `pyproject.toml` as `baa = modules.cli.main:main`.
-- **Internal**: Orchestrates `modules/profile`, `modules/password`, and `modules/workspace`.
+- **Internal**: Orchestrates `modules/profile`, `modules/password`, `modules/google`, and `modules/workspace`.
 
 ## Non-functional Requirements (Detailed)
 
@@ -71,4 +101,4 @@ The CLI module serves as the primary user-facing orchestrator for `baa`. It tran
 
 ## Reference
 
-- PRD: [PRD.md](../../PRD.md)
+- PRD: [PRD.md](../PRD.md)

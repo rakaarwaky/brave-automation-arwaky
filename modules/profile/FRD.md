@@ -13,22 +13,26 @@ The module follows the **1 FR = 1 Capability** design, where each Functional Req
 │  Agent Orchestrator: agent_profile_orchestrator.py     │
 │  DI Container:       root_profile_container.py         │
 ├────────────────────────────────────────────────────────┤
-│  FR-001: Directory & Profile Discovery Capability       │
-│          (capabilities_profile_discovery.py)           │
+│  FR-001: Profile Lister Capability                     │
+│          (capabilities_profile_lister.py)              │
 ├────────────────────────────────────────────────────────┤
-│  FR-002: Browser Process Safety Guard Capability       │
-│          (capabilities_profile_guard.py)               │
+│  FR-002: Profile Importer & Provisioning Capability    │
+│          (capabilities_profile_importer.py)            │
 ├────────────────────────────────────────────────────────┤
-│  FR-003: Safe Profile Provisioning Capability          │
-│          (capabilities_profile_manager.py)             │
+│  FR-003: Profile Exporter Capability                   │
+│          (capabilities_profile_exporter.py)            │
+├────────────────────────────────────────────────────────┤
+│  FR-004: Profile Reset Capability                      │
+│          (capabilities_profile_reset.py)               │
 └────────────────────────────────────────────────────────┘
 ```
+*Note: Browser process safety guard (`brave_is_running`, `socket_live`, `pid_alive`) is implemented as a technical adaptation utility (`modules/shared/src/utility_profile_guard.py`) called directly by capabilities when mutation safety is required.*
 
 ## Functional Requirements
 
-### FR-001: Browser User-Data Directory Discovery
+### FR-001: Profile Lister & User-Data Directory Discovery
 
-- **Description**: Probes standard system locations across Linux (Native, Flatpak, Snap) to locate the browser user-data directory and inspect existing registered profile directories.
+- **Description**: Probes standard system locations across Linux (Native, Flatpak, Snap) to locate the browser user-data directory and lists registered profile directories and metadata.
 - **Input**:
   - `user_data_dir`: Optional manual override path (`Path | str | None`).
   - `browser`: Browser engine name (`str`, default: `"brave"`, supports `"brave"`, `"chrome"`, `"chromium"`, `"edge"`).
@@ -46,27 +50,9 @@ The module follows the **1 FR = 1 Capability** design, where each Functional Req
 - **Error Handling**:
   - Raises `ConfigurationError` if the override path is relative, points to a non-directory file, or cannot be resolved.
 
-### FR-002: Browser Process Safety Guard
+### FR-002: Safe Profile Importing & Provisioning
 
-- **Description**: Inspects browser socket files (`SingletonSocket`) and lock files (`SingletonLock`) to determine if the browser is currently running and holding the profile directory before mutations occur.
-- **Input**:
-  - `user_data_dir`: Target browser user-data directory (`Path`).
-- **Output**:
-  - `Optional[bool]`: `True` if browser is active, `False` if confirmed closed, `None` if unverified/foreign host.
-- **Business Rules**:
-  - Probes `SingletonSocket` connection first; if a socket connection succeeds, the browser is running.
-  - Inspects `SingletonLock` symlink target; verifies host matches local machine and probes PID liveness (`kill(pid, 0)`).
-  - If the socket connection is refused and the PID is confirmed dead, considers the browser safe to mutate.
-  - Blocks profile modifications unless browser is closed or explicit override (`assume_not_running=True` / `--yes`) is provided.
-- **Edge Cases**:
-  - Flatpak containers where PIDs reside in separate namespaces rely primarily on `SingletonSocket` connection probing.
-  - Stale lock symlinks pointing to non-existent PIDs on localhost are detected as dead.
-- **Error Handling**:
-  - Raises `BraveBrowserError` when attempting mutations while the browser is running without explicit override.
-
-### FR-003: Safe Profile Provisioning & Local State Registration
-
-- **Description**: Safely registers new profile entries into Chromium's `Local State` JSON, seeds initial profile `Preferences`, and creates directory trees from `profile.csv` with atomic backups and advisory locking.
+- **Description**: Safely imports profile definitions from `profile.csv` or explicit names, registers new profile entries into Chromium's `Local State` JSON, seeds initial profile `Preferences`, and provisions physical profile directory trees with atomic backups, process guards, and advisory locking.
 - **Input**:
   - `names`: Optional explicit list of profile names to provision (`list[ProfileName | str] | None`).
   - `csv_path`: Path to master identity CSV (`Path | str | None`, default: `"profile.csv"`).
@@ -79,6 +65,7 @@ The module follows the **1 FR = 1 Capability** design, where each Functional Req
   - If `names` is `None`, profile names are loaded directly from `profile.csv` (column `profile`).
   - Eliminates reliance on `.env` `BAA_PROFILE_*` environment variables for profile identity.
   - Validates profile names with `validate_profile_name` (rejects path traversal, reserved names, leading dots/hyphens).
+  - Inspects browser process safety via `brave_is_running` utility; raises `BraveBrowserError` unless browser is closed or `assume_not_running=True` is provided.
   - Deduplicates case-insensitively against existing directory names and display names to prevent profile duplication.
   - Acquires non-blocking advisory file lock (`.baa-profile.lock`) during mutations to prevent concurrent process conflicts.
   - Creates a timestamped private backup (`Local State.baa-backup-<timestamp>-<nonce>`) with mode `0600` before writing.
@@ -91,21 +78,55 @@ The module follows the **1 FR = 1 Capability** design, where each Functional Req
   - Raises `ConfigurationError` for malformed profile names or missing CSV file.
   - Aborts safely with backup preserved if JSON writing or file operations fail.
 
+### FR-003: Browser Profile Exporter
+
+- **Description**: Reads all registered and existing browser profiles from `Local State` and filesystem, merges them with existing credentials in `profile.csv` (preserving passwords and usernames), and writes an updated `profile.csv` (`no,profile,username,password`) with mode `0600`.
+- **Input**:
+  - `output_path`: Target CSV file path (`Path | str | None`, default: `"profile.csv"`).
+  - `user_data_dir`: Optional user-data directory path (`Path | str | None`).
+  - `browser_type`: Target browser engine (`str`, default: `"brave"`).
+- **Output**:
+  - Dictionary containing `status`, `target_file`, `total_profiles`, and `profiles` list.
+- **Business Rules**:
+  - Preserves any usernames and passwords already configured in the destination CSV.
+  - Extracts user email from `user_name` in `profile.info_cache` if available.
+  - Writes CSV with private file permissions (`0600`).
+
+### FR-004: Browser Profile Reset & Cleanup
+
+- **Description**: Safely removes specified or all non-Default profiles from Brave's `Local State` (`info_cache`, `profiles_order`) and cleans up profile directory trees on disk.
+- **Input**:
+  - `names`: Optional list of specific profile names to delete (`list[str] | None`). If empty/omitted, targets all non-Default profiles.
+  - `user_data_dir`: Optional user-data directory path (`Path | str | None`).
+  - `browser_type`: Target browser engine (`str`, default: `"brave"`).
+  - `assume_not_running`: Force override flag (`bool`, default: `False`).
+- **Output**:
+  - Dictionary containing `status`, `deleted_profiles`, and `total_deleted`.
+- **Business Rules**:
+  - Guards against browser running state: raises `BraveBrowserError` if browser is active and `assume_not_running=False`.
+  - Never deletes `Default` profile or user-data root directory.
+  - Creates a timestamped backup of `Local State` before modifying.
+  - Removes profiles from `info_cache` and `profiles_order` before deleting directories.
+
 ## API Contract
 
 | Operation | Input | Output | Description |
 |-----------|-------|--------|-------------|
 | `brave_user_data_dir()` | None | `Path` | Resolve active Brave user-data directory |
 | `discover_profiles(user_data_dir)` | `Path \| None` | `dict[str, dict]` | Get dictionary of existing registered profiles |
-| `brave_is_running(user_data_dir)` | `Path` | `Optional[bool]` | Check if browser process is actively running |
-| `ensure_profiles(...)` | `list[str] \| None`, `Path \| str \| None`, `Path \| None`, `bool`, `bool` | `list[ProfileOutcome]` | Register and provision profiles safely from `profile.csv` |
+| `brave_is_running(user_data_dir)` | `Path` | `Optional[bool]` | Check if browser process is actively running (guard utility) |
+| `import_profiles(...)` | `list[str] \| None`, `Path \| str \| None`, `Path \| None`, `bool`, `bool` | `list[ProfileOutcome]` | Import and provision profiles from `profile.csv` |
+| `ensure_profiles(...)` | `list[str] \| None`, `Path \| str \| None`, `Path \| None`, `bool`, `bool` | `list[ProfileOutcome]` | Alias / core method for profile import & provisioning |
+| `export_profiles(...)` | `Path \| str \| None`, `Path \| str \| None`, `str` | `dict[str, Any]` | Export discovered browser profiles into `profile.csv` |
+| `reset_profiles(...)` | `list[str] \| None`, `Path \| str \| None`, `str`, `bool` | `dict[str, Any]` | Wipe non-Default profiles from `Local State` and filesystem |
 | `resolve_profile_dir(profile_name, ...)` | `str`, `Path \| None` | `str` | Map profile name to physical directory |
 
 ## Integration Points
 
 - **Internal**:
   - `modules/shared`: Uses `utility_profile_credential` for validation, `utility_common_fs` for atomic I/O, and `taxonomy_common_vo` for `ProfileName` and `ProfileOutcome`.
-  - `modules/cli`: Exposes `baa profile list` and `baa profile ensure` commands.
+  - `modules/cli`: Exposes `baa profile list`, `baa profile import`, `baa profile export`, and `baa profile reset` commands.
+
   - `modules/google`: Uses `resolve_profile_dir` to launch browser sessions with appropriate profile directories.
 - **External**:
   - Chromium filesystem state (`Local State`, `Preferences`, `SingletonLock`, `SingletonSocket`).

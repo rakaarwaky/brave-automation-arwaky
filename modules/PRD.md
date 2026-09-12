@@ -9,7 +9,7 @@ Managing dozens of browser profiles manually for automated tasks, multi-account 
 The entire application standardizes **exclusively on CSV** for all operational input and output datasets:
 
 1. **Master Identity Input (`profile.csv`)**: A single flat CSV file (`no,profile,username,password` + optional `totp`/`2fa` column) acts as the Single Source of Truth for profile provisioning, Google login automation, and password generation.
-2. **Password Manager I/O (`passwords.csv`, `all_passwords.csv`)**: Native Chromium Password Manager format (`name,url,username,password,note`) used for importing and exporting credentials across profiles.
+2. **Password Manager I/O (`passwords.csv`)**: Native Chromium Password Manager format (`username,password,sites,note`) used for exporting and directly synchronizing credentials into Brave's SQLite `Login Data` databases across all profiles without Web UI interaction.
 
 ---
 
@@ -44,7 +44,7 @@ This project strictly adheres to a **Capability-Based Specification** hierarchy:
 ## Goals & Success Metrics
 
 - **Goal 1 (Instant Profile Provisioning from CSV)**: Provision and register multiple local Brave profiles into Chromium's `Local State` in under 1 second from `profile.csv` without GUI interaction.
-- **Goal 2 (Zero-Master-Password Autofill via Native CSV)**: Generate standard Chromium-compatible password import CSVs (consolidated `all_passwords.csv` and per-profile `<name>.csv`) directly from `profile.csv`, enabling 1-click native browser autofill without third-party extensions or email OTPs.
+- **Goal 2 (Direct SQLite Password Synchronization)**: Import, export, and wipe credentials directly to/from Chromium's native `Login Data` databases across all profiles using the system Brave Safe Storage AES key—completely eliminating the need for web UI clicks or third-party extensions.
 - **Goal 3 (Strict Data Security & Privacy)**: Adhere 100% to XDG Base Directory Specification (v0.8) with `0700` directories and `0600` secret CSV files.
 - **Goal 4 (State Integrity & Crash Protection)**: Prevent browser state corruption by enforcing strict running-state guards and automated atomic backup of `Local State`.
 - **Goal 5 (Automated Google Operations from CSV)**: Automate Google account sign-in with 2FA/TOTP handling and persistent session cookie storage across isolated profiles using `profile.csv` as input.
@@ -63,7 +63,8 @@ This project strictly adheres to a **Capability-Based Specification** hierarchy:
 
 - **In scope**:
   - CSV as the sole input format (`profile.csv`) for profiles and accounts.
-  - CSV as the sole export/import format (`passwords.csv`, `all_passwords.csv`, `profile_passwords/<name>.csv`) for password management.
+  - CSV as the sole export/import format (`passwords.csv`) for password management.
+  - Symmetrical 4-verb lifecycle (`List`, `Import`, `Export`, `Reset`) across Profile and Password domains.
   - Automated detection of Brave user-data directories across Linux (Native, Flatpak, Snap).
   - Safe discovery and provisioning of Brave profiles in `Local State` and `Preferences`.
   - Process running and lock file (`SingletonLock`, `SingletonSocket`) detection.
@@ -85,22 +86,29 @@ Every product feature corresponds to a dedicated Feature Module, where each Func
 
 | Feature Module | FR ID      | Capability Name        | Description / Scope                                                                      | Implementation File                                              |       Module Spec       |
 | :--------------- | :----------- | :----------------------- | :----------------------------------------------------------------------------------------- | :----------------------------------------------------------------- | :-----------------------: |
-| **Google**     | **FR-001** | Login Automation       | Automated Google authentication from`profile.csv` with 2FA/TOTP and session verification | `capabilities_google_login.py` (`GoogleLoginAutomation`)         |  [FRD](google/FRD.md)  |
+| **Google**     | **FR-001** | Login Automation       | Automated Google authentication from `profile.csv` with 2FA/TOTP and session verification | `capabilities_google_login.py` (`GoogleLoginAutomation`)         |  [FRD](google/FRD.md)  |
 | **Google**     | **FR-002** | Logout Automation      | Invalidate Google session and clear local session cookies                                | `capabilities_google_logout.py` (`GoogleLogoutAutomation`)       |  [FRD](google/FRD.md)  |
-| **Google**     | **FR-003** | Session Storage        | Persist, restore, list, and purge Google session cookies (mode`0600`)                    | `capabilities_google_session.py` (`GoogleSessionStorage`)        |  [FRD](google/FRD.md)  |
-| **Profile**    | **FR-001** | Directory Discovery    | Probes system locations for browser user-data across Linux (Native, Flatpak, Snap)       | `utility_profile_discovery.py`                                   |  [FRD](profile/FRD.md)  |
-| **Profile**    | **FR-002** | Process Safety Guard   | Verifies browser running state via sockets & locks before mutations                      | `capabilities_profile_guard.py` (`brave_is_running`)              |  [FRD](profile/FRD.md)  |
-| **Profile**    | **FR-003** | Profile Provisioning   | Provisions profiles from `profile.csv` and updates `Local State` atomically              | `capabilities_profile_manager.py` (`ProfileManager`)              |  [FRD](profile/FRD.md)  |
-| **Password**   | **FR-001** | CSV Exporter           | Generates Chromium password CSVs from `profile.csv` (consolidated & per-profile, `0600`)  | `capabilities_password_exporter.py` (`PasswordExporter`)         | [FRD](password/FRD.md) |
-| **Password**   | **FR-002** | CSV Importer           | Parses and validates Chromium password CSV files (`passwords.csv`)                       | `capabilities_password_importer.py` (`PasswordImporter`)         | [FRD](password/FRD.md) |
+| **Google**     | **FR-003** | Session Storage        | Persist, restore, list, and purge Google session cookies (mode `0600`)                    | `capabilities_google_session.py` (`GoogleSessionStorage`)        |  [FRD](google/FRD.md)  |
+| **Profile**    | **FR-001** | Profile Lister         | Lists registered and candidate browser profiles and user-data paths                      | `capabilities_profile_lister.py` (`ProfileLister`)                |  [FRD](profile/FRD.md)  |
+| **Profile**    | **FR-002** | Profile Importer       | Provisions profiles from `profile.csv` and updates `Local State` atomically              | `capabilities_profile_importer.py` (`ProfileImporter`)            |  [FRD](profile/FRD.md)  |
+| **Profile**    | **FR-003** | Profile Exporter       | Exports registered browser profiles into `profile.csv`                                  | `capabilities_profile_exporter.py` (`ProfileExporter`)           |  [FRD](profile/FRD.md)  |
+| **Profile**    | **FR-004** | Profile Reset          | Resets and wipes non-Default profiles from `Local State` and filesystem                   | `capabilities_profile_reset.py` (`ProfileResetter`)               |  [FRD](profile/FRD.md)  |
+| **Password**   | **FR-001** | Password Lister        | Lists configured credentials from `passwords.csv` or `profile.csv`                        | `capabilities_password_lister.py` (`PasswordLister`)             | [FRD](password/FRD.md) |
+| **Password**   | **FR-002** | CSV Importer & Sync    | Parses `passwords.csv` and synchronizes directly into SQLite `Login Data` databases      | `capabilities_password_importer.py` (`PasswordImporter`)         | [FRD](password/FRD.md) |
+| **Password**   | **FR-003** | CSV Exporter           | Extracts all Brave logins, merges with input, and writes `passwords.csv` (`0600`)         | `capabilities_password_exporter.py` (`PasswordExporter`)         | [FRD](password/FRD.md) |
+| **Password**   | **FR-004** | Password Reset         | Wipes all saved credentials across all Brave profiles' SQLite `Login Data` databases    | `capabilities_password_reset.py` (`PasswordResetter`)             | [FRD](password/FRD.md) |
 | **Browser**    | **FR-001** | Executable Resolver    | Detects browser binaries across native, Flatpak, and Snap formats                        | `capabilities_browser_resolver.py` (`BrowserBinaryResolver`)      |  [FRD](browser/FRD.md)  |
 | **Browser**    | **FR-002** | Port Selector          | Dynamic TCP port scanning for CDP debugging                                              | `capabilities_browser_selector.py` (`BrowserPortSelector`)        |  [FRD](browser/FRD.md)  |
 | **Browser**    | **FR-003** | Process Executor       | Spawns and manages browser subprocess lifecycle with isolation flags                     | `capabilities_browser_executor.py` (`BrowserProcessExecutor`)     |  [FRD](browser/FRD.md)  |
 | **Browser**    | **FR-004** | CDP Connector          | Connects Playwright over CDP to active debugging sessions                                | `capabilities_browser_connector.py` (`BrowserCdpConnector`)       |  [FRD](browser/FRD.md)  |
-| **Workspace**  | **FR-001** | Workspace Provisioner  | Inits`.baa/` symlinks, sets up `.env` (paths only), configures `.gitignore`              | `capabilities_workspace_provisioner.py` (`WorkspaceProvisioner`) | [FRD](workspace/FRD.md) |
+| **Workspace**  | **FR-001** | Workspace Provisioner  | Inits `.baa/` symlinks, sets up `.env` (paths only), configures `.gitignore`              | `capabilities_workspace_provisioner.py` (`WorkspaceProvisioner`) | [FRD](workspace/FRD.md) |
 | **Shared**     | **FR-001** | XDG Directory Resolver | Strict resolution of XDG v0.8 paths with canonicalization                                | `utility_common_fs.py` (`resolve_base_dir`)                      |  [FRD](shared/FRD.md)  |
-| **Shared**     | **FR-002** | Permission Enforcement | Atomic file writing and umask-independent`0700`/`0600` enforcement                       | `utility_common_fs.py` (`write_private_text`)                    |  [FRD](shared/FRD.md)  |
+| **Shared**     | **FR-002** | Permission Enforcement | Atomic file writing and umask-independent `0700`/`0600` enforcement                       | `utility_common_fs.py` (`write_private_text`)                    |  [FRD](shared/FRD.md)  |
 | **Shared**     | **FR-003** | Structured Logging     | Structlog pipeline with sensitive data redaction & file rotation                         | `utility_common_logger.py` (`logger`)                            |  [FRD](shared/FRD.md)  |
+| **Shared**     | **FR-004** | Process Safety Guard   | Stateless AF_UNIX socket and PID liveness probing for browser running state               | `utility_profile_guard.py` (`brave_is_running`)                  |  [FRD](shared/FRD.md)  |
+| **Shared**     | **FR-005** | Password Crypto & Sync | Linux Secret Service master key extraction, AES OSCrypt v11, SQLite Login Data sync      | `utility_password_crypto.py` (`encrypt_password_v11`)            |  [FRD](shared/FRD.md)  |
+| **Shared**     | **FR-006** | Credential Validation  | Profile name validation, CSV schema parsing (`profile.csv`, `passwords.csv`)             | `utility_profile_credential.py` (`validate_profile_name`)        |  [FRD](shared/FRD.md)  |
+| **Shared**     | **FR-007** | TOTP 2FA Utility       | RFC 6238 Time-based One-Time Password generation from base32 secrets                     | `utility_common_totp.py` (`generate_totp_code`)                  |  [FRD](shared/FRD.md)  |
 
 ---
 
@@ -108,20 +116,17 @@ Every product feature corresponds to a dedicated Feature Module, where each Func
 
 ### P0 — Must Have
 
-- [X]  **Profile Provisioning from `profile.csv`**: Read master profiles from `profile.csv` and safely write new profiles into `Local State` with atomic backups and lock detection (`modules/profile`).
-- [X]  **Native Chromium Password CSV Exporter**: Generate standard `name,url,username,password,note` CSV files (consolidated `all_passwords.csv` and per-profile `<name>.csv`) directly from `profile.csv` with `0600` permissions (`modules/password`).
+- [X]  **Profile Management (List, Import, Export, Reset)**: Full profile lifecycle operations via `baa profile [list|import|export|reset]` directly on Chromium's `Local State` with safety guards (`modules/profile`).
+- [X]  **Password Management (List, Import, Export, Reset)**: Direct native SQLite `Login Data` synchronization with OSCrypt AES encryption and unified single-case export (`modules/password`).
 - [X]  **Strict XDG Base Directory Compliance**: Enforce `$XDG_CONFIG_HOME`, `$XDG_DATA_HOME`, `$XDG_STATE_HOME`, `$XDG_CACHE_HOME` with strict permissions (`modules/shared`).
 - [X]  **Process Safety Guard**: Block edits when Brave is running unless explicit `--yes` override is passed (`modules/profile`).
 
 ### P1 — Should Have
 
+- [X]  **Interactive CLI Wizard (`baa -i` / `baa interactive`)**: 5-menu interactive CLI matching user workflows (`List`, `Import`, `Export`, `Reset`).
 - [X]  **Workspace Provisioner (`baa init`)**: Setup `.baa/` symlinks to XDG paths, template path-only `.env`, and update `.gitignore` (`modules/workspace`).
-- [X]  **CSV Importer & Validator**: Parse and validate existing Chromium password CSV files (`passwords.csv`) (`modules/password`).
 - [X]  **Browser Subprocess & CDP Driver (`modules/browser`)**: Modular executable resolution, dynamic port scanning, headless process lifecycle, and Playwright CDP session connectivity.
 - [X]  **Google Authentication Workflow (`modules/google`)**: Automated headless login and session cookie persistence using CDP and native autofill driven by `profile.csv`.
-  - **FR-001**: Google Login Automation from `profile.csv` (with RFC 6238 TOTP 2FA resolution).
-  - **FR-002**: Google Logout Automation.
-  - **FR-003**: Google Session Storage & Cookie Persistence.
 
 ### P2 — Nice to Have
 
@@ -139,7 +144,8 @@ Every product feature corresponds to a dedicated Feature Module, where each Func
 
 ---
 
-## Open Questions / Risks
+## Technical Notes
 
-- **Chromium Native Password Import UI**: Chromium has disabled file-picker injection via CDP for `chrome://password-manager/settings` for security reasons; importing requires user click or CDP emulation of the file dialog.
-- **Flatpak PID Namespaces**: On Linux Flatpak, PIDs in `SingletonLock` reside in a separate namespace, requiring socket connection probing (`SingletonSocket`) as the primary liveness signal.
+- **OSCrypt Password Encryption**: Plaintext passwords in `passwords.csv` are converted to Chromium v11 encrypted blobs via AES-128-CBC using the PBKDF2-derived key retrieved from the system Secret Service (`Brave Safe Storage`).
+- **Flatpak Singleton Sockets**: On Linux Flatpak, socket connection probing (`SingletonSocket`) is utilized as the primary liveness signal across process boundaries.
+
