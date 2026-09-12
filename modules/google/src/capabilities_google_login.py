@@ -205,10 +205,14 @@ async def login_google(
         err_text = (await error_el.text_content() or "").strip()
         if err_text:
             logger.warning("Google account error detected", error=err_text, username=username)
-            return {
-                "status": "failed",
-                "message": f"Account error: {err_text}",
-            }
+            logger.info(">>> Menunggu 60 detik untuk selesaikan CAPTCHA/verifikasi di layar. <<<")
+            for _ in range(30):
+                await page.wait_for_timeout(2000)
+                new_error = await page.query_selector("div[aria-live='assertive'], div.o6cuAn")
+                new_text = (await new_error.text_content() or "").strip() if new_error else ""
+                if not new_text or new_text != err_text:
+                    logger.info("CAPTCHA/verifikasi selesai, melanjutkan login...")
+                    break
 
     password_selector = "input[type='password'], input[name='Passwd'], input[name='password']"
     try:
@@ -251,8 +255,12 @@ async def login_google(
                 "Verifikasi 2 Langkah",
                 "Verify it's you",
                 "Konfirmasi bahwa ini memang Anda",
+                "This browser or app may not be secure",
+                "Couldn't sign you in",
             )
         ):
+            logger.info(">>> Browser tetap terbuka. Silakan selesaikan CAPTCHA/verifikasi di layar. <<<")
+            await page.wait_for_timeout(120000)
             return {
                 "status": "challenge_required",
                 "message": "Security verification challenge required before password.",
