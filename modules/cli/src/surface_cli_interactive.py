@@ -144,9 +144,8 @@ class CliInteractiveWizard:
                 break
             if choice == "1":
                 csv_path = self._prompt("Path to profile.csv", "profile.csv")
-                all_dir = self._prompt("Directory for all_passwords.csv", "password_manager")
-                prof_dir = self._prompt("Directory for per-profile CSVs", "profile_passwords")
-                args = argparse.Namespace(csv=csv_path, all_dir=all_dir, profile_dir=prof_dir)
+                all_dir = self._prompt("Output directory for passwords.csv", "password_manager")
+                args = argparse.Namespace(csv=csv_path, all_dir=all_dir)
                 self._run_action(partial(self._surface.cmd_password_generate, args))
             elif choice == "2":
                 csv_path = self._prompt("Path to profile.csv or passwords.csv", "profile.csv")
