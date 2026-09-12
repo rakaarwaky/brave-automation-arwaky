@@ -68,6 +68,39 @@ CREATE TABLE IF NOT EXISTS meta (
 """
 
 
+def _get_key_from_system_dbus() -> bytes | None:
+    """Query Secret Service via system python if dbus is not in current virtualenv."""
+    import subprocess
+    try:
+        res = subprocess.run(
+            [
+                "/usr/bin/python3",
+                "-c",
+                "import dbus\n"
+                "bus = dbus.SessionBus()\n"
+                "service = bus.get_object('org.freedesktop.secrets', '/org/freedesktop/secrets')\n"
+                "secrets_iface = dbus.Interface(service, 'org.freedesktop.Secret.Service')\n"
+                "unlocked, _ = secrets_iface.SearchItems({'application': 'brave'})\n"
+                "if not unlocked:\n"
+                "    unlocked, _ = secrets_iface.SearchItems({'application': 'chromium'})\n"
+                "if unlocked:\n"
+                "    session_path = secrets_iface.OpenSession('plain', dbus.String('', variant_level=1))[1]\n"
+                "    item = bus.get_object('org.freedesktop.secrets', unlocked[0])\n"
+                "    item_iface = dbus.Interface(item, 'org.freedesktop.Secret.Item')\n"
+                "    secret_tuple = item_iface.GetSecret(session_path)\n"
+                "    import sys\n"
+                "    sys.stdout.buffer.write(bytes(secret_tuple[2]))\n",
+            ],
+            capture_output=True,
+            timeout=5,
+        )
+        if res.returncode == 0 and res.stdout:
+            return res.stdout
+    except Exception:
+        pass
+    return None
+
+
 def get_brave_encryption_key() -> bytes:
     """Retrieve Brave Safe Storage encryption key via D-Bus or fallback password."""
     # 1. Attempt retrieval from Secret Service via D-Bus (Brave on Linux)
@@ -78,6 +111,8 @@ def get_brave_encryption_key() -> bytes:
         service = bus.get_object("org.freedesktop.secrets", "/org/freedesktop/secrets")
         secrets_iface = dbus.Interface(service, "org.freedesktop.Secret.Service")
         unlocked, _ = secrets_iface.SearchItems({"application": "brave"})
+        if not unlocked:
+            unlocked, _ = secrets_iface.SearchItems({"application": "chromium"})
         if unlocked:
             session_path = secrets_iface.OpenSession("plain", dbus.String("", variant_level=1))[1]
             item = bus.get_object("org.freedesktop.secrets", unlocked[0])
@@ -89,7 +124,12 @@ def get_brave_encryption_key() -> bytes:
     except Exception:
         pass
 
-    # 2. Chromium Linux standard fallback password
+    # 2. Attempt retrieval via system python if virtualenv lacks dbus
+    sys_key = _get_key_from_system_dbus()
+    if sys_key:
+        return hashlib.pbkdf2_hmac("sha1", sys_key, _SALT, 1, 16)
+
+    # 3. Chromium Linux standard fallback password
     return hashlib.pbkdf2_hmac("sha1", _FALLBACK_PASSWORD, _SALT, 1, 16)
 
 
@@ -161,7 +201,9 @@ def sync_credentials_to_profile_logins(
         if not username or not password:
             continue
         origin = raw_url if raw_url.startswith(("http://", "https://")) else "https://accounts.google.com"
-        realm = origin if origin.endswith("/") else f"{origin}/"
+        if not origin.endswith("/"):
+            origin = f"{origin}/"
+        realm = origin
         enc_blob = encrypt_brave_password(password, enc_key)
         precomputed.append((origin, realm, username, enc_blob))
 
@@ -192,10 +234,14 @@ def sync_credentials_to_profile_logins(
                                 sharing_notification_displayed, keychain_identifier,
                                 sender_profile_image_url, date_last_filled, actor_login_approved
                             ) VALUES (
-                                ?, '', '', ?, '', ?, '', ?, ?, 0, 0, 0, 0, x'', '', '', '', 0, 0, x'', 0, x'', ?, '', '', 0, 0, x'', '', 0, 0
+                                ?, '', '', ?, '', ?, '', ?, ?, 0, 0, 0, 0, x'', '', '', '', 0, 0, x'00000000', 0, x'00000000', ?, '', '', 0, 0, x'', '', 0, 0
                             )
                             ON CONFLICT(origin_url, username_element, username_value, password_element, signon_realm)
-                            DO UPDATE SET password_value = excluded.password_value, date_password_modified = excluded.date_password_modified
+                            DO UPDATE SET
+                                password_value = excluded.password_value,
+                                date_password_modified = excluded.date_password_modified,
+                                possible_username_pairs = excluded.possible_username_pairs,
+                                moving_blocked_for = excluded.moving_blocked_for
                             """,
                             (origin, username, enc_blob, realm, now_ts, now_ts),
                         )
@@ -210,3 +256,35 @@ def sync_credentials_to_profile_logins(
             pass
 
     return updated_profiles
+
+
+def reset_profile_logins(profile_dirs: list[Path]) -> dict[str, int]:
+    """Delete all logins across the specified profile directories.
+
+    Returns a mapping of profile_name -> count of logins deleted.
+    """
+    results: dict[str, int] = {}
+    for p_dir in profile_dirs:
+        total_deleted = 0
+        for db_name in ("Login Data", "Login Data For Account"):
+            db_file = p_dir / db_name
+            if not db_file.is_file():
+                continue
+            try:
+                conn = sqlite3.connect(str(db_file), timeout=3.0)
+                try:
+                    cur = conn.cursor()
+                    cur.execute("SELECT count(*) FROM logins")
+                    count = cur.fetchone()[0]
+                    if count > 0:
+                        cur.execute("DELETE FROM logins")
+                        conn.commit()
+                        total_deleted += count
+                        with contextlib.suppress(Exception):
+                            conn.execute("VACUUM")
+                finally:
+                    conn.close()
+            except Exception:
+                pass
+        results[p_dir.name] = total_deleted
+    return results

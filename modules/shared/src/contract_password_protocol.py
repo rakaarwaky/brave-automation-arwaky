@@ -16,8 +16,9 @@ class IPasswordExporterProtocol(ABC):
     def export_password_csvs(
         self,
         creds: Mapping[str, ProfileCreds] | None = None,
-        output_all_dir: Path | str = "password_manager",
+        output_all_dir: Path | str | None = None,
         csv_path: Path | str | None = None,
+        output_file: Path | str | None = None,
     ) -> dict[str, Any]:
         """Generate and export password CSV."""
         ...
@@ -34,4 +35,29 @@ class IPasswordImporterProtocol(ABC):
         user_data_dir: Path | str | None = None,
     ) -> dict[str, ProfileCreds]:
         """Import and parse a Chromium password CSV file."""
+        ...
+
+
+class IPasswordListerProtocol(ABC):
+    """Protocol contract for listing configured password credentials."""
+
+    @abstractmethod
+    def list_credentials(
+        self,
+        csv_path: Path | str | None = None,
+        environ: Mapping[str, str] | None = None,
+    ) -> dict[str, ProfileCreds]:
+        """List configured credentials from CSV or environment."""
+        ...
+
+
+class IPasswordResetterProtocol(ABC):
+    """Protocol contract for resetting/wiping passwords from browser profiles."""
+
+    @abstractmethod
+    def reset_all_passwords(
+        self,
+        user_data_dir: Path | str | None = None,
+    ) -> dict[str, Any]:
+        """Wipe all saved passwords across all browser profiles."""
         ...

@@ -17,7 +17,8 @@ class IPasswordAggregate(ABC):
         self,
         csv_path: Path | str | None = None,
         creds: Mapping[str, ProfileCreds] | None = None,
-        output_all_dir: Path | str = "password_manager",
+        output_all_dir: Path | str | None = None,
+        output_file: Path | str | None = None,
     ) -> dict[str, Any]:
         """Generate and export passwords.csv."""
         ...
@@ -39,4 +40,12 @@ class IPasswordAggregate(ABC):
         user_data_dir: Path | str | None = None,
     ) -> dict[str, ProfileCreds]:
         """Import and parse a Chromium password CSV file."""
+        ...
+
+    @abstractmethod
+    def reset_passwords(
+        self,
+        user_data_dir: Path | str | None = None,
+    ) -> dict[str, Any]:
+        """Wipe all saved passwords across all browser profiles."""
         ...
