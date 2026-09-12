@@ -141,13 +141,14 @@ def _extract_browser_logins(user_data_dir: Path | None = None) -> list[tuple[str
                     continue
                 try:
                     plain_password = decrypt_brave_password(enc_password, enc_key)
-                except Exception:
+                except (ValueError, TypeError, OSError) as exc:
+                    logger.debug("Failed decrypting password", error=str(exc))
                     continue
                 if plain_password:
                     seen.add(pair)
                     extracted.append((username, plain_password, origin_url))
             conn.close()
-        except Exception as exc:
+        except (sqlite3.Error, OSError) as exc:
             logger.debug("Failed reading profile for export", profile=p_name, error=str(exc))
 
     return extracted

@@ -159,7 +159,7 @@ def import_password_csv(
                         "Some profiles were locked by a running Brave instance (close Brave to sync them)",
                         locked_profiles=skipped,
                     )
-        except Exception as exc:
+        except (OSError, RuntimeError, ValueError) as exc:
             logger.warning("Could not synchronize passwords to profiles", error=str(exc))
 
     return creds
