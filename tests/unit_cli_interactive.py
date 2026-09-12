@@ -4,9 +4,8 @@ Validates prompt helpers, error handling, menu dispatch, and graceful terminatio
 """
 from __future__ import annotations
 
-import argparse
 from pathlib import Path
-from unittest.mock import MagicMock, call, patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 

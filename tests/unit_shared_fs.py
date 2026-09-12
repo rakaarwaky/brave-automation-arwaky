@@ -4,7 +4,6 @@ Tests permission hardening, atomic replacement, and path canonicalization.
 """
 from __future__ import annotations
 
-import os
 import stat
 from pathlib import Path
 
@@ -14,9 +13,9 @@ from modules.shared.src.utility_common_fs import (
     copy_private_file,
     ensure_private_dir,
     ensure_private_file,
-    resolve_base_dir,
     write_private_text,
 )
+from modules.shared.src.utility_common_path import resolve_base_dir
 
 
 class TestUnitSharedFs:

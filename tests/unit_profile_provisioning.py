@@ -24,7 +24,15 @@ from modules.profile import (
     parse_profile_credentials,
     validate_profile_name,
 )
-from modules.shared import BraveBrowserError, ConfigurationError
+from modules.shared import (
+    BraveBrowserError,
+    ConfigurationError,
+    ProfileCreds,
+    sort_credentials_by_site,
+    sort_password_rows,
+    sort_profile_names,
+    sort_profile_records,
+)
 from modules.shared.src.utility_profile_guard import socket_live as _socket_live
 
 
@@ -376,3 +384,95 @@ class TestGuardLogic:
         user_data = tmp_path / "user_data"
         user_data.mkdir()
         assert brave_is_running(user_data) is False
+
+
+class TestProfileAlphabeticalSorting:
+    """Test that profile import and export are sorted alphabetically by profile (A-Z)."""
+
+    def test_ensure_profiles_sorts_alphabetically(self, tmp_path: Path) -> None:
+        user_data = tmp_path / "user_data"
+        user_data.mkdir()
+
+        outcomes = ensure_profiles(
+            names=["zebra", "apple", "monkey"],
+            user_data_dir=user_data,
+            dry_run=True,
+            assume_not_running=True,
+        )
+        assert [o["name"] for o in outcomes] == ["apple", "monkey", "zebra"]
+
+    def test_export_profiles_sorts_alphabetically(self, tmp_path: Path) -> None:
+        import csv
+        from modules.profile.src.capabilities_profile_exporter import ProfileExporter
+
+        user_data = tmp_path / "user_data"
+        user_data.mkdir()
+
+        ls_path = user_data / "Local State"
+        ls_data = {
+            "profile": {
+                "info_cache": {
+                    "Profile 1": {"name": "ZebraProfile"},
+                    "Profile 2": {"name": "AppleProfile"},
+                    "Profile 3": {"name": "MonkeyProfile"},
+                }
+            }
+        }
+        (user_data / "Profile 1").mkdir()
+        (user_data / "Profile 2").mkdir()
+        (user_data / "Profile 3").mkdir()
+        ls_path.write_text(json.dumps(ls_data), encoding="utf-8")
+
+        target_csv = tmp_path / "exported_profile.csv"
+        exporter = ProfileExporter()
+        res = exporter.export_profiles(output_path=target_csv, user_data_dir=user_data)
+        assert res["status"] == "success"
+
+        with open(target_csv, newline="", encoding="utf-8") as f:
+            rows = list(csv.reader(f))
+
+        header = rows[0]
+        data_rows = rows[1:]
+
+        assert header == ["no", "profile", "username", "password"]
+        assert [r[1] for r in data_rows] == ["AppleProfile", "MonkeyProfile", "ZebraProfile"]
+        assert [r[0] for r in data_rows] == ["1", "2", "3"]
+
+
+class TestSortingUtilities:
+    """Test dedicated sorting utility functions for profile and password records."""
+
+    def test_sort_profile_names(self) -> None:
+        names = ["Zebra", "apple", "Banana", "carrot"]
+        assert sort_profile_names(names) == ["apple", "Banana", "carrot", "Zebra"]
+
+    def test_sort_profile_records(self) -> None:
+        records = [
+            {"profile": "Zebra", "username": "z"},
+            {"profile": "apple", "username": "a"},
+            {"profile": "Banana", "username": "b"},
+        ]
+        sorted_records = sort_profile_records(records)
+        assert [r["profile"] for r in sorted_records] == ["apple", "Banana", "Zebra"]
+
+    def test_sort_password_rows(self) -> None:
+        rows = [
+            ["user_z", "pass_z", "https://z.com", ""],
+            ["user_a", "pass_a", "https://a.com", ""],
+            ["user_b", "pass_b", "https://a.com", ""],
+        ]
+        sorted_rows = sort_password_rows(rows)
+        assert sorted_rows[0] == ["user_a", "pass_a", "https://a.com", ""]
+        assert sorted_rows[1] == ["user_b", "pass_b", "https://a.com", ""]
+        assert sorted_rows[2] == ["user_z", "pass_z", "https://z.com", ""]
+
+    def test_sort_credentials_by_site(self) -> None:
+        creds: dict[str, ProfileCreds] = {
+            "p1": {"username": "z_user", "password": "p", "url": "https://z.com"},
+            "p2": {"username": "a_user", "password": "p", "url": "https://a.com"},
+            "p3": {"username": "m_user", "password": "p", "url": "https://m.com"},
+        }
+        sorted_creds = sort_credentials_by_site(creds)
+        assert list(sorted_creds.keys()) == ["p2", "p3", "p1"]
+
+

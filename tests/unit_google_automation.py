@@ -306,6 +306,7 @@ class TestSessionCookiePersistence:
                 profile_name="test_prof",
                 session_dir=tmp_path,
             )
+            assert saved_file is not None
             assert saved_file.is_file()
             assert (saved_file.stat().st_mode & 0o777) == 0o600
 

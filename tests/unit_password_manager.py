@@ -251,6 +251,7 @@ class TestPasswordCryptoAndSync:
 
     def test_sync_credentials_across_multiple_profiles(self, tmp_path: Path) -> None:
         import sqlite3
+
         from modules.shared.src.utility_password_crypto import (
             decrypt_brave_password,
             sync_credentials_to_profile_logins,
@@ -312,8 +313,11 @@ class TestPasswordReset:
 
     def test_reset_passwords_wipes_logins(self, tmp_path: Path) -> None:
         import sqlite3
+
         from modules.password.src.capabilities_password_reset import reset_all_passwords
-        from modules.shared.src.utility_password_crypto import sync_credentials_to_profile_logins
+        from modules.shared.src.utility_password_crypto import (
+            sync_credentials_to_profile_logins,
+        )
 
         user_data = tmp_path / "user_data"
         prof1 = user_data / "Default"
@@ -344,6 +348,68 @@ class TestPasswordReset:
             count = conn.execute("SELECT count(*) FROM logins").fetchone()[0]
             conn.close()
             assert count == 0
+
+
+class TestPasswordAlphabeticalSorting:
+    """Test that password import and export are sorted alphabetically by sites (A-Z)."""
+
+    def test_export_password_csvs_sorted_alphabetically_by_sites(self, tmp_path: Path) -> None:
+        creds: dict[str, ProfileCreds] = {
+            "user_z": {
+                "username": "z_user@gmail.com",
+                "password": "pw_z",
+                "url": "https://z-site.com",
+            },
+            "user_a": {
+                "username": "a_user@gmail.com",
+                "password": "pw_a",
+                "url": "https://a-site.com",
+            },
+            "user_m": {
+                "username": "m_user@gmail.com",
+                "password": "pw_m",
+                "url": "https://m-site.com",
+            },
+            "user_a2": {
+                "username": "a2_user@gmail.com",
+                "password": "pw_a2",
+                "url": "https://a-site.com",
+            },
+        }
+
+        all_dir = tmp_path / "all_dir"
+        result = export_password_csvs(creds=creds, output_all_dir=all_dir)
+        csv_file = Path(result["passwords_csv"])
+
+        with open(csv_file, newline="", encoding="utf-8") as f:
+            rows = list(csv.reader(f))
+
+        header = rows[0]
+        data_rows = rows[1:]
+
+        assert header == ["username", "password", "sites", "note"]
+        # Sites should be ordered: a-site.com (two entries, secondary sorted by username), m-site.com, z-site.com
+        assert data_rows[0][2] == "https://a-site.com"
+        assert data_rows[0][0] == "a2_user@gmail.com"
+        assert data_rows[1][2] == "https://a-site.com"
+        assert data_rows[1][0] == "a_user@gmail.com"
+        assert data_rows[2][2] == "https://m-site.com"
+        assert data_rows[3][2] == "https://z-site.com"
+
+    def test_import_password_csv_sorts_by_sites(self, tmp_path: Path) -> None:
+        csv_file = tmp_path / "test_passwords.csv"
+        csv_file.write_text(
+            "username,password,sites,note\n"
+            "z_user@gmail.com,passZ,https://z-site.com,\n"
+            "a_user@gmail.com,passA,https://a-site.com,\n"
+            "m_user@gmail.com,passM,https://m-site.com,\n",
+            encoding="utf-8",
+        )
+
+        creds = import_password_csv(csv_path=csv_file, sync_profiles=False)
+        site_list = [c["url"] for c in creds.values()]
+        assert site_list == ["https://a-site.com", "https://m-site.com", "https://z-site.com"]
+
 
 
 
