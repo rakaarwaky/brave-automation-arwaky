@@ -88,7 +88,7 @@ class CliInteractiveWizard:
             code = getattr(exc, "code", None)
             hint = getattr(exc, "hint", None)
             logger.error("Action failed", error=str(exc), code=code, hint=hint)
-        except Exception as exc:  # noqa: BLE001 - Interactive top-level runner catches all unexpected errors to prevent shell crash
+        except Exception as exc:
             logger.error(f"Unexpected error: {exc}")
         self._pause()
 

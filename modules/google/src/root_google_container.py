@@ -21,6 +21,10 @@ class GoogleContainer:
     """DI container wiring Google capabilities and agent orchestrator."""
 
     def __init__(self, browser_aggregate: IBrowserAggregate | None = None) -> None:
+        if browser_aggregate is None:
+            from modules.browser.src.root_browser_container import BrowserContainer
+
+            browser_aggregate = BrowserContainer().get_orchestrator()
         self.login_automation: IGoogleLoginProtocol = GoogleLoginAutomation()
         self.logout_automation: IGoogleLogoutProtocol = GoogleLogoutAutomation()
         self.session_storage: IGoogleSessionProtocol = GoogleSessionStorage()

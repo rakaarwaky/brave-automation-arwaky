@@ -1,18 +1,24 @@
 """Google Session Cookie Persistence Capability."""
 from __future__ import annotations
 
+import asyncio
 import json
 import time
+from collections.abc import Sequence
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 if TYPE_CHECKING:
+    from playwright._impl._api_structures import SetCookieParam
+    from playwright.async_api import Error as PlaywrightError
     from playwright.async_api import Page
 else:
     try:
+        from playwright.async_api import Error as PlaywrightError
         from playwright.async_api import Page
     except ImportError:
         Page = object
+        PlaywrightError = Exception
 
 from modules.shared.src.contract_google_protocol import IGoogleSessionProtocol
 from modules.shared.src.taxonomy_common_constant import DEFAULT_SESSION
@@ -75,6 +81,24 @@ def get_session_path(profile_name: str | ProfileName, session_dir: Path | None =
     return base_dir / f"{safe_name}_cookies.json"
 
 
+def _read_cookies_from_disk(session_file: Path, profile_name: str) -> list[dict[str, Any]] | None:
+    """Read and decode JSON cookies from disk in a sync worker thread."""
+    try:
+        with open(session_file, "r", encoding="utf-8") as f:
+            cookies = json.load(f)
+    except (OSError, json.JSONDecodeError, UnicodeDecodeError, ValueError) as exc:
+        logger.warning(
+            "Failed to read session cookies file; ignoring.",
+            profile=profile_name,
+            error=str(exc),
+        )
+        return None
+
+    if not isinstance(cookies, list) or not cookies:
+        return None
+    return cookies
+
+
 async def save_session_cookies(
     page: Page,
     profile_name: str,
@@ -85,7 +109,7 @@ async def save_session_cookies(
     try:
         context = page.context
         cookies = await context.cookies()
-    except Exception as exc:
+    except (PlaywrightError, OSError, RuntimeError, AttributeError) as exc:
         logger.warning(
             "Could not export cookies; session not saved.",
             profile=profile_name,
@@ -115,18 +139,8 @@ async def load_session_cookies(
     if not session_file.is_file():
         return False
 
-    try:
-        with open(session_file, "r", encoding="utf-8") as f:
-            cookies = json.load(f)
-    except (OSError, json.JSONDecodeError, UnicodeDecodeError, ValueError) as exc:
-        logger.warning(
-            "Failed to read session cookies file; ignoring.",
-            profile=profile_name,
-            error=str(exc),
-        )
-        return False
-
-    if not isinstance(cookies, list) or not cookies:
+    cookies = await asyncio.to_thread(_read_cookies_from_disk, session_file, profile_name)
+    if not cookies:
         return False
 
     # Filter out expired cookies if timestamp is present
@@ -144,14 +158,14 @@ async def load_session_cookies(
         return False
 
     try:
-        await page.context.add_cookies(valid_cookies)
+        await page.context.add_cookies(cast("Sequence[SetCookieParam]", valid_cookies))
         logger.info(
             "Restored session cookies",
             profile=profile_name,
             cookie_count=len(valid_cookies),
         )
         return True
-    except Exception as exc:
+    except (PlaywrightError, OSError, RuntimeError, ValueError) as exc:
         logger.warning(
             "Failed to inject session cookies into browser context.",
             profile=profile_name,
@@ -196,14 +210,18 @@ def list_saved_sessions(
             profile = entry.stem.removesuffix("_cookies")
             cookie_count = 0
             try:
-                with open(entry, "r", encoding="utf-8") as f:
-                    data = json.load(f)
-                    if isinstance(data, list):
-                        cookie_count = len(data)
-            except Exception:
-                pass
+                data = json.loads(entry.read_text(encoding="utf-8"))
+                if isinstance(data, list):
+                    cookie_count = len(data)
+                stat = entry.stat()
+            except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
+                logger.warning(
+                    "Could not inspect saved session cookies",
+                    path=str(entry),
+                    error=str(exc),
+                )
+                continue
 
-            stat = entry.stat()
             sessions.append({
                 "profile": profile,
                 "path": str(entry),

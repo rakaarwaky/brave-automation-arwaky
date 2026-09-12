@@ -7,7 +7,18 @@ from __future__ import annotations
 
 import asyncio
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from playwright.async_api import Error as PlaywrightError
+    from playwright.async_api import TimeoutError as PlaywrightTimeoutError
+else:
+    try:
+        from playwright.async_api import Error as PlaywrightError
+        from playwright.async_api import TimeoutError as PlaywrightTimeoutError
+    except ImportError:
+        PlaywrightError = Exception
+        PlaywrightTimeoutError = Exception
 
 from modules.shared.src.contract_browser_aggregate import IBrowserAggregate
 from modules.shared.src.contract_google_aggregate import IGoogleAggregate
@@ -15,6 +26,10 @@ from modules.shared.src.contract_google_protocol import (
     IGoogleLoginProtocol,
     IGoogleLogoutProtocol,
     IGoogleSessionProtocol,
+)
+from modules.shared.src.taxonomy_common_error import (
+    BraveAutomationError,
+    ConfigurationError,
 )
 from modules.shared.src.taxonomy_common_vo import ProfileName
 from modules.shared.src.utility_profile_discovery import resolve_profile_dir
@@ -45,11 +60,10 @@ class GoogleOrchestrator(IGoogleAggregate):
         return ProfileName(name)
 
     def _get_browser(self) -> IBrowserAggregate:
-        if self._browser is not None:
-            return self._browser
-        from modules.browser.src.root_browser_container import BrowserContainer
-
-        self._browser = BrowserContainer().get_orchestrator()
+        if self._browser is None:
+            raise RuntimeError(
+                "Browser aggregate was not injected into GoogleOrchestrator"
+            )
         return self._browser
 
     def login(
@@ -88,7 +102,7 @@ class GoogleOrchestrator(IGoogleAggregate):
 
                 try:
                     dir_name = resolve_profile_dir(p_name)
-                except Exception as exc:
+                except (ConfigurationError, OSError, ValueError, KeyError) as exc:
                     outcomes.append({
                         "profile": p_name,
                         "dir_name": "",
@@ -131,7 +145,17 @@ class GoogleOrchestrator(IGoogleAggregate):
 
                         outcomes.append(result)
 
-                except Exception as exc:
+                except (
+                    BraveAutomationError,
+                    PlaywrightError,
+                    PlaywrightTimeoutError,
+                    OSError,
+                    RuntimeError,
+                    TimeoutError,
+                    KeyError,
+                    ValueError,
+                    TypeError,
+                ) as exc:
                     outcomes.append({
                         "profile": p_name,
                         "dir_name": dir_name,
@@ -167,7 +191,7 @@ class GoogleOrchestrator(IGoogleAggregate):
         async def _run_logout() -> dict[str, Any]:
             try:
                 dir_name = resolve_profile_dir(profile_name)
-            except Exception as exc:
+            except (ConfigurationError, OSError, ValueError, KeyError) as exc:
                 return {
                     "profile": profile_name,
                     "dir_name": "",
@@ -192,7 +216,17 @@ class GoogleOrchestrator(IGoogleAggregate):
                     result["dir_name"] = dir_name
                     return result
 
-            except Exception as exc:
+            except (
+                BraveAutomationError,
+                PlaywrightError,
+                PlaywrightTimeoutError,
+                OSError,
+                RuntimeError,
+                TimeoutError,
+                KeyError,
+                ValueError,
+                TypeError,
+            ) as exc:
                 return {
                     "profile": profile_name,
                     "dir_name": dir_name,

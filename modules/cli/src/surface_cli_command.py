@@ -19,7 +19,6 @@ from modules.shared.src.contract_google_aggregate import IGoogleAggregate
 from modules.shared.src.contract_password_aggregate import IPasswordAggregate
 from modules.shared.src.contract_profile_aggregate import IProfileAggregate
 from modules.shared.src.contract_workspace_aggregate import IWorkspaceAggregate
-from modules.shared.src.taxonomy_common_constant import SUPPORTED_BROWSERS
 from modules.shared.src.taxonomy_common_error import (
     BraveAutomationError,
     ConfigurationError,

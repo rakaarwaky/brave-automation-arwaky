@@ -9,6 +9,11 @@ import os
 import socket
 from pathlib import Path
 
+from modules.shared.src.taxonomy_common_constant import (
+    BRAVE_DEFAULT_USER_DATA_DIR_CANDIDATES,
+    BRAVE_USER_DATA_DIR_ENV,
+)
+
 
 def socket_live(path: Path) -> bool | None:
     """Probe an AF_UNIX listener."""
@@ -48,16 +53,21 @@ def pid_alive(pid_text: str) -> bool | None:
     return True
 
 
+def _default_brave_user_data_dir() -> Path:
+    override = os.environ.get(BRAVE_USER_DATA_DIR_ENV, "").strip()
+    if override:
+        return Path(override).expanduser()
+    for candidate in BRAVE_DEFAULT_USER_DATA_DIR_CANDIDATES:
+        p = Path(candidate).expanduser()
+        if (p / "Local State").exists():
+            return p
+    return Path(BRAVE_DEFAULT_USER_DATA_DIR_CANDIDATES[0]).expanduser()
+
+
 def brave_is_running(user_data_dir: Path | str | None = None) -> bool | None:
     """Return True if any browser process is currently holding user_data_dir."""
     if user_data_dir is None:
-        raw_env = os.environ.get("BAA_BRAVE_USER_DATA_DIR", "").strip()
-        if raw_env:
-            target_dir = Path(raw_env).expanduser()
-        else:
-            from modules.shared.src.utility_profile_discovery import brave_user_data_dir
-
-            target_dir = brave_user_data_dir()
+        target_dir = _default_brave_user_data_dir()
     else:
         target_dir = Path(user_data_dir)
 

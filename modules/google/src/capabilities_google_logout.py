@@ -7,15 +7,24 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final
 
 if TYPE_CHECKING:
+    from playwright.async_api import Error as PlaywrightError
     from playwright.async_api import Page
+    from playwright.async_api import TimeoutError as PlaywrightTimeoutError
 else:
     try:
+        from playwright.async_api import Error as PlaywrightError
         from playwright.async_api import Page
+        from playwright.async_api import TimeoutError as PlaywrightTimeoutError
     except ImportError:
         Page = object
+        PlaywrightError = Exception
+        PlaywrightTimeoutError = Exception
 
 from modules.shared.src.contract_google_protocol import IGoogleLogoutProtocol
-from modules.shared.src.taxonomy_common_error import ConfigurationError
+from modules.shared.src.taxonomy_common_error import (
+    BraveAutomationError,
+    ConfigurationError,
+)
 from modules.shared.src.utility_common_logger import logger
 from modules.shared.src.utility_profile_discovery import resolve_profile_dir
 
@@ -59,7 +68,7 @@ async def logout_google(
             "status": "success",
             "message": "Successfully logged out from Google Account.",
         }
-    except Exception as exc:
+    except (PlaywrightError, PlaywrightTimeoutError, RuntimeError, TimeoutError, OSError) as exc:
         logger.warning("Error during Google logout", error=str(exc))
         return {
             "status": "failed",
@@ -91,7 +100,17 @@ async def logout_profile_async(
             result["profile"] = profile_name
             result["dir_name"] = prof_dir
             return result
-    except Exception as exc:
+    except (
+        BraveAutomationError,
+        PlaywrightError,
+        PlaywrightTimeoutError,
+        OSError,
+        RuntimeError,
+        TimeoutError,
+        KeyError,
+        ValueError,
+        TypeError,
+    ) as exc:
         logger.error("Error during profile Google logout", profile=profile_name, error=str(exc))
         return {
             "profile": profile_name,

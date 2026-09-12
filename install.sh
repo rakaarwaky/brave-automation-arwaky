@@ -61,9 +61,24 @@ rm -rf "$PROJECT_ROOT/build" "$PROJECT_ROOT"/*.egg-info 2>/dev/null || true
 find "$STANDALONE_VENV" -name "__editable__*.pth" -delete 2>/dev/null || true
 find "$STANDALONE_VENV" -name "*.egg-link" -delete 2>/dev/null || true
 
-"$STANDALONE_PYTHON" -m pip install --quiet --upgrade pip
-"$STANDALONE_PYTHON" -m pip install --quiet --upgrade --force-reinstall --no-deps "$PROJECT_ROOT"
-"$STANDALONE_PYTHON" -m pip install --quiet "$PROJECT_ROOT"
+# Ensure setuptools is available for building without network isolation
+if ! "$STANDALONE_PYTHON" -c "import setuptools" 2>/dev/null; then
+    if [ -d /usr/share/python-wheels ]; then
+        "$STANDALONE_PYTHON" -m pip install --quiet --no-index --find-links=/usr/share/python-wheels setuptools 2>/dev/null || true
+    fi
+    if ! "$STANDALONE_PYTHON" -c "import setuptools" 2>/dev/null; then
+        "$STANDALONE_PYTHON" -m pip install --quiet setuptools 2>/dev/null || true
+    fi
+fi
+
+# Check if runtime dependencies are already installed. If not, install them.
+if ! "$STANDALONE_PYTHON" -c "import structlog, pydantic, playwright" 2>/dev/null; then
+    echo "📦 [install] Installing required dependencies..."
+    "$STANDALONE_PYTHON" -m pip install --quiet "$PROJECT_ROOT" || true
+fi
+
+# Install the package into the standalone venv (immutable physical copy)
+"$STANDALONE_PYTHON" -m pip install --quiet --no-build-isolation --no-deps --force-reinstall "$PROJECT_ROOT"
 echo "✅ [install] Package installed in $STANDALONE_VENV (immutable physical copy)"
 
 # 5. Connect to ~/.local/bin via symlinks

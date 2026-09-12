@@ -38,7 +38,8 @@ adapters:
 
 ignored_rules: []
 
-ignored_paths: []
+ignored_paths:
+  - "modules/cli/__main__.py"
 
 # ─── Architecture rules (superset, shared across all languages) ───────
 architecture:

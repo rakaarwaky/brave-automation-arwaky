@@ -10,27 +10,28 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final
 
 if TYPE_CHECKING:
+    from playwright.async_api import Error as PlaywrightError
     from playwright.async_api import Page
     from playwright.async_api import TimeoutError as PlaywrightTimeoutError
 else:
     try:
+        from playwright.async_api import Error as PlaywrightError
         from playwright.async_api import Page
         from playwright.async_api import TimeoutError as PlaywrightTimeoutError
     except ImportError:
         Page = object
+        PlaywrightError = Exception
         PlaywrightTimeoutError = Exception
 
 from modules.shared.src.contract_google_protocol import IGoogleLoginProtocol
-from modules.shared.src.taxonomy_common_error import ConfigurationError
+from modules.shared.src.taxonomy_common_error import (
+    BraveAutomationError,
+    ConfigurationError,
+)
 from modules.shared.src.utility_common_logger import logger
 from modules.shared.src.utility_common_totp import generate_totp
 from modules.shared.src.utility_profile_credential import validate_profile_name
-from modules.shared.src.utility_profile_discovery import (
-    brave_user_data_dir,
-    discover_profiles,
-    display_name_index,
-    resolve_profile_dir,
-)
+from modules.shared.src.utility_profile_discovery import resolve_profile_dir
 
 GOOGLE_SIGNIN_URL: Final[str] = "https://accounts.google.com"
 
@@ -279,7 +280,7 @@ async def login_google(
 
         try:
             body_text = await page.inner_text("body")
-        except Exception:
+        except (PlaywrightError, PlaywrightTimeoutError, RuntimeError, AttributeError):
             body_text = ""
 
         if "Wrong password" in body_text or "Sandi salah" in body_text:
@@ -425,7 +426,17 @@ async def login_profile_async(
                 await session_mod.save_session_cookies(page, profile_name, session_dir=session_dir)
 
             return result
-    except Exception as exc:
+    except (
+        BraveAutomationError,
+        PlaywrightError,
+        PlaywrightTimeoutError,
+        OSError,
+        RuntimeError,
+        TimeoutError,
+        KeyError,
+        ValueError,
+        TypeError,
+    ) as exc:
         logger.error("Error during profile Google login", profile=profile_name, error=str(exc))
         return {
             "profile": profile_name,

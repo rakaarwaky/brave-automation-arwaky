@@ -19,7 +19,6 @@ XDG spec compliance notes:
     user's real credentials into the archive).
 """
 import secrets
-import shutil
 import time
 from pathlib import Path
 from typing import Any

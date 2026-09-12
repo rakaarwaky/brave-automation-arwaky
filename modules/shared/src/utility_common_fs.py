@@ -19,8 +19,6 @@ from pathlib import Path
 
 _log = logging.getLogger(__name__)
 
-from modules.shared.src.utility_common_path import resolve_base_dir
-
 _DIR_MODE = 0o700
 _FILE_MODE = 0o600
 _CHUNK_SIZE = 64 * 1024

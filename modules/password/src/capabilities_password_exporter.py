@@ -17,7 +17,6 @@ from modules.shared.src.utility_common_fs import ensure_private_dir
 from modules.shared.src.utility_common_logger import logger
 from modules.shared.src.utility_profile_credential import (
     load_profile_credentials_from_csv,
-    validate_profile_name,
 )
 
 _CSV_HEADER = ["username", "password", "sites", "note"]
@@ -119,7 +118,7 @@ def _write_consolidated_csv(
             continue
 
         url = _resolve_url(c.get("url"), name)
-        rows.append([f"Google ({name})", url, c["username"], c["password"], ""])
+        rows.append([c["username"], c["password"], url, ""])
 
     _atomic_write_csv(all_csv_path, rows)
 
