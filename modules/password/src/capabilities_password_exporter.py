@@ -20,7 +20,7 @@ from modules.shared.src.utility_profile_credential import (
     validate_profile_name,
 )
 
-_CSV_HEADER = ["name", "url", "username", "password", "note"]
+_CSV_HEADER = ["username", "password", "sites", "note"]
 _DEFAULT_URL = "https://accounts.google.com"
 
 
