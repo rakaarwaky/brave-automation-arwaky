@@ -4,18 +4,23 @@ Stateless standalone functions only.
 """
 from __future__ import annotations
 
+import contextlib
 import hashlib
+import importlib
+import logging
 import os
-from pathlib import Path
 import sqlite3
 import time
-from typing import Final, Mapping
+from collections.abc import Mapping
+from pathlib import Path
+from typing import Final
 
 from cryptography.hazmat.primitives import padding
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 
-from modules.shared.src.taxonomy_common_error import ConfigurationError
 from modules.shared.src.taxonomy_common_vo import ProfileCreds
+
+_log = logging.getLogger(__name__)
 
 _SALT: Final[bytes] = b"saltysalt"
 _FALLBACK_PASSWORD: Final[bytes] = b"peanuts"
@@ -76,28 +81,31 @@ def _get_key_from_system_dbus() -> bytes | None:
             [
                 "/usr/bin/python3",
                 "-c",
-                "import dbus\n"
-                "bus = dbus.SessionBus()\n"
-                "service = bus.get_object('org.freedesktop.secrets', '/org/freedesktop/secrets')\n"
-                "secrets_iface = dbus.Interface(service, 'org.freedesktop.Secret.Service')\n"
-                "unlocked, _ = secrets_iface.SearchItems({'application': 'brave'})\n"
-                "if not unlocked:\n"
-                "    unlocked, _ = secrets_iface.SearchItems({'application': 'chromium'})\n"
-                "if unlocked:\n"
-                "    session_path = secrets_iface.OpenSession('plain', dbus.String('', variant_level=1))[1]\n"
-                "    item = bus.get_object('org.freedesktop.secrets', unlocked[0])\n"
-                "    item_iface = dbus.Interface(item, 'org.freedesktop.Secret.Item')\n"
-                "    secret_tuple = item_iface.GetSecret(session_path)\n"
-                "    import sys\n"
-                "    sys.stdout.buffer.write(bytes(secret_tuple[2]))\n",
+                (
+                    "import dbus\n"
+                    "bus = dbus.SessionBus()\n"
+                    "service = bus.get_object('org.freedesktop.secrets', '/org/freedesktop/secrets')\n"
+                    "secrets_iface = dbus.Interface(service, 'org.freedesktop.Secret.Service')\n"
+                    "unlocked, _ = secrets_iface.SearchItems({'application': 'brave'})\n"
+                    "if not unlocked:\n"
+                    "    unlocked, _ = secrets_iface.SearchItems({'application': 'chromium'})\n"
+                    "if unlocked:\n"
+                    "    session_path = secrets_iface.OpenSession('plain', dbus.String('', variant_level=1))[1]\n"
+                    "    item = bus.get_object('org.freedesktop.secrets', unlocked[0])\n"
+                    "    item_iface = dbus.Interface(item, 'org.freedesktop.Secret.Item')\n"
+                    "    secret_tuple = item_iface.GetSecret(session_path)\n"
+                    "    import sys\n"
+                    "    sys.stdout.buffer.write(bytes(secret_tuple[2]))\n"
+                ),
             ],
             capture_output=True,
             timeout=5,
+            check=False,
         )
         if res.returncode == 0 and res.stdout:
             return res.stdout
-    except Exception:
-        pass
+    except Exception as exc:
+        _log.debug("System dbus query failed: %s", exc)
     return None
 
 
@@ -105,7 +113,7 @@ def get_brave_encryption_key() -> bytes:
     """Retrieve Brave Safe Storage encryption key via D-Bus or fallback password."""
     # 1. Attempt retrieval from Secret Service via D-Bus (Brave on Linux)
     try:
-        import dbus  # type: ignore[import-not-found,import-untyped]
+        dbus = importlib.import_module("dbus")
 
         bus = dbus.SessionBus()
         service = bus.get_object("org.freedesktop.secrets", "/org/freedesktop/secrets")
@@ -121,8 +129,8 @@ def get_brave_encryption_key() -> bytes:
             raw_key = bytes(secret_tuple[2])
             if raw_key:
                 return hashlib.pbkdf2_hmac("sha1", raw_key, _SALT, 1, 16)
-    except Exception:
-        pass
+    except Exception as exc:
+        _log.debug("Direct dbus secret retrieval failed: %s", exc)
 
     # 2. Attempt retrieval via system python if virtualenv lacks dbus
     sys_key = _get_key_from_system_dbus()
@@ -146,7 +154,7 @@ def encrypt_brave_password(plain_password: str, key: bytes | None = None) -> byt
 
 def decrypt_brave_password(enc_password: bytes, key: bytes | None = None) -> str:
     """Decrypt a Chromium AES-128-CBC password."""
-    if not (enc_password.startswith(b"v11") or enc_password.startswith(b"v10")):
+    if not (enc_password.startswith((b"v11", b"v10"))):
         return enc_password.decode("utf-8", errors="replace")
 
     enc_key = key if key is not None else get_brave_encryption_key()
@@ -250,10 +258,9 @@ def sync_credentials_to_profile_logins(
                 conn.close()
         except sqlite3.OperationalError as exc:
             if "locked" in str(exc).lower():
-                # Database is currently locked by a running browser instance
-                pass
-        except Exception:
-            pass
+                _log.debug("Database locked for profile %s: %s", p_dir.name, exc)
+        except Exception as exc:
+            _log.debug("Sync failed for profile %s: %s", p_dir.name, exc)
 
     return updated_profiles
 
@@ -284,7 +291,7 @@ def reset_profile_logins(profile_dirs: list[Path]) -> dict[str, int]:
                             conn.execute("VACUUM")
                 finally:
                     conn.close()
-            except Exception:
-                pass
+            except Exception as exc:
+                _log.debug("Reset failed for db %s: %s", db_file, exc)
         results[p_dir.name] = total_deleted
     return results

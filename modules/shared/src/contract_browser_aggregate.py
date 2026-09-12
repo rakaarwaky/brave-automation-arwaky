@@ -2,7 +2,8 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import Any, AsyncContextManager
+from contextlib import AbstractAsyncContextManager
+from typing import Any
 
 from modules.shared.src.taxonomy_common_vo import BrowserKind, PortNumber, ProfileName
 
@@ -16,7 +17,7 @@ class IBrowserAggregate(ABC):
         profile: ProfileName | str | None = None,
         headless: bool = False,
         browser_type: BrowserKind | str = "brave",
-    ) -> AsyncContextManager[Any]:
+    ) -> AbstractAsyncContextManager[Any]:
         """Orchestrated session: launches browser, connects CDP, yields Page, and ensures teardown."""
         ...
 

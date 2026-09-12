@@ -2,7 +2,8 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import Any, AsyncContextManager
+from contextlib import AbstractAsyncContextManager
+from typing import Any
 
 from modules.shared.src.taxonomy_common_vo import BrowserKind, PortNumber, ProfileName
 
@@ -55,7 +56,7 @@ class IBrowserConnectorProtocol(ABC):
     """Protocol for Playwright CDP connection management."""
 
     @abstractmethod
-    def connect_cdp(self, port: PortNumber) -> AsyncContextManager[Any]:
+    def connect_cdp(self, port: PortNumber) -> AbstractAsyncContextManager[Any]:
         """Establish CDP connection context yielding active Page."""
         ...
 
@@ -74,6 +75,6 @@ class IBrowserDriverProtocol(ABC):
         ...
 
     @abstractmethod
-    def connect(self) -> AsyncContextManager[Any]:
+    def connect(self) -> AbstractAsyncContextManager[Any]:
         """Establish CDP connection to running browser."""
         ...

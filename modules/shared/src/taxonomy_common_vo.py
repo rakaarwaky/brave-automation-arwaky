@@ -4,6 +4,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal, TypedDict
 
+from typing_extensions import Self
+
 ProfileStatus = Literal["exists", "created", "would-create"]
 BrowserKind = Literal["brave", "chrome", "chromium", "edge"]
 
@@ -74,8 +76,16 @@ class ProfileOutcome(TypedDict):
 class PortNumber(int):
     """Domain value object representing a TCP port number (0-65535)."""
 
-    def __new__(cls, value: int) -> "PortNumber":
+    def __new__(cls, value: int) -> Self:
         if not (0 <= value <= 65535):
             raise ValueError(f"PortNumber must be between 0 and 65535, got {value}")
         return super().__new__(cls, value)
+
+
+class SyncOutcome(TypedDict):
+    """Result of synchronizing one profile to a Brave Sync Chain."""
+    profile: str
+    status: str
+    error: str | None
+
 

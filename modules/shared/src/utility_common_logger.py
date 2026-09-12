@@ -53,10 +53,16 @@ def _redact_sensitive_data(
     return event_dict
 
 
+class _BaaConsoleHandler(logging.StreamHandler):
+    _baa_owned: bool = True
+
+
 def _create_lazy_file_handler(formatter: logging.Formatter) -> logging.Handler:
     """Create a file handler that opens its target on first emit, resolving path late."""
 
     class LazyFileHandler(logging.Handler):
+        _baa_owned: bool = True
+
         def __init__(self, fmt: logging.Formatter) -> None:
             super().__init__()
             self.setFormatter(fmt)
@@ -171,14 +177,12 @@ def setup_logger(name: str = "baa") -> Any:
             root_logger.removeHandler(handler)
 
     # Console handler
-    console_handler = logging.StreamHandler(sys.stdout)
+    console_handler = _BaaConsoleHandler(sys.stdout)
     console_handler.setFormatter(console_formatter)
-    setattr(console_handler, "_baa_owned", True)
     root_logger.addHandler(console_handler)
 
     # XDG State File handler (opens lazily, owner-only permissions, rotating)
     file_handler = _create_lazy_file_handler(file_formatter)
-    setattr(file_handler, "_baa_owned", True)
     root_logger.addHandler(file_handler)
 
     structlog.configure(

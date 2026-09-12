@@ -17,8 +17,6 @@ import shutil
 import tempfile
 from pathlib import Path
 
-from modules.shared.src.utility_common_path import resolve_base_dir
-
 _log = logging.getLogger(__name__)
 
 _DIR_MODE = 0o700
@@ -131,11 +129,8 @@ def copy_private_file(src: Path, dst: Path) -> Path:
         os.close(src_fd)
         raise
 
-    try:
-        with os.fdopen(src_fd, "rb") as sf, os.fdopen(dst_fd, "wb") as df:
-            shutil.copyfileobj(sf, df, length=_CHUNK_SIZE)
-    except BaseException:
-        raise
+    with os.fdopen(src_fd, "rb") as sf, os.fdopen(dst_fd, "wb") as df:
+        shutil.copyfileobj(sf, df, length=_CHUNK_SIZE)
 
     ensure_private_file(dst)
     return dst

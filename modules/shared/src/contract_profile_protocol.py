@@ -72,3 +72,38 @@ class IProfileResetterProtocol(ABC):
         """Wipe non-default or specified profiles from browser Local State and filesystem."""
         ...
 
+
+class IProfileSyncProtocol(ABC):
+    """Protocol contract for Brave Sync Chain automation across profiles."""
+
+    @abstractmethod
+    async def get_or_create_sync_code(
+        self,
+        page: Any,
+        timeout_ms: int = 15000,
+    ) -> str:
+        """Retrieve existing 24-word sync code or start a new sync chain and return the code."""
+        ...
+
+    @abstractmethod
+    async def join_sync_chain(
+        self,
+        page: Any,
+        sync_code: str,
+        sync_everything: bool = True,
+        custom_categories: Mapping[str, bool] | None = None,
+        timeout_ms: int = 15000,
+    ) -> bool:
+        """Join an existing sync chain with the provided 24-word code and configure sync categories."""
+        ...
+
+    @abstractmethod
+    async def get_sync_status(
+        self,
+        page: Any,
+        timeout_ms: int = 10000,
+    ) -> dict[str, Any]:
+        """Check sync enrollment status and configured sync types on page."""
+        ...
+
+

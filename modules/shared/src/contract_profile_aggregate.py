@@ -70,3 +70,28 @@ class IProfileAggregate(ABC):
         """Wipe non-default or specified profiles from browser Local State and filesystem."""
         ...
 
+    @abstractmethod
+    async def sync_profiles(
+        self,
+        source_profile: str | None = None,
+        target_profiles: list[str] | None = None,
+        sync_code: str | None = None,
+        headless: bool = False,
+        browser_type: str = "brave",
+        sync_everything: bool = True,
+        custom_categories: Mapping[str, bool] | None = None,
+    ) -> dict[str, Any]:
+        """Synchronize multiple Brave profiles to a shared Brave Sync Chain."""
+        ...
+
+    @abstractmethod
+    async def get_sync_code(
+        self,
+        profile: str = "Default",
+        headless: bool = False,
+        browser_type: str = "brave",
+    ) -> str:
+        """Retrieve or create 24-word Brave Sync Chain code for a profile."""
+        ...
+
+

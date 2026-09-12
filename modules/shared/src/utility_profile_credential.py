@@ -6,9 +6,9 @@ import csv
 import os
 import re
 import warnings
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from pathlib import Path
-from typing import Final
+from typing import Any, Final
 
 from modules.shared.src.taxonomy_common_error import ConfigurationError
 from modules.shared.src.taxonomy_common_vo import ProfileCreds
@@ -81,6 +81,41 @@ def validate_profile_name(name: str) -> str:
         )
 
     return stripped
+
+
+def sort_profile_names(names: Sequence[str]) -> list[str]:
+    """Sort profile names alphabetically (case-insensitive, A-Z)."""
+    return sorted(names, key=lambda s: str(s).lower())
+
+
+def sort_profile_records(records: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Sort profile record dictionaries by 'profile' key alphabetically (case-insensitive, A-Z)."""
+    return sorted(records, key=lambda r: str(r.get("profile", "")).lower())
+
+
+def sort_password_rows(rows: Sequence[list[str]]) -> list[list[str]]:
+    """Sort native Chromium password CSV rows by 'sites' (index 2) then 'username' (index 0) (case-insensitive, A-Z)."""
+    return sorted(
+        rows,
+        key=lambda r: (
+            str(r[2]).lower() if len(r) > 2 else "",
+            str(r[0]).lower() if len(r) > 0 else "",
+        ),
+    )
+
+
+def sort_credentials_by_site(creds: Mapping[str, ProfileCreds]) -> dict[str, ProfileCreds]:
+    """Sort credentials mapping by 'url'/'sites' then 'username' alphabetically (case-insensitive, A-Z)."""
+    return dict(
+        sorted(
+            creds.items(),
+            key=lambda item: (
+                str(item[1].get("url") or item[1].get("sites") or "").lower(),
+                str(item[1].get("username") or "").lower(),
+                str(item[0]).lower(),
+            ),
+        )
+    )
 
 
 def load_profile_credentials_from_csv(
@@ -163,7 +198,9 @@ def load_profile_credentials_from_csv(
                 f"CSV must contain 'profile,username,password' or 'url,username,password': {path}"
             )
 
-    return dict(sorted(profiles.items()))
+        if "profile" in field_map:
+            return dict(sorted(profiles.items(), key=lambda item: item[0].lower()))
+        return sort_credentials_by_site(profiles)
 
 
 def parse_profile_credentials(
@@ -186,7 +223,7 @@ def parse_profile_credentials(
     profiles: dict[str, ProfileCreds] = {}
 
     for key, val in env.items():
-        if not (key.startswith("BRAVE_PROFILE_") or key.startswith("BAA_PROFILE_")):
+        if not (key.startswith(("BRAVE_PROFILE_", "BAA_PROFILE_"))):
             continue
 
         parts = val.split("|")
