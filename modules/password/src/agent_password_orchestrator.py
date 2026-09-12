@@ -36,13 +36,11 @@ class PasswordOrchestrator(IPasswordAggregate):
         csv_path: Path | str | None = None,
         creds: Mapping[str, ProfileCreds] | None = None,
         output_all_dir: Path | str = "password_manager",
-        output_profile_dir: Path | str = "profile_passwords",
     ) -> dict[str, Any]:
-        """Generate and export password CSVs."""
+        """Generate and export passwords.csv."""
         return self._exporter.export_password_csvs(
             creds=creds,
             output_all_dir=output_all_dir,
-            output_profile_dir=output_profile_dir,
             csv_path=csv_path,
         )
 

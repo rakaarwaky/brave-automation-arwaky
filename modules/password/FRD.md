@@ -25,30 +25,27 @@ The module follows the **1 FR = 1 Capability** design, where each Functional Req
 
 ### FR-001: Chromium Password CSV Export
 
-- **Description**: Generates consolidated (`all_passwords.csv`) and per-profile (`<profile>.csv`) credential files from `profile.csv` formatted for native import into Chromium Password Manager (`brave://password-manager/settings`), created with strict `0600` file permissions.
+- **Description**: Generates a single `passwords.csv` file from `profile.csv` formatted for native import into Chromium Password Manager (`brave://password-manager/settings`), created with strict `0600` file permissions.
 - **Input**:
   - `csv_path`: Input path to master identity CSV (`Path | str | None`, default: `"profile.csv"`).
   - `creds`: Optional pre-parsed credentials mapping (`Mapping[str, ProfileCreds] | None`, defaults to loading from `csv_path`).
-  - `output_all_dir`: Target directory for consolidated CSV (`Path | str`, default: `"password_manager"`).
-  - `output_profile_dir`: Target directory for per-profile CSVs (`Path | str`, default: `"profile_passwords"`).
+  - `output_all_dir`: Target directory for passwords.csv (`Path | str`, default: `"password_manager"`).
 - **Output**:
   - Structured summary dictionary:
     - `total_profiles`: Integer count of exported profiles.
-    - `all_passwords_csv`: Absolute `Path` to consolidated CSV file.
-    - `profile_csvs`: List of absolute `Path` objects for per-profile CSV files.
+    - `passwords_csv`: Absolute `Path` to the generated CSV file.
 - **Business Rules**:
   - Reads credential entries directly from `profile.csv` (`no,profile,username,password`).
   - Completely eliminates parsing from `.env` environment variables.
-  - CSV header must strictly match Chromium's native schema: `name,url,username,password,note`.
+  - CSV header must strictly match Chromium's native schema: `username,password,url,note`.
   - Empty or missing URL values default to `https://accounts.google.com`.
-  - Consolidated CSV entry names are labeled as `Google (<profile_name>)`.
-  - Per-profile CSV entry names are labeled as `Google`.
-  - Output files are created with mode `0600` directly at file-creation time via private file descriptor to eliminate race conditions (TOCTOU).
-  - Parent output directories are ensured with mode `0700`.
+  - Note column defaults to empty string.
+  - Output file is created with mode `0600` directly at file-creation time via private file descriptor to eliminate race conditions (TOCTOU).
+  - Parent output directory is ensured with mode `0700`.
   - Entries lacking `username` or `password` are safely skipped with warning logs without failing remaining entries.
 - **Edge Cases**:
   - Profile names containing path traversal characters (`..`, `/`, `\`) or reserved names are caught and rejected via `validate_profile_name`.
-  - If output directories do not exist, they are created automatically with mode `0700`.
+  - If output directory does not exist, it is created automatically with mode `0700`.
 - **Error Handling**:
   - Raises `ConfigurationError` if `profile.csv` is missing or contains no valid credentials.
   - Secret passwords are never included in error messages or logs.
