@@ -8,58 +8,77 @@ from __future__ import annotations
 import inspect
 
 from modules.profile.src.agent_profile_orchestrator import ProfileOrchestrator
-from modules.profile.src.capabilities_profile_discovery import ProfileDiscoverer
-from modules.profile.src.capabilities_profile_guard import ProfileGuard
-from modules.profile.src.capabilities_profile_manager import ProfileManager
+from modules.profile.src.capabilities_profile_exporter import ProfileExporter
+from modules.profile.src.capabilities_profile_importer import ProfileImporter
+from modules.profile.src.capabilities_profile_lister import ProfileLister
+from modules.profile.src.capabilities_profile_reset import ProfileResetter
 from modules.shared.src.contract_profile_aggregate import IProfileAggregate
 from modules.shared.src.contract_profile_protocol import (
-    IProfileDiscoveryProtocol,
-    IProfileGuardProtocol,
-    IProfileManagerProtocol,
+    IProfileExporterProtocol,
+    IProfileImporterProtocol,
+    IProfileListerProtocol,
+    IProfileResetterProtocol,
 )
 
 
 class TestProfileContract:
     """Validate profile capabilities and orchestrators against contract ABCs."""
 
-    def test_profile_discoverer_implements_protocol(self) -> None:
-        assert issubclass(ProfileDiscoverer, IProfileDiscoveryProtocol)
-        discoverer = ProfileDiscoverer()
-        assert isinstance(discoverer, IProfileDiscoveryProtocol)
-        assert hasattr(discoverer, "discover_profiles")
-        assert hasattr(discoverer, "get_existing_brave_profiles")
-        assert callable(discoverer.discover_profiles)
-        assert callable(discoverer.get_existing_brave_profiles)
+    def test_profile_lister_implements_protocol(self) -> None:
+        assert issubclass(ProfileLister, IProfileListerProtocol)
+        lister = ProfileLister()
+        assert isinstance(lister, IProfileListerProtocol)
+        assert hasattr(lister, "discover_profiles")
+        assert hasattr(lister, "get_existing_brave_profiles")
+        assert callable(lister.discover_profiles)
+        assert callable(lister.get_existing_brave_profiles)
 
-    def test_profile_guard_implements_protocol(self) -> None:
-        assert issubclass(ProfileGuard, IProfileGuardProtocol)
-        guard = ProfileGuard()
-        assert isinstance(guard, IProfileGuardProtocol)
-        assert hasattr(guard, "brave_is_running")
-        assert callable(guard.brave_is_running)
+    def test_profile_importer_implements_protocol(self) -> None:
+        assert issubclass(ProfileImporter, IProfileImporterProtocol)
+        importer = ProfileImporter()
+        assert isinstance(importer, IProfileImporterProtocol)
+        assert hasattr(importer, "import_profiles")
+        assert callable(importer.import_profiles)
 
-    def test_profile_manager_implements_protocol(self) -> None:
-        assert issubclass(ProfileManager, IProfileManagerProtocol)
-        manager = ProfileManager()
-        assert isinstance(manager, IProfileManagerProtocol)
-        assert hasattr(manager, "ensure_profiles")
-        assert callable(manager.ensure_profiles)
+    def test_profile_exporter_implements_protocol(self) -> None:
+        assert issubclass(ProfileExporter, IProfileExporterProtocol)
+        exporter = ProfileExporter()
+        assert isinstance(exporter, IProfileExporterProtocol)
+        assert hasattr(exporter, "export_profiles")
+        assert callable(exporter.export_profiles)
+
+    def test_profile_resetter_implements_protocol(self) -> None:
+        assert issubclass(ProfileResetter, IProfileResetterProtocol)
+        resetter = ProfileResetter()
+        assert isinstance(resetter, IProfileResetterProtocol)
+        assert hasattr(resetter, "reset_profiles")
+        assert callable(resetter.reset_profiles)
 
     def test_profile_orchestrator_implements_aggregate(self) -> None:
         assert issubclass(ProfileOrchestrator, IProfileAggregate)
         orchestrator = ProfileOrchestrator(
-            discovery=ProfileDiscoverer(),
-            guard=ProfileGuard(),
-            manager=ProfileManager(),
+            lister=ProfileLister(),
+            importer=ProfileImporter(),
+            exporter=ProfileExporter(),
+            resetter=ProfileResetter(),
         )
         assert isinstance(orchestrator, IProfileAggregate)
         assert hasattr(orchestrator, "list_profiles")
+        assert hasattr(orchestrator, "import_profiles")
         assert hasattr(orchestrator, "ensure_profiles")
+        assert hasattr(orchestrator, "export_profiles")
+        assert hasattr(orchestrator, "reset_profiles")
         assert callable(orchestrator.list_profiles)
+        assert callable(orchestrator.import_profiles)
         assert callable(orchestrator.ensure_profiles)
+        assert callable(orchestrator.export_profiles)
+        assert callable(orchestrator.reset_profiles)
 
     def test_all_abstract_methods_implemented(self) -> None:
-        assert not inspect.isabstract(ProfileDiscoverer)
-        assert not inspect.isabstract(ProfileGuard)
-        assert not inspect.isabstract(ProfileManager)
+        assert not inspect.isabstract(ProfileLister)
+        assert not inspect.isabstract(ProfileImporter)
+        assert not inspect.isabstract(ProfileExporter)
+        assert not inspect.isabstract(ProfileResetter)
         assert not inspect.isabstract(ProfileOrchestrator)
+
+

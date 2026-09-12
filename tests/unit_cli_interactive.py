@@ -217,6 +217,33 @@ class TestCliInteractiveWizardMenus:
         assert args.dry_run is True
         assert args.yes is True
 
+    def test_interactive_profile_menu_export(self) -> None:
+        surface = MagicMock()
+        wizard = CliInteractiveWizard(surface)
+        with patch.object(wizard, "_pause"), patch(
+            "builtins.input", side_effect=["3", "exported.csv", "brave", "0"]
+        ):
+            wizard._interactive_profile_menu()
+
+        surface.cmd_profile_export.assert_called_once()
+        args = surface.cmd_profile_export.call_args[0][0]
+        assert args.csv == "exported.csv"
+        assert args.browser == "brave"
+
+    def test_interactive_profile_menu_reset(self) -> None:
+        surface = MagicMock()
+        wizard = CliInteractiveWizard(surface)
+        with patch.object(wizard, "_pause"), patch(
+            "builtins.input", side_effect=["4", "brave", "p1 p2", "y", "0"]
+        ):
+            wizard._interactive_profile_menu()
+
+        surface.cmd_profile_reset.assert_called_once()
+        args = surface.cmd_profile_reset.call_args[0][0]
+        assert args.browser == "brave"
+        assert args.names == ["p1", "p2"]
+        assert args.yes is True
+
     def test_interactive_profile_menu_invalid_then_exit(self) -> None:
         surface = MagicMock()
         wizard = CliInteractiveWizard(surface)
@@ -224,42 +251,55 @@ class TestCliInteractiveWizardMenus:
             wizard._interactive_profile_menu()
         mock_print.assert_any_call("Invalid choice.")
 
-    def test_interactive_password_menu_generate(self) -> None:
-        surface = MagicMock()
-        wizard = CliInteractiveWizard(surface)
-        with patch.object(wizard, "_pause"), patch(
-            "builtins.input", side_effect=["1", "prof.csv", "all_dir", "0"]
-        ):
-            wizard._interactive_password_menu()
-
-        surface.cmd_password_generate.assert_called_once()
-        args = surface.cmd_password_generate.call_args[0][0]
-        assert args.csv == "prof.csv"
-        assert args.all_dir == "all_dir"
-
     def test_interactive_password_menu_list(self) -> None:
         surface = MagicMock()
         wizard = CliInteractiveWizard(surface)
         with patch.object(wizard, "_pause"), patch(
-            "builtins.input", side_effect=["2", "prof.csv", "0"]
+            "builtins.input", side_effect=["1", "passwords.csv", "0"]
         ):
             wizard._interactive_password_menu()
 
         surface.cmd_password_list.assert_called_once()
         args = surface.cmd_password_list.call_args[0][0]
-        assert args.csv == "prof.csv"
+        assert args.csv == "passwords.csv"
 
     def test_interactive_password_menu_import(self) -> None:
         surface = MagicMock()
         wizard = CliInteractiveWizard(surface)
         with patch.object(wizard, "_pause"), patch(
-            "builtins.input", side_effect=["3", "passwords.csv", "0"]
+            "builtins.input", side_effect=["2", "passwords.csv", "y", "0"]
         ):
             wizard._interactive_password_menu()
 
         surface.cmd_password_import.assert_called_once()
         args = surface.cmd_password_import.call_args[0][0]
         assert args.csv == "passwords.csv"
+        assert args.no_sync is True
+
+    def test_interactive_password_menu_export(self) -> None:
+        surface = MagicMock()
+        wizard = CliInteractiveWizard(surface)
+        with patch.object(wizard, "_pause"), patch(
+            "builtins.input", side_effect=["3", "my_pwd.csv", "prof.csv", "0"]
+        ):
+            wizard._interactive_password_menu()
+
+        surface.cmd_password_export.assert_called_once()
+        args = surface.cmd_password_export.call_args[0][0]
+        assert args.output_file == "my_pwd.csv"
+        assert args.csv == "prof.csv"
+
+    def test_interactive_password_menu_reset(self) -> None:
+        surface = MagicMock()
+        wizard = CliInteractiveWizard(surface)
+        with patch.object(wizard, "_pause"), patch(
+            "builtins.input", side_effect=["4", "y", "0"]
+        ):
+            wizard._interactive_password_menu()
+
+        surface.cmd_password_reset.assert_called_once()
+        args = surface.cmd_password_reset.call_args[0][0]
+        assert args.yes is True
 
     def test_interactive_password_menu_invalid_then_exit(self) -> None:
         surface = MagicMock()
@@ -304,29 +344,6 @@ class TestCliInteractiveWizardMenus:
             wizard._interactive_google_menu()
         mock_print.assert_any_call("Profile name is required for logout.")
         surface.cmd_google_logout.assert_not_called()
-
-    def test_interactive_google_menu_session_list(self) -> None:
-        surface = MagicMock()
-        wizard = CliInteractiveWizard(surface)
-        with patch.object(wizard, "_pause"), patch(
-            "builtins.input", side_effect=["3", "0"]
-        ):
-            wizard._interactive_google_menu()
-
-        surface.cmd_google_session_list.assert_called_once()
-
-    def test_interactive_google_menu_session_clear(self) -> None:
-        surface = MagicMock()
-        wizard = CliInteractiveWizard(surface)
-        with patch.object(wizard, "_pause"), patch(
-            "builtins.input", side_effect=["4", "target_p", "y", "0"]
-        ):
-            wizard._interactive_google_menu()
-
-        surface.cmd_google_session_clear.assert_called_once()
-        args = surface.cmd_google_session_clear.call_args[0][0]
-        assert args.profile_name == "target_p"
-        assert args.yes is True
 
     def test_interactive_google_menu_invalid_then_exit(self) -> None:
         surface = MagicMock()
@@ -376,11 +393,9 @@ class TestCliInteractiveWizardRunLoop:
         ) as mock_goog, patch.object(
             wizard, "_interactive_workspace_menu"
         ) as mock_ws, patch.object(
-            wizard, "_run_action"
-        ) as mock_run_action, patch.object(
             wizard, "_pause"
         ) as mock_pause, patch(
-            "builtins.input", side_effect=["1", "2", "3", "4", "5", "6", "invalid", "0"]
+            "builtins.input", side_effect=["1", "2", "3", "4", "5", "invalid", "0"]
         ):
             wizard.run()
 
@@ -388,8 +403,8 @@ class TestCliInteractiveWizardRunLoop:
         mock_pass.assert_called_once()
         mock_goog.assert_called_once()
         mock_ws.assert_called_once()
-        mock_run_action.assert_called_once()  # For option 5
-        mock_pause.assert_called_once()  # For option 6
+        mock_pause.assert_called_once()  # For option 5 (Help)
+
 
     def test_run_catches_menu_exit_from_submenu(self) -> None:
         surface = MagicMock()

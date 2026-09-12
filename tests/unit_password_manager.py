@@ -300,11 +300,51 @@ class TestPasswordCryptoAndSync:
             assert len(rows) == 2
             assert rows[0][0] == "user1@gmail.com"
             assert decrypt_brave_password(rows[0][1], test_key) == "PasswordOne!"
-            assert rows[0][2] == "https://accounts.google.com"
+            assert rows[0][2] == "https://accounts.google.com/"
 
             assert rows[1][0] == "user2@gmail.com"
             assert decrypt_brave_password(rows[1][1], test_key) == "PasswordTwo!"
-            assert rows[1][2] == "https://github.com"
+            assert rows[1][2] == "https://github.com/"
+
+
+class TestPasswordReset:
+    """Test resetting/wiping passwords across all profiles."""
+
+    def test_reset_passwords_wipes_logins(self, tmp_path: Path) -> None:
+        import sqlite3
+        from modules.password.src.capabilities_password_reset import reset_all_passwords
+        from modules.shared.src.utility_password_crypto import sync_credentials_to_profile_logins
+
+        user_data = tmp_path / "user_data"
+        prof1 = user_data / "Default"
+        prof2 = user_data / "arwaky001"
+        prof1.mkdir(parents=True)
+        prof2.mkdir(parents=True)
+
+        creds: dict[str, ProfileCreds] = {
+            "user1": {"username": "user1@gmail.com", "password": "pw1", "url": "https://accounts.google.com"},
+        }
+        sync_credentials_to_profile_logins([prof1, prof2], creds)
+
+        # Confirm logins exist
+        for p in [prof1, prof2]:
+            conn = sqlite3.connect(str(p / "Login Data"))
+            count = conn.execute("SELECT count(*) FROM logins").fetchone()[0]
+            conn.close()
+            assert count == 1
+
+        # Reset all passwords
+        res = reset_all_passwords(user_data_dir=user_data)
+        assert res["total_deleted"] == 2
+        assert res["profiles_reset"] == 2
+
+        # Confirm logins are wiped
+        for p in [prof1, prof2]:
+            conn = sqlite3.connect(str(p / "Login Data"))
+            count = conn.execute("SELECT count(*) FROM logins").fetchone()[0]
+            conn.close()
+            assert count == 0
+
 
 
 

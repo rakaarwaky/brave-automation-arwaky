@@ -11,25 +11,30 @@ Covers:
 """
 from __future__ import annotations
 
-import os
 from pathlib import Path
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
 from modules.browser.src.capabilities_browser_executor import (
-    BrowserProcessExecutor,
     _resolve_password_store_flags,
 )
 from modules.google.src.agent_google_orchestrator import GoogleOrchestrator
 from modules.google.src.capabilities_google_login import GoogleLoginAutomation
 from modules.google.src.capabilities_google_logout import GoogleLogoutAutomation
 from modules.google.src.capabilities_google_session import GoogleSessionStorage
-from modules.profile.src.capabilities_profile_manager import ensure_profiles
+from modules.profile.src.capabilities_profile_importer import ensure_profiles
 from modules.shared.src.taxonomy_common_error import ConfigurationError
-from modules.shared.src.utility_common_logger import _SENSITIVE_KEYS, _redact_sensitive_data
-from modules.shared.src.utility_profile_credential import load_profile_credentials_from_csv
-from modules.workspace.src.capabilities_workspace_provisioner import WorkspaceProvisioner
+from modules.shared.src.utility_common_logger import (
+    _SENSITIVE_KEYS,
+    _redact_sensitive_data,
+)
+from modules.shared.src.utility_profile_credential import (
+    load_profile_credentials_from_csv,
+)
+from modules.workspace.src.capabilities_workspace_provisioner import (
+    WorkspaceProvisioner,
+)
 
 
 class TestBrowserPasswordStoreSecurity:

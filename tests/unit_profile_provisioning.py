@@ -24,8 +24,8 @@ from modules.profile import (
     parse_profile_credentials,
     validate_profile_name,
 )
-from modules.profile.src.capabilities_profile_guard import _socket_live
 from modules.shared import BraveBrowserError, ConfigurationError
+from modules.shared.src.utility_profile_guard import socket_live as _socket_live
 
 
 class TestParseProfileCredentials:
@@ -134,16 +134,20 @@ class TestBraveUserDataDir:
             assert brave_user_data_dir() == custom_path
 
     def test_relative_override_raises(self) -> None:
-        with patch.dict(os.environ, {USER_DATA_DIR_ENV: "relative/path"}):
-            with pytest.raises(ConfigurationError, match="must be an absolute path"):
-                brave_user_data_dir()
+        with (
+            patch.dict(os.environ, {USER_DATA_DIR_ENV: "relative/path"}),
+            pytest.raises(ConfigurationError, match="must be an absolute path"),
+        ):
+            brave_user_data_dir()
 
     def test_override_existing_file_raises(self, tmp_path: Path) -> None:
         file_path = tmp_path / "not_a_dir"
         file_path.write_text("content")
-        with patch.dict(os.environ, {USER_DATA_DIR_ENV: str(file_path)}):
-            with pytest.raises(ConfigurationError, match="exists but is not a directory"):
-                brave_user_data_dir()
+        with (
+            patch.dict(os.environ, {USER_DATA_DIR_ENV: str(file_path)}),
+            pytest.raises(ConfigurationError, match="exists but is not a directory"),
+        ):
+            brave_user_data_dir()
 
     def test_candidate_user_data_dirs_returns_paths(self) -> None:
         candidates = candidate_user_data_dirs()
@@ -287,14 +291,16 @@ class TestEnsureProfiles:
         user_data = tmp_path / "user_data"
         user_data.mkdir()
 
-        with patch("modules.profile.manager.brave_is_running", return_value=True):
-            with pytest.raises(BraveBrowserError, match="Brave appears to be running"):
-                ensure_profiles(
-                    names=["test_profile"],
-                    user_data_dir=user_data,
-                    dry_run=False,
-                    assume_not_running=False,
-                )
+        with (
+            patch("modules.profile.src.capabilities_profile_importer.brave_is_running", return_value=True),
+            pytest.raises(BraveBrowserError, match="Brave appears to be running"),
+        ):
+            ensure_profiles(
+                names=["test_profile"],
+                user_data_dir=user_data,
+                dry_run=False,
+                assume_not_running=False,
+            )
 
     def test_advisory_lock_blocks_concurrent_run(self, tmp_path: Path) -> None:
         user_data = tmp_path / "user_data"
