@@ -1,6 +1,6 @@
 """Password Domain Orchestrator Agent.
 
-Orchestration only: delegates password export and import to injected capability protocols.
+Orchestration only: delegates password operations to injected capability protocols.
 """
 from __future__ import annotations
 
@@ -12,36 +12,50 @@ from modules.shared.src.contract_password_aggregate import IPasswordAggregate
 from modules.shared.src.contract_password_protocol import (
     IPasswordExporterProtocol,
     IPasswordImporterProtocol,
+    IPasswordListerProtocol,
+    IPasswordResetterProtocol,
 )
 from modules.shared.src.taxonomy_common_vo import ProfileCreds
-from modules.shared.src.utility_profile_credential import (
-    load_profile_credentials_from_csv,
-    parse_profile_credentials,
-)
 
 
 class PasswordOrchestrator(IPasswordAggregate):
-    """Orchestrator coordinating password exports and credential queries."""
+    """Orchestrator coordinating password exports, credential queries, and resets."""
 
     def __init__(
         self,
         exporter: IPasswordExporterProtocol,
         importer: IPasswordImporterProtocol,
+        lister: IPasswordListerProtocol | None = None,
+        resetter: IPasswordResetterProtocol | None = None,
     ) -> None:
         self._exporter = exporter
         self._importer = importer
+        if lister is None:
+            from modules.password.src.capabilities_password_lister import PasswordLister
+
+            self._lister: IPasswordListerProtocol = PasswordLister()
+        else:
+            self._lister = lister
+        if resetter is None:
+            from modules.password.src.capabilities_password_reset import PasswordResetter
+
+            self._resetter: IPasswordResetterProtocol = PasswordResetter()
+        else:
+            self._resetter = resetter
 
     def export_passwords(
         self,
         csv_path: Path | str | None = None,
         creds: Mapping[str, ProfileCreds] | None = None,
-        output_all_dir: Path | str = "password_manager",
+        output_all_dir: Path | str | None = None,
+        output_file: Path | str | None = None,
     ) -> dict[str, Any]:
         """Generate and export passwords.csv."""
         return self._exporter.export_password_csvs(
             creds=creds,
             output_all_dir=output_all_dir,
             csv_path=csv_path,
+            output_file=output_file,
         )
 
     def list_credentials(
@@ -49,16 +63,8 @@ class PasswordOrchestrator(IPasswordAggregate):
         csv_path: Path | str | None = None,
         environ: Mapping[str, str] | None = None,
     ) -> dict[str, ProfileCreds]:
-        """List configured credentials from profile.csv, passwords.csv, or environment."""
-        target_csv = csv_path or "passwords.csv"
-        csv_file = Path(target_csv).expanduser()
-        if csv_file.is_file():
-            return load_profile_credentials_from_csv(csv_file)
-        if not csv_path:
-            alt_file = Path("profile.csv").expanduser()
-            if alt_file.is_file():
-                return load_profile_credentials_from_csv(alt_file)
-        return parse_profile_credentials(environ)
+        """List configured credentials through the injected lister capability."""
+        return self._lister.list_credentials(csv_path=csv_path, environ=environ)
 
     def import_password_csv(
         self,
@@ -72,6 +78,13 @@ class PasswordOrchestrator(IPasswordAggregate):
             sync_profiles=sync_profiles,
             user_data_dir=user_data_dir,
         )
+
+    def reset_passwords(
+        self,
+        user_data_dir: Path | str | None = None,
+    ) -> dict[str, Any]:
+        """Wipe all saved passwords across all browser profiles."""
+        return self._resetter.reset_all_passwords(user_data_dir=user_data_dir)
 
     def __repr__(self) -> str:
         return "PasswordOrchestrator()"

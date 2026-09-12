@@ -141,12 +141,18 @@ def import_password_csv(
                 profile_names = get_existing_brave_profiles(base)
                 profile_dirs = [base / name for name in profile_names]
                 updated = sync_credentials_to_profile_logins(profile_dirs, creds)
+                skipped = [name for name in profile_names if name not in updated]
                 if updated:
                     logger.info(
-                        "Synchronized passwords across all Brave profiles",
+                        "Synchronized passwords across Brave profiles",
                         credentials=len(creds),
                         profiles_count=len(updated),
                         profiles=updated,
+                    )
+                if skipped:
+                    logger.warning(
+                        "Some profiles were locked by a running Brave instance (close Brave to sync them)",
+                        locked_profiles=skipped,
                     )
         except Exception as exc:
             logger.warning("Could not synchronize passwords to profiles", error=str(exc))

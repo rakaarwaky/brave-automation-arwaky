@@ -9,14 +9,24 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
+import sqlite3
+
 from modules.shared.src.contract_password_protocol import IPasswordExporterProtocol
 from modules.shared.src.taxonomy_common_error import ConfigurationError
 from modules.shared.src.taxonomy_common_vo import ProfileCreds
 from modules.shared.src.utility_common_fs import ensure_private_dir
 from modules.shared.src.utility_common_logger import logger
+from modules.shared.src.utility_password_crypto import (
+    decrypt_brave_password,
+    get_brave_encryption_key,
+)
 from modules.shared.src.utility_profile_credential import (
     load_profile_credentials_from_csv,
     validate_profile_name,
+)
+from modules.shared.src.utility_profile_discovery import (
+    brave_user_data_dir,
+    get_existing_brave_profiles,
 )
 
 _CSV_HEADER = ["username", "password", "sites", "note"]
@@ -34,13 +44,15 @@ class PasswordExporter(IPasswordExporterProtocol):
     def export_password_csvs(
         self,
         creds: Mapping[str, ProfileCreds] | None = None,
-        output_all_dir: Path | str = "password_manager",
+        output_all_dir: Path | str | None = None,
         csv_path: Path | str | None = None,
+        output_file: Path | str | None = None,
     ) -> dict[str, Any]:
         return export_password_csvs(
             creds=creds,
             output_all_dir=output_all_dir,
             csv_path=csv_path,
+            output_file=output_file,
         )
 
     # ─── Block 3: Dunder Methods, Factories & Helpers ─────
@@ -95,63 +107,123 @@ def _atomic_write_csv(target_path: Path, rows: list[list[str]]) -> None:
                 tmp_path.unlink()
 
 
-def _write_consolidated_csv(
-    credentials: Mapping[str, ProfileCreds], all_csv_path: Path
-) -> int:
-    """Write the consolidated passwords.csv file and return count of exported accounts."""
-    rows: list[list[str]] = [_CSV_HEADER]
-    exported_count = 0
-    for name, c in credentials.items():
-        validate_profile_name(name)
-        if not c.get("password"):
-            logger.warning("Skipping export for profile with empty password", profile=name)
-            continue
-        if not c.get("username"):
-            logger.warning("Skipping export for profile with empty username", profile=name)
-            continue
+def _extract_browser_logins(user_data_dir: Path | None = None) -> list[tuple[str, str, str]]:
+    """Extract and decrypt all saved passwords across Brave profiles."""
+    if user_data_dir is None:
+        if "PYTEST_CURRENT_TEST" in os.environ and not os.environ.get("BAA_BRAVE_USER_DATA_DIR"):
+            return []
+        base = brave_user_data_dir()
+    else:
+        base = user_data_dir
 
-        url = _resolve_url(c.get("url"), name)
-        rows.append([c["username"], c["password"], url, ""])
-        exported_count += 1
+    if not base.is_dir():
+        return []
 
-    _atomic_write_csv(all_csv_path, rows)
-    return exported_count
+
+    enc_key = get_brave_encryption_key()
+    profiles = get_existing_brave_profiles(base)
+    extracted: list[tuple[str, str, str]] = []
+    seen: set[tuple[str, str]] = set()
+
+    for p_name in profiles:
+        db_path = base / p_name / "Login Data"
+        if not db_path.is_file():
+            continue
+        try:
+            conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+            cur = conn.cursor()
+            cur.execute(
+                "SELECT origin_url, username_value, password_value FROM logins WHERE username_value != ''"
+            )
+            for origin_url, username, enc_password in cur.fetchall():
+                pair = (username, origin_url)
+                if pair in seen:
+                    continue
+                try:
+                    plain_password = decrypt_brave_password(enc_password, enc_key)
+                except Exception:
+                    continue
+                if plain_password:
+                    seen.add(pair)
+                    extracted.append((username, plain_password, origin_url))
+            conn.close()
+        except Exception as exc:
+            logger.debug("Failed reading profile for export", profile=p_name, error=str(exc))
+
+    return extracted
+
+
+def _normalize_site(site: str) -> str:
+    """Normalize URL by trimming whitespace and trailing slash for deduplication."""
+    cleaned = site.strip()
+    if cleaned.endswith("/") and "://" in cleaned and not cleaned.endswith("://"):
+        return cleaned[:-1]
+    return cleaned
 
 
 def export_password_csvs(
     creds: Mapping[str, ProfileCreds] | None = None,
-    output_all_dir: Path | str = "password_manager",
+    output_all_dir: Path | str | None = None,
     csv_path: Path | str | None = None,
+    output_file: Path | str | None = None,
+    user_data_dir: Path | str | None = None,
 ) -> dict[str, Any]:
-    """Generate and export a single passwords.csv from profile credentials."""
-    if creds is not None:
-        credentials = creds
-    elif csv_path is not None:
-        credentials = load_profile_credentials_from_csv(csv_path)
-    else:
-        target_csv = Path("passwords.csv")
-        if target_csv.is_file():
-            credentials = load_profile_credentials_from_csv(target_csv)
-        else:
-            alt_csv = Path("profile.csv")
-            if alt_csv.is_file():
-                credentials = load_profile_credentials_from_csv(alt_csv)
-            else:
-                raise ConfigurationError(
-                    "No credentials found to generate password CSV. Please provide passwords.csv or specify --csv."
-                )
-
-    if not credentials:
+    """Baca semua password di Brave kemudian merge ke file CSV bernama passwords.csv."""
+    if creds is not None and not creds:
         raise ConfigurationError("No profile credentials found to generate password CSV.")
 
-    out_dir = Path(str(output_all_dir)).resolve()
-    ensure_private_dir(out_dir)
+    # 1. Tentukan path file target passwords.csv
+    if output_all_dir:
+        target_file = Path(output_all_dir).expanduser().resolve() / "passwords.csv"
+    elif output_file:
+        target_file = Path(output_file).expanduser().resolve()
+    elif csv_path and str(csv_path).endswith(".csv") and not Path(csv_path).is_file():
+        target_file = Path(csv_path).expanduser().resolve()
+    else:
+        target_file = (Path.cwd() / "passwords.csv").resolve()
 
-    target_file = out_dir / "passwords.csv"
-    written_count = _write_consolidated_csv(credentials, target_file)
+    rows: list[list[str]] = [_CSV_HEADER]
+    seen_entries: set[tuple[str, str]] = set()
+
+    def add_entry(username: str, password: str, site: str) -> None:
+        u = username.strip()
+        p = password.strip()
+        s = _resolve_url(site, u)
+        pair_key = (u, _normalize_site(s))
+        if u and p and pair_key not in seen_entries:
+            seen_entries.add(pair_key)
+            rows.append([u, p, s, ""])
+
+    # 2. Baca semua password dari database profil Brave
+    for u, p, s in _extract_browser_logins(Path(user_data_dir) if user_data_dir else None):
+        add_entry(u, p, s)
+
+    # 3. Merge password dari file CSV sumber (csv_path atau target_file yang sudah ada)
+    sources: list[Path] = []
+    if csv_path and Path(csv_path).is_file():
+        sources.append(Path(csv_path).resolve())
+    elif target_file.is_file():
+        sources.append(target_file)
+
+    for src in sources:
+        with contextlib.suppress(Exception):
+            for c in load_profile_credentials_from_csv(src).values():
+                add_entry(c.get("username", ""), c.get("password", ""), c.get("url", ""))
+
+    # 4. Merge creds jika diberikan langsung (misal dari input pemanggil)
+    if creds:
+        for name, c in creds.items():
+            validate_profile_name(name)
+            add_entry(c.get("username", ""), c.get("password", ""), c.get("url", ""))
+
+    if len(rows) <= 1:
+        raise ConfigurationError("No profile credentials found to generate password CSV.")
+
+    _atomic_write_csv(target_file, rows)
+    written_count = len(rows) - 1
 
     logger.info(
-        "Generated passwords.csv",
+        "Exported passwords.csv",
         total_accounts=written_count,
         path=str(target_file),
     )
