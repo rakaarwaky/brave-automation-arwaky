@@ -72,10 +72,44 @@ class TestProfileSyncAutomation:
             with patch(
                 "modules.profile.src.capabilities_profile_sync._get_sync_status_impl",
                 new_callable=AsyncMock,
-                return_value={"is_enrolled": False, "status": "not_configured"},
+                side_effect=[
+                    {"is_enrolled": False, "status": "not_configured"},
+                    {"is_enrolled": True, "status": "enrolled"},
+                ],
             ):
                 success = await syncer.join_sync_chain(page=mock_page, sync_code=VALID_24_WORDS)
                 assert success is True
+
+        import asyncio
+        asyncio.run(_run())
+
+    def test_join_sync_chain_verification_fails(self) -> None:
+        syncer = ProfileSyncAutomation()
+
+        mock_page = MagicMock()
+        mock_page.goto = AsyncMock()
+        mock_page.evaluate = AsyncMock(return_value=True)
+
+        mock_locator = MagicMock()
+        mock_locator.count = AsyncMock(return_value=1)
+        mock_locator.is_visible = AsyncMock(return_value=False)
+        mock_first = MagicMock()
+        mock_first.is_visible = AsyncMock(return_value=False)
+        mock_first.click = AsyncMock()
+        mock_locator.first = mock_first
+        mock_page.locator = MagicMock(return_value=mock_locator)
+
+        async def _run() -> None:
+            with patch(
+                "modules.profile.src.capabilities_profile_sync._get_sync_status_impl",
+                new_callable=AsyncMock,
+                side_effect=[
+                    {"is_enrolled": False, "status": "not_configured"},
+                    {"is_enrolled": False, "status": "not_configured"},
+                ],
+            ):
+                success = await syncer.join_sync_chain(page=mock_page, sync_code=VALID_24_WORDS)
+                assert success is False
 
         import asyncio
         asyncio.run(_run())
