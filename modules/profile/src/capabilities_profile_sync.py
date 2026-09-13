@@ -625,11 +625,49 @@ async def _configure_sync_preferences(
     """Configure 'Sync everything' or individual categories."""
     try:
         if sync_everything:
-            clicked = await _click_element_by_text(page, ["Sync everything"], timeout_s=3.0)
-            if not clicked:
-                await _click_element_by_selector(
-                    page, ["[aria-label*='Sync everything']", "cr-toggle#syncAll"], timeout_s=2.0
-                )
+            js_sync_all = """() => {
+                function selectSyncEverything(root) {
+                    if (!root) return false;
+                    let found = false;
+                    // 1. Target cr-radio-button with name='sync-everything' or label
+                    const radios = root.querySelectorAll ? root.querySelectorAll('cr-radio-button, [role="radio"]') : [];
+                    for (const r of radios) {
+                        const name = (r.getAttribute('name') || r.name || '').toLowerCase();
+                        const txt = (r.innerText || r.textContent || '').trim().toLowerCase();
+                        if (name === 'sync-everything' || txt.includes('sync everything')) {
+                            if (r.click) r.click();
+                            if (r.shadowRoot) {
+                                const btn = r.shadowRoot.querySelector('#button, #circle, button');
+                                if (btn && btn.click) btn.click();
+                            }
+                            found = true;
+                        }
+                    }
+                    // 2. Also ensure category toggles are enabled
+                    const toggles = root.querySelectorAll ? root.querySelectorAll('cr-toggle, [role="switch"]') : [];
+                    for (const t of toggles) {
+                        const aria = (t.getAttribute('aria-label') || '').toLowerCase();
+                        if (aria.includes('sync everything') || t.id === 'syncAll') {
+                            if (!t.checked && t.click) t.click();
+                        } else {
+                            const isChecked = t.checked || (t.getAttribute('aria-checked') === 'true');
+                            const disabled = t.disabled || (t.getAttribute('aria-disabled') === 'true');
+                            if (!isChecked && !disabled && t.click) {
+                                t.click();
+                            }
+                        }
+                    }
+                    const all = root.querySelectorAll ? root.querySelectorAll('*') : [];
+                    for (const c of all) {
+                        if (c.shadowRoot && selectSyncEverything(c.shadowRoot)) found = true;
+                    }
+                    return found;
+                }
+                return selectSyncEverything(document.body);
+            }"""
+            await page.evaluate(js_sync_all)
+            await asyncio.sleep(0.5)
+            await _click_element_by_text(page, ["Sync everything"], timeout_s=1.5)
         elif custom_categories:
             await _click_element_by_text(page, ["Customize sync"], timeout_s=3.0)
             await asyncio.sleep(0.5)
