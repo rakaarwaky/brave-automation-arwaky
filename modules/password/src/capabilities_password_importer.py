@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import csv
+import sqlite3
 from pathlib import Path
 
 from modules.shared.src.contract_password_protocol import IPasswordImporterProtocol
@@ -67,68 +68,88 @@ def import_password_csv(
     creds: dict[str, ProfileCreds] = {}
     skipped_rows = 0
 
-    with open(path, "r", newline="", encoding="utf-8-sig") as f:
-        reader = csv.reader(f)
-        try:
-            header = next(reader)
-        except StopIteration:
-            raise ConfigurationError(
-                f"Password CSV file is empty: {path}. Please provide a valid CSV file."
-            ) from None
-
-        normalized_header = [h.strip().lower() for h in header if h is not None]
-
-        url_idx: int | None = None
-        user_idx: int | None = None
-        pass_idx: int | None = None
-
-        for idx, col in enumerate(normalized_header):
-            if col in {"sites", "site", "url", "website", "origin", "hostname"}:
-                url_idx = idx
-            elif col in {"username", "user", "login", "account"}:
-                user_idx = idx
-            elif col in {"password", "pass"}:
-                pass_idx = idx
-
-        if user_idx is None or pass_idx is None or url_idx is None:
-            raise ConfigurationError(
-                f"Invalid CSV header: {header}. Expected format: username,password,sites[,note]"
-            )
-
-        for row_idx, row in enumerate(reader, start=2):
-            if not row or len(row) <= max(user_idx, pass_idx):
-                skipped_rows += 1
-                continue
-
-            username = row[user_idx].strip()
-            password = row[pass_idx].strip()
-            sites = row[url_idx].strip() if len(row) > url_idx else ""
-
-            if not username or not password:
-                logger.warning(
-                    "Skipping row with empty username or password in CSV",
-                    line=row_idx,
-                    username=username,
-                    file=str(path),
-                )
-                skipped_rows += 1
-                continue
-
-            if not sites:
-                sites = "https://accounts.google.com"
-
-            prof_name = username.split("@")[0].strip() if "@" in username else username
-
-            if prof_name in creds:
+    try:
+        with open(path, "r", newline="", encoding="utf-8-sig") as f:
+            reader = csv.reader(f)
+            try:
+                header = next(reader)
+            except StopIteration:
                 raise ConfigurationError(
-                    f"Duplicate entry name '{prof_name}' detected at line {row_idx} in CSV: {path}."
+                    f"Password CSV file is empty: {path}. Please provide a valid CSV file."
+                ) from None
+
+            normalized_header = [h.strip().lower() for h in header]
+
+            url_idx: int | None = None
+            user_idx: int | None = None
+            pass_idx: int | None = None
+
+            for idx, col in enumerate(normalized_header):
+                if col in {"sites", "site", "url", "website", "origin", "hostname"}:
+                    url_idx = idx
+                elif col in {"username", "user", "login", "account"}:
+                    user_idx = idx
+                elif col in {"password", "pass"}:
+                    pass_idx = idx
+
+            if user_idx is None or pass_idx is None or url_idx is None:
+                raise ConfigurationError(
+                    f"Invalid CSV header: {header}. Expected format: username,password,sites[,note]"
                 )
 
-            creds[prof_name] = ProfileCreds(
-                username=username,
-                password=password,
-                url=sites,
-            )
+            seen_usernames: set[str] = set()
+            for row_idx, row in enumerate(reader, start=2):
+                if not row or len(row) <= max(user_idx, pass_idx):
+                    skipped_rows += 1
+                    continue
+
+                username = row[user_idx].strip()
+                password = row[pass_idx].strip()
+                sites = row[url_idx].strip() if len(row) > url_idx else ""
+
+                if not username or not password:
+                    logger.warning(
+                        "Skipping row with empty username or password in CSV",
+                        line=row_idx,
+                        username=username,
+                        file=str(path),
+                    )
+                    skipped_rows += 1
+                    continue
+
+                if not sites:
+                    logger.warning(
+                        "URL is empty in CSV row, falling back to default.",
+                        line=row_idx,
+                        username=username,
+                        fallback_url="https://accounts.google.com",
+                    )
+                    sites = "https://accounts.google.com"
+
+                user_key = username.lower()
+                if user_key in seen_usernames:
+                    raise ConfigurationError(
+                        f"Duplicate entry name '{username}' detected at line {row_idx} in CSV: {path}."
+                    )
+                seen_usernames.add(user_key)
+
+                prof_name = username.split("@")[0].strip() if "@" in username else username
+                if prof_name in creds:
+                    prof_key = username
+                else:
+                    prof_key = prof_name
+
+                creds[prof_key] = ProfileCreds(
+                    username=username,
+                    password=password,
+                    url=sites,
+                )
+    except ConfigurationError:
+        raise
+    except (csv.Error, UnicodeDecodeError, OSError) as exc:
+        raise ConfigurationError(
+            f"Failed to read or parse password CSV file: {path}. Error: {exc}"
+        ) from exc
 
     creds = sort_credentials_by_site(creds)
 
@@ -159,7 +180,7 @@ def import_password_csv(
                         "Some profiles were locked by a running Brave instance (close Brave to sync them)",
                         locked_profiles=skipped,
                     )
-        except (OSError, RuntimeError, ValueError) as exc:
+        except (sqlite3.Error, OSError, RuntimeError, ValueError) as exc:
             logger.warning("Could not synchronize passwords to profiles", error=str(exc))
 
     return creds

@@ -6,6 +6,7 @@ from pathlib import Path
 
 from modules.shared.src.contract_password_protocol import IPasswordListerProtocol
 from modules.shared.src.taxonomy_common_vo import ProfileCreds
+from modules.shared.src.utility_common_logger import logger
 from modules.shared.src.utility_profile_credential import (
     load_profile_credentials_from_csv,
     parse_profile_credentials,
@@ -27,7 +28,9 @@ class PasswordLister(IPasswordListerProtocol):
         csv_file = Path(target_csv).expanduser()
         if csv_file.is_file():
             return load_profile_credentials_from_csv(csv_file)
-        if not csv_path:
+        if csv_path:
+            logger.warning("Specified credential CSV file not found", path=str(csv_file))
+        else:
             alt_file = Path("profile.csv").expanduser()
             if alt_file.is_file():
                 return load_profile_credentials_from_csv(alt_file)
@@ -35,3 +38,11 @@ class PasswordLister(IPasswordListerProtocol):
 
     def __repr__(self) -> str:
         return "PasswordLister()"
+
+
+def list_credentials(
+    csv_path: Path | str | None = None,
+    environ: Mapping[str, str] | None = None,
+) -> dict[str, ProfileCreds]:
+    """Load configured credentials from CSV or environment."""
+    return PasswordLister().list_credentials(csv_path=csv_path, environ=environ)

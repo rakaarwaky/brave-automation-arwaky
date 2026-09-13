@@ -72,6 +72,12 @@ def _resolve_url(raw_url: str | None, profile_name: str) -> str:
             provided_url=cleaned,
             fallback_url=_DEFAULT_URL,
         )
+    else:
+        logger.warning(
+            "URL is empty, falling back to default.",
+            profile=profile_name,
+            fallback_url=_DEFAULT_URL,
+        )
     return _DEFAULT_URL
 
 
@@ -119,8 +125,15 @@ def _extract_browser_logins(user_data_dir: Path | None = None) -> list[tuple[str
     if not base.is_dir():
         return []
 
+    try:
+        enc_key = get_brave_encryption_key()
+    except (RuntimeError, OSError, ValueError, TypeError) as exc:
+        logger.warning(
+            "Failed to retrieve Brave encryption key, skipping browser login extraction",
+            error=str(exc),
+        )
+        return []
 
-    enc_key = get_brave_encryption_key()
     profiles = get_existing_brave_profiles(base)
     extracted: list[tuple[str, str, str]] = []
     seen: set[tuple[str, str]] = set()
@@ -130,24 +143,23 @@ def _extract_browser_logins(user_data_dir: Path | None = None) -> list[tuple[str
         if not db_path.is_file():
             continue
         try:
-            conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
-            cur = conn.cursor()
-            cur.execute(
-                "SELECT origin_url, username_value, password_value FROM logins WHERE username_value != ''"
-            )
-            for origin_url, username, enc_password in cur.fetchall():
-                pair = (username, origin_url)
-                if pair in seen:
-                    continue
-                try:
-                    plain_password = decrypt_brave_password(enc_password, enc_key)
-                except (ValueError, TypeError, OSError) as exc:
-                    logger.debug("Failed decrypting password", error=str(exc))
-                    continue
-                if plain_password:
-                    seen.add(pair)
-                    extracted.append((username, plain_password, origin_url))
-            conn.close()
+            with contextlib.closing(sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)) as conn:
+                cur = conn.cursor()
+                cur.execute(
+                    "SELECT origin_url, username_value, password_value FROM logins WHERE username_value != ''"
+                )
+                for origin_url, username, enc_password in cur.fetchall():
+                    pair = (username, origin_url)
+                    if pair in seen:
+                        continue
+                    try:
+                        plain_password = decrypt_brave_password(enc_password, enc_key)
+                    except (ValueError, TypeError, OSError) as exc:
+                        logger.debug("Failed decrypting password", error=str(exc))
+                        continue
+                    if plain_password:
+                        seen.add(pair)
+                        extracted.append((username, plain_password, origin_url))
         except (sqlite3.Error, OSError) as exc:
             logger.debug("Failed reading profile for export", profile=p_name, error=str(exc))
 
@@ -207,9 +219,15 @@ def export_password_csvs(
         sources.append(target_file)
 
     for src in sources:
-        with contextlib.suppress(Exception):
+        try:
             for c in load_profile_credentials_from_csv(src).values():
                 add_entry(c.get("username", ""), c.get("password", ""), c.get("url", ""))
+        except (csv.Error, UnicodeDecodeError, OSError, ConfigurationError) as exc:
+            logger.warning(
+                "Could not load credentials from source file during export",
+                source=str(src),
+                error=str(exc),
+            )
 
     # 4. Merge creds jika diberikan langsung (misal dari input pemanggil)
     if creds:

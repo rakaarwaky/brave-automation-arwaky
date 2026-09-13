@@ -48,7 +48,13 @@ def reset_all_passwords(
         if child.is_dir() and (child / "Login Data").is_file() and child.name not in profile_names:
             profile_names.append(child.name)
 
-    profile_dirs = [base / ProfileDirectory(name).value for name in profile_names]
+    profile_dirs: list[Path] = []
+    for name in profile_names:
+        try:
+            dir_name = ProfileDirectory(name).value
+        except (ValueError, TypeError):
+            dir_name = name
+        profile_dirs.append(base / dir_name)
     results = reset_profile_logins(profile_dirs)
 
     total_deleted = sum(results.values())

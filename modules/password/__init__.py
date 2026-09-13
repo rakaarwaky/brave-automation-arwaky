@@ -19,6 +19,7 @@ sys.modules["modules.password.src.resetter"] = resetter
 from .src import (
     export_password_csvs,
     import_password_csv,
+    list_credentials,
     reset_all_passwords,
 )
 
@@ -27,6 +28,7 @@ __all__ = [
     "exporter",
     "import_password_csv",
     "importer",
+    "list_credentials",
     "lister",
     "reset_all_passwords",
     "resetter",
