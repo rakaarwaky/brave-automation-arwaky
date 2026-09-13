@@ -22,6 +22,7 @@ _STANDARD_BROWSER_FLAGS: Final[list[str]] = [
     "--no-first-run",
     "--no-default-browser-check",
     "--disable-blink-features=AutomationControlled",
+    "--lang=en-US",
 ]
 
 
