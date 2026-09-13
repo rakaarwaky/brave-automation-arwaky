@@ -43,9 +43,11 @@ class TestCLICommands:
     def test_cli_profile_list(self, tmp_path: Path) -> None:
         user_data = tmp_path / "user_data"
         user_data.mkdir()
-        with patch.dict(os.environ, {"BAA_BRAVE_USER_DATA_DIR": str(user_data)}):
-            with patch("sys.argv", ["baa", "profile", "list"]):
-                main()
+        with (
+            patch.dict(os.environ, {"BAA_BRAVE_USER_DATA_DIR": str(user_data)}),
+            patch("sys.argv", ["baa", "profile", "list"]),
+        ):
+            main()
 
     def test_cli_profile_ensure_dry_run(self, tmp_path: Path) -> None:
         user_data = tmp_path / "user_data"
@@ -87,41 +89,53 @@ class TestCLICommands:
     def test_cli_list_flag(self, tmp_path: Path) -> None:
         user_data = tmp_path / "user_data"
         user_data.mkdir()
-        with patch.dict(os.environ, {"BAA_BRAVE_USER_DATA_DIR": str(user_data)}):
-            with patch("sys.argv", ["baa", "--list"]):
-                main()
+        with (
+            patch.dict(os.environ, {"BAA_BRAVE_USER_DATA_DIR": str(user_data)}),
+            patch("sys.argv", ["baa", "--list"]),
+        ):
+            main()
 
     def test_cli_google_login(self, tmp_path: Path) -> None:
         csv_file = tmp_path / "profile.csv"
         csv_file.write_text("no,profile,username,password\n1,prof1,u1@gmail.com,p1\n")
-        with patch("modules.google.login_all_profiles_from_csv", return_value=[{"profile": "prof1", "status": "success", "message": "OK"}]):
-            with patch("sys.argv", ["baa", "google", "login", "--csv", str(csv_file), "--profile", "prof1"]):
-                main()
+        with (
+            patch("modules.google.login_all_profiles_from_csv", return_value=[{"profile": "prof1", "status": "success", "message": "OK"}]),
+            patch("sys.argv", ["baa", "google", "login", "--csv", str(csv_file), "--profile", "prof1"]),
+        ):
+            main()
 
     def test_cli_google_logout(self) -> None:
-        with patch("modules.google.logout_profile", return_value={"profile": "prof1", "status": "success", "message": "OK"}):
-            with patch("sys.argv", ["baa", "google", "logout", "--profile", "prof1"]):
-                main()
+        with (
+            patch("modules.google.logout_profile", return_value={"profile": "prof1", "status": "success", "message": "OK"}),
+            patch("sys.argv", ["baa", "google", "logout", "--profile", "prof1"]),
+        ):
+            main()
 
     def test_cli_google_session_list(self) -> None:
         fake_sessions = [
             {"profile": "p1", "cookie_count": 5, "path": "/fake/p1_cookies.json"}
         ]
-        with patch("modules.google.list_saved_sessions", return_value=fake_sessions):
-            with patch("sys.argv", ["baa", "google", "session", "list"]):
-                main()
+        with (
+            patch("modules.google.list_saved_sessions", return_value=fake_sessions),
+            patch("sys.argv", ["baa", "google", "session", "list"]),
+        ):
+            main()
 
     def test_cli_google_session_clear(self) -> None:
-        with patch("modules.google.clear_session_cookies", return_value=True):
-            with patch("sys.argv", ["baa", "google", "session", "clear", "--profile", "p1"]):
-                main()
+        with (
+            patch("modules.google.clear_session_cookies", return_value=True),
+            patch("sys.argv", ["baa", "google", "session", "clear", "--profile", "p1"]),
+        ):
+            main()
 
     def test_cli_profile_list_browser(self, tmp_path: Path) -> None:
         user_data = tmp_path / "chrome_user_data"
         user_data.mkdir()
-        with patch("modules.cli.src.main.browser_user_data_dir", return_value=user_data):
-            with patch("sys.argv", ["baa", "profile", "list", "--browser", "chrome"]):
-                main()
+        with (
+            patch("modules.cli.src.main.browser_user_data_dir", return_value=user_data),
+            patch("sys.argv", ["baa", "profile", "list", "--browser", "chrome"]),
+        ):
+            main()
 
     def test_cli_password_import(self, tmp_path: Path) -> None:
         csv_file = tmp_path / "passwords.csv"
@@ -134,18 +148,22 @@ class TestCLICommands:
         user_data.mkdir()
         csv_file = tmp_path / "profile.csv"
         csv_file.write_text("no,profile,username,password\n1,p1,u1@gmail.com,secret1\n")
-        with patch.dict(os.environ, {"BAA_BRAVE_USER_DATA_DIR": str(user_data)}):
-            with patch("sys.argv", ["baa", "profile", "list", "--csv", str(csv_file)]):
-                main()
+        with (
+            patch.dict(os.environ, {"BAA_BRAVE_USER_DATA_DIR": str(user_data)}),
+            patch("sys.argv", ["baa", "profile", "list", "--csv", str(csv_file)]),
+        ):
+            main()
 
     def test_cli_profile_ensure_with_csv(self, tmp_path: Path) -> None:
         user_data = tmp_path / "user_data"
         user_data.mkdir()
         csv_file = tmp_path / "profile.csv"
         csv_file.write_text("no,profile,username,password\n1,p1,u1@gmail.com,secret1\n")
-        with patch.dict(os.environ, {"BAA_BRAVE_USER_DATA_DIR": str(user_data)}):
-            with patch("sys.argv", ["baa", "profile", "ensure", "--csv", str(csv_file), "--dry-run"]):
-                main()
+        with (
+            patch.dict(os.environ, {"BAA_BRAVE_USER_DATA_DIR": str(user_data)}),
+            patch("sys.argv", ["baa", "profile", "ensure", "--csv", str(csv_file), "--dry-run"]),
+        ):
+            main()
 
     def test_cli_password_generate_with_csv(self, tmp_path: Path) -> None:
         csv_file = tmp_path / "profile.csv"
@@ -194,13 +212,12 @@ class TestCLICommands:
     def test_cli_interactive_profile_menu(self, tmp_path: Path) -> None:
         user_data = tmp_path / "user_data"
         user_data.mkdir()
-        with patch.dict(os.environ, {"BAA_BRAVE_USER_DATA_DIR": str(user_data)}):
-            # 1: Profile Menu -> 1: List Profiles -> default csv -> default browser -> enter pause -> 0: Back -> 0: Exit
-            with patch("sys.argv", ["baa", "interactive"]), patch(
-                "builtins.input",
-                side_effect=["1", "1", "", "", "", "0", "0"],
-            ):
-                main()
+        with (
+            patch.dict(os.environ, {"BAA_BRAVE_USER_DATA_DIR": str(user_data)}),
+            patch("sys.argv", ["baa", "interactive"]),
+            patch("builtins.input", side_effect=["1", "1", "", "", "", "0", "0"]),
+        ):
+            main()
 
     def test_build_cli_parser(self) -> None:
         from modules.cli.src.surface_cli_parser import build_cli_parser

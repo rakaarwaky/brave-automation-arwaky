@@ -12,12 +12,14 @@ from modules.profile.src.capabilities_profile_exporter import ProfileExporter
 from modules.profile.src.capabilities_profile_importer import ProfileImporter
 from modules.profile.src.capabilities_profile_lister import ProfileLister
 from modules.profile.src.capabilities_profile_reset import ProfileResetter
+from modules.profile.src.capabilities_profile_sync import ProfileSyncAutomation
 from modules.shared.src.contract_profile_aggregate import IProfileAggregate
 from modules.shared.src.contract_profile_protocol import (
     IProfileExporterProtocol,
     IProfileImporterProtocol,
     IProfileListerProtocol,
     IProfileResetterProtocol,
+    IProfileSyncProtocol,
 )
 
 
@@ -54,6 +56,17 @@ class TestProfileContract:
         assert hasattr(resetter, "reset_profiles")
         assert callable(resetter.reset_profiles)
 
+    def test_profile_syncer_implements_protocol(self) -> None:
+        assert issubclass(ProfileSyncAutomation, IProfileSyncProtocol)
+        syncer = ProfileSyncAutomation()
+        assert isinstance(syncer, IProfileSyncProtocol)
+        assert hasattr(syncer, "get_or_create_sync_code")
+        assert hasattr(syncer, "join_sync_chain")
+        assert hasattr(syncer, "get_sync_status")
+        assert callable(syncer.get_or_create_sync_code)
+        assert callable(syncer.join_sync_chain)
+        assert callable(syncer.get_sync_status)
+
     def test_profile_orchestrator_implements_aggregate(self) -> None:
         assert issubclass(ProfileOrchestrator, IProfileAggregate)
         orchestrator = ProfileOrchestrator(
@@ -61,6 +74,7 @@ class TestProfileContract:
             importer=ProfileImporter(),
             exporter=ProfileExporter(),
             resetter=ProfileResetter(),
+            syncer=ProfileSyncAutomation(),
         )
         assert isinstance(orchestrator, IProfileAggregate)
         assert hasattr(orchestrator, "list_profiles")
@@ -83,6 +97,8 @@ class TestProfileContract:
         assert not inspect.isabstract(ProfileImporter)
         assert not inspect.isabstract(ProfileExporter)
         assert not inspect.isabstract(ProfileResetter)
+        assert not inspect.isabstract(ProfileSyncAutomation)
         assert not inspect.isabstract(ProfileOrchestrator)
+
 
 

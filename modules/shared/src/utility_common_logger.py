@@ -53,10 +53,6 @@ def _redact_sensitive_data(
     return event_dict
 
 
-class _BaaConsoleHandler(logging.StreamHandler):
-    _baa_owned: bool = True
-
-
 def _create_lazy_file_handler(formatter: logging.Formatter) -> logging.Handler:
     """Create a file handler that opens its target on first emit, resolving path late."""
 
@@ -177,6 +173,9 @@ def setup_logger(name: str = "baa") -> Any:
             root_logger.removeHandler(handler)
 
     # Console handler
+    class _BaaConsoleHandler(logging.StreamHandler):
+        _baa_owned: bool = True
+
     console_handler = _BaaConsoleHandler(sys.stdout)
     console_handler.setFormatter(console_formatter)
     root_logger.addHandler(console_handler)

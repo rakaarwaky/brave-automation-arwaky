@@ -71,7 +71,7 @@ class IProfileAggregate(ABC):
         ...
 
     @abstractmethod
-    async def sync_profiles(
+    def sync_profiles(
         self,
         source_profile: str | None = None,
         target_profiles: list[str] | None = None,
@@ -85,7 +85,7 @@ class IProfileAggregate(ABC):
         ...
 
     @abstractmethod
-    async def get_sync_code(
+    def get_sync_code(
         self,
         profile: str = "Default",
         headless: bool = False,

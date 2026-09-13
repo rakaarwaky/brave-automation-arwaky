@@ -25,6 +25,10 @@ class ProfileContainer:
     """DI container wiring profile capabilities and agent orchestrator."""
 
     def __init__(self, browser_aggregate: IBrowserAggregate | None = None) -> None:
+        if browser_aggregate is None:
+            from modules.browser.src.root_browser_container import BrowserContainer
+
+            browser_aggregate = BrowserContainer().get_orchestrator()
         self.lister: IProfileListerProtocol = ProfileLister()
         self.importer: IProfileImporterProtocol = ProfileImporter()
         self.exporter: IProfileExporterProtocol = ProfileExporter()

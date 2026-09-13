@@ -104,7 +104,7 @@ def _get_key_from_system_dbus() -> bytes | None:
         )
         if res.returncode == 0 and res.stdout:
             return res.stdout
-    except Exception as exc:
+    except (subprocess.SubprocessError, OSError, TimeoutError) as exc:
         _log.debug("System dbus query failed: %s", exc)
     return None
 
@@ -129,7 +129,7 @@ def get_brave_encryption_key() -> bytes:
             raw_key = bytes(secret_tuple[2])
             if raw_key:
                 return hashlib.pbkdf2_hmac("sha1", raw_key, _SALT, 1, 16)
-    except Exception as exc:
+    except (ImportError, OSError, RuntimeError, AttributeError, KeyError) as exc:
         _log.debug("Direct dbus secret retrieval failed: %s", exc)
 
     # 2. Attempt retrieval via system python if virtualenv lacks dbus
@@ -259,7 +259,7 @@ def sync_credentials_to_profile_logins(
         except sqlite3.OperationalError as exc:
             if "locked" in str(exc).lower():
                 _log.debug("Database locked for profile %s: %s", p_dir.name, exc)
-        except Exception as exc:
+        except (sqlite3.Error, OSError, ValueError) as exc:
             _log.debug("Sync failed for profile %s: %s", p_dir.name, exc)
 
     return updated_profiles
@@ -287,11 +287,11 @@ def reset_profile_logins(profile_dirs: list[Path]) -> dict[str, int]:
                         cur.execute("DELETE FROM logins")
                         conn.commit()
                         total_deleted += count
-                        with contextlib.suppress(Exception):
+                        with contextlib.suppress(sqlite3.Error, OSError):
                             conn.execute("VACUUM")
                 finally:
                     conn.close()
-            except Exception as exc:
+            except (sqlite3.Error, OSError) as exc:
                 _log.debug("Reset failed for db %s: %s", db_file, exc)
         results[p_dir.name] = total_deleted
     return results

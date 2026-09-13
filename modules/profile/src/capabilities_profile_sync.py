@@ -308,3 +308,4 @@ async def _get_sync_status_impl(page: Any, timeout_ms: int) -> dict[str, Any]:
         "is_enrolled": bool(is_enrolled),
         "status": "active" if is_enrolled else "not_configured",
     }
+

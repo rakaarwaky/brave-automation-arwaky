@@ -88,7 +88,7 @@ class CliInteractiveWizard:
             code = getattr(exc, "code", None)
             hint = getattr(exc, "hint", None)
             logger.error("Action failed", error=str(exc), code=code, hint=hint)
-        except Exception as exc:
+        except (OSError, RuntimeError, ValueError, TypeError, KeyError, AttributeError) as exc:
             logger.error(f"Unexpected error: {exc}")
         self._pause()
 

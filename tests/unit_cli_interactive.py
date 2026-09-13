@@ -40,16 +40,14 @@ class TestCliInteractiveWizardPrompts:
     def test_prompt_eof_raises_menu_exit(self) -> None:
         surface = MagicMock()
         wizard = CliInteractiveWizard(surface)
-        with patch("builtins.input", side_effect=EOFError):
-            with pytest.raises(_MenuExit):
-                wizard._prompt("Enter value")
+        with patch("builtins.input", side_effect=EOFError), pytest.raises(_MenuExit):
+            wizard._prompt("Enter value")
 
     def test_prompt_keyboard_interrupt_raises_menu_exit(self) -> None:
         surface = MagicMock()
         wizard = CliInteractiveWizard(surface)
-        with patch("builtins.input", side_effect=KeyboardInterrupt):
-            with pytest.raises(_MenuExit):
-                wizard._prompt("Enter value")
+        with patch("builtins.input", side_effect=KeyboardInterrupt), pytest.raises(_MenuExit):
+            wizard._prompt("Enter value")
 
     @pytest.mark.parametrize(
         ("raw_input", "default", "expected"),
@@ -78,9 +76,8 @@ class TestCliInteractiveWizardPrompts:
     def test_prompt_bool_interrupt_raises_menu_exit(self) -> None:
         surface = MagicMock()
         wizard = CliInteractiveWizard(surface)
-        with patch("builtins.input", side_effect=KeyboardInterrupt):
-            with pytest.raises(_MenuExit):
-                wizard._prompt_bool("Confirm")
+        with patch("builtins.input", side_effect=KeyboardInterrupt), pytest.raises(_MenuExit):
+            wizard._prompt_bool("Confirm")
 
     def test_prompt_browser_valid(self) -> None:
         surface = MagicMock()

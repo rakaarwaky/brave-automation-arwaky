@@ -517,7 +517,7 @@ def main(
         sys.exit(1)
     except KeyboardInterrupt:
         sys.exit(130)
-    except Exception as exc:
+    except (OSError, RuntimeError, ValueError, TypeError, KeyError, AttributeError) as exc:
         logger.error(f"Unexpected fatal error: {exc}")
         if os.environ.get("BAA_LOG_LEVEL", "").upper() == "DEBUG":
             traceback.print_exc()

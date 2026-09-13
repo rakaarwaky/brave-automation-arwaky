@@ -136,9 +136,7 @@ class ProfileOrchestrator(IProfileAggregate):
             if self._syncer is None:
                 raise ConfigurationError("Profile syncer capability not configured on ProfileOrchestrator.")
             if self._browser is None:
-                from modules.browser.src.root_browser_container import BrowserContainer
-
-                self._browser = BrowserContainer().get_orchestrator()
+                raise ConfigurationError("Browser aggregate not configured on ProfileOrchestrator.")
 
             dir_name = resolve_profile_dir(profile)
             async with self._browser.open_session(
@@ -173,9 +171,7 @@ class ProfileOrchestrator(IProfileAggregate):
             if self._syncer is None:
                 raise ConfigurationError("Profile syncer capability not configured on ProfileOrchestrator.")
             if self._browser is None:
-                from modules.browser.src.root_browser_container import BrowserContainer
-
-                self._browser = BrowserContainer().get_orchestrator()
+                raise ConfigurationError("Browser aggregate not configured on ProfileOrchestrator.")
 
             discovered = self._lister.discover_profiles()
             all_dirs = list(discovered.keys())
