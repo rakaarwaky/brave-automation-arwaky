@@ -121,6 +121,25 @@ async def _navigate_to_sync_page(page: Any, timeout_ms: int) -> None:
     except Exception:
         pass
 
+    # Ensure setup subpage is opened if landing on manage-devices page
+    try:
+        js_open_subpage = """() => {
+            const pageEl = document.querySelector('settings-ui')?.shadowRoot
+                ?.querySelector('settings-main')?.shadowRoot
+                ?.querySelector('settings-brave-sync-page-index')?.shadowRoot
+                ?.querySelector('settings-brave-sync-manage-devices-page');
+            const row = pageEl?.shadowRoot?.querySelector('#brave-sync-setup');
+            if (row) {
+                row.click();
+                return true;
+            }
+            return false;
+        }"""
+        await page.evaluate(js_open_subpage)
+        await asyncio.sleep(0.8)
+    except Exception:
+        pass
+
 
 async def _wait_for_sync_ui(page: Any, timeout_s: float = 8.0) -> bool:
     """Wait for Brave Sync WebUI elements to be rendered across shadow DOM."""
@@ -170,10 +189,11 @@ async def _click_element_by_text(page: Any, texts: list[str], timeout_s: float =
                 js_click = """(targetText) => {
                     function clickElement(root) {
                         if (!root) return false;
-                        const els = root.querySelectorAll ? root.querySelectorAll('cr-button, button, a, div[role="button"], div, span') : [];
+                        const els = root.querySelectorAll ? root.querySelectorAll('cr-button, button, a, div[role="button"], cr-link-row') : [];
                         for (const el of els) {
-                            const t = (el.textContent || '').trim().toLowerCase();
-                            if (t === targetText.toLowerCase() || t.includes(targetText.toLowerCase())) {
+                            const tag = el.tagName.toLowerCase();
+                            const t = (el.innerText || el.textContent || '').trim().toLowerCase();
+                            if (t === targetText.toLowerCase() || (t.includes(targetText.toLowerCase()) && (tag === 'cr-button' || tag === 'button'))) {
                                 const isVis = (el.offsetParent !== null) || (el.getBoundingClientRect && el.getBoundingClientRect().width > 0);
                                 if (el.click && isVis) {
                                     el.click();
@@ -223,7 +243,28 @@ async def _get_or_create_sync_code_impl(page: Any, timeout_ms: int) -> str:
     await _wait_for_sync_ui(page, timeout_s=6.0)
 
     # 1. Check if profile is already enrolled in a sync chain
-    clicked_view = await _click_element_by_text(page, ["View Sync Code", "View sync code"], timeout_s=3.0)
+    js_click_view = """() => {
+        function clickView(root) {
+            if (!root) return false;
+            const btns = root.querySelectorAll ? root.querySelectorAll('cr-button, button') : [];
+            for (const b of btns) {
+                const txt = (b.innerText || b.textContent || '').trim();
+                if (txt === 'View Sync Code' || txt.includes('View Sync Code')) {
+                    b.click();
+                    return true;
+                }
+            }
+            const all = root.querySelectorAll ? root.querySelectorAll('*') : [];
+            for (const c of all) {
+                if (c.shadowRoot && clickView(c.shadowRoot)) return true;
+            }
+            return false;
+        }
+        return clickView(document.body);
+    }"""
+    clicked_view = await page.evaluate(js_click_view)
+    if not clicked_view:
+        clicked_view = await _click_element_by_text(page, ["View Sync Code", "View sync code"], timeout_s=3.0)
     if not clicked_view:
         clicked_view = await _click_element_by_selector(page, ["#viewSyncCode", "cr-button:has-text('View')"])
 
@@ -284,49 +325,74 @@ async def _extract_sync_code_from_modal(page: Any, timeout_s: float = 8.0) -> st
 
     start = asyncio.get_event_loop().time()
 
-    FORBIDDEN_WORDS = {
-        "get", "started", "appearance", "content", "shields", "privacy", "security",
-        "leo", "sync", "search", "engine", "extensions", "autofill", "passwords",
-        "languages", "downloads", "accessibility", "system", "reset", "settings",
-        "about", "brave", "cancel", "confirm", "done", "close", "computer", "phone",
-        "tablet", "device", "devices", "view", "manage", "code", "words", "chain",
-    }
-
     def _validate_sync_code(text: str | None) -> str:
         if not text:
             return ""
         clean = re.sub(r"\b\d+[\.:\)]?\s*", " ", text).strip().lower()
-        words = [w for w in clean.split() if w.isalpha() and len(w) >= 3]
+        words = [w for w in clean.split() if w.isalpha()]
         if len(words) not in (24, 25):
             return ""
-        for w in words:
-            if w in FORBIDDEN_WORDS:
-                return ""
+        # Only reject if it has obvious non-mnemonic navigation pollution
+        if any(w in words for w in ("bravesoftware", "chromewebdata", "settingspageindex")):
+            return ""
         return " ".join(words)
 
     while asyncio.get_event_loop().time() - start < timeout_s:
-        # 1. Primary Method: Inspect textarea.sync-code-text directly across all shadow roots
+        # 1. Primary Method: Inspect sync code dialog (.sync-code-widget or textarea.sync-code-text) across shadow roots
         try:
-            js_textarea = """() => {
-                function findSyncTextarea(root) {
+            js_code = """async () => {
+                function findCd(root) {
                     if (!root) return null;
-                    const ta = root.querySelector ? root.querySelector('textarea.sync-code-text, textarea') : null;
-                    if (ta && ta.value && ta.value.trim().split(/\\s+/).length >= 20) {
-                        return ta.value.trim();
+                    const d = root.querySelector ? root.querySelector('settings-brave-sync-code-dialog') : null;
+                    if (d) return d;
+                    const all = root.querySelectorAll ? root.querySelectorAll('*') : [];
+                    for (const c of all) {
+                        if (c.shadowRoot) {
+                            const res = findCd(c.shadowRoot);
+                            if (res) return res;
+                        }
+                    }
+                    return null;
+                }
+                const cd = findCd(document.body);
+                if (cd && cd.syncBrowserProxy_ && typeof cd.syncBrowserProxy_.getSyncCode === 'function') {
+                    try {
+                        const code = await cd.syncBrowserProxy_.getSyncCode();
+                        if (code && code.trim().split(/\\s+/).length >= 20) return code.trim();
+                    } catch (e) {}
+                }
+
+                function findCodeInDialog(root) {
+                    if (!root) return null;
+                    const dlg = root.querySelector ? root.querySelector('settings-brave-sync-code-dialog, cr-dialog') : null;
+                    if (dlg) {
+                        const targetRoot = dlg.shadowRoot || dlg;
+                        const widget = targetRoot.querySelector ? targetRoot.querySelector('.sync-code-widget') : null;
+                        if (widget) {
+                            const clone = widget.cloneNode(true);
+                            const footer = clone.querySelector('.sync-code-footer');
+                            if (footer) footer.remove();
+                            const txt = (clone.innerText || clone.textContent || '').trim();
+                            if (txt.split(/\\s+/).length >= 20) return txt;
+                        }
+                        const ta = targetRoot.querySelector ? targetRoot.querySelector('textarea.sync-code-text, textarea') : null;
+                        if (ta && ta.value && ta.value.trim().split(/\\s+/).length >= 20) {
+                            return ta.value.trim();
+                        }
                     }
                     const all = root.querySelectorAll ? root.querySelectorAll('*') : [];
                     for (const c of all) {
                         if (c.shadowRoot) {
-                            const found = findSyncTextarea(c.shadowRoot);
+                            const found = findCodeInDialog(c.shadowRoot);
                             if (found) return found;
                         }
                     }
                     return null;
                 }
-                return findSyncTextarea(document.body);
+                return findCodeInDialog(document.body);
             }"""
-            ta_val = await page.evaluate(js_textarea)
-            val = _validate_sync_code(ta_val)
+            extracted_text = await page.evaluate(js_code)
+            val = _validate_sync_code(extracted_text)
             if val:
                 return val
         except Exception:
@@ -401,38 +467,70 @@ async def _join_sync_chain_impl(
 
     await asyncio.sleep(1.5)
 
-    # 3. Enter sync code into textarea.sync-code-text
+    # 3. Focus textarea and enter sync code using keyboard insert
     logger.info("Filling 24-word sync code into input field...")
-    js_fill = """(code) => {
-        function fillCode(root) {
-            if (!root) return false;
+    js_focus = """() => {
+        function findTa(root) {
+            if (!root) return null;
             const ta = root.querySelector ? root.querySelector('textarea.sync-code-text, textarea') : null;
-            if (ta) {
-                ta.value = code;
-                ta.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
-                ta.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
-                return true;
-            }
+            if (ta) return ta;
             const all = root.querySelectorAll ? root.querySelectorAll('*') : [];
             for (const c of all) {
-                if (c.shadowRoot && fillCode(c.shadowRoot)) return true;
+                if (c.shadowRoot) {
+                    const r = findTa(c.shadowRoot);
+                    if (r) return r;
+                }
             }
-            return false;
+            return null;
         }
-        return fillCode(document.body);
+        const ta = findTa(document.body);
+        if (ta) {
+            ta.focus();
+            return true;
+        }
+        return false;
     }"""
-    filled = await page.evaluate(js_fill, sync_code.strip())
-    if not filled:
+    focused = await page.evaluate(js_focus)
+    if not focused:
         raise BraveAutomationError("Could not locate sync code input field on Brave Sync setup page.")
 
+    # Use keyboard to insert text so Chromium/Polymer registers the input event natively
+    insert_res = page.keyboard.insert_text(sync_code.strip())
+    if asyncio.iscoroutine(insert_res) or hasattr(insert_res, "__await__"):
+        await insert_res
     await asyncio.sleep(1.0)
 
     # 4. Confirm join
     logger.info("Submitting Sync Chain code...")
-    js_confirm = """() => {
-        function clickConfirm(root) {
-            if (!root) return false;
-            const btns = root.querySelectorAll ? root.querySelectorAll('cr-button, button') : [];
+    js_confirm = """async (code) => {
+        function findCodeDialog(root) {
+            if (!root) return null;
+            const d = root.querySelector ? root.querySelector('settings-brave-sync-code-dialog') : null;
+            if (d) return d;
+            const all = root.querySelectorAll ? root.querySelectorAll('*') : [];
+            for (const c of all) {
+                if (c.shadowRoot) {
+                    const res = findCodeDialog(c.shadowRoot);
+                    if (res) return res;
+                }
+            }
+            return null;
+        }
+        const cd = findCodeDialog(document.body);
+        if (cd) {
+            if (cd.syncBrowserProxy_ && typeof cd.syncBrowserProxy_.setSyncCode === 'function') {
+                try {
+                    await cd.syncBrowserProxy_.setSyncCode(code);
+                    return true;
+                } catch (e) {}
+            }
+            if (typeof cd.handleDone_ === 'function') {
+                try {
+                    cd.handleDone_();
+                    return true;
+                } catch (e) {}
+            }
+            const btns = cd.shadowRoot.querySelectorAll ? cd.shadowRoot.querySelectorAll('cr-button, button') : [];
             for (const b of btns) {
                 const txt = (b.innerText || b.textContent || '').trim();
                 if (txt === 'Confirm' || txt.includes('Confirm')) {
@@ -440,29 +538,71 @@ async def _join_sync_chain_impl(
                     return true;
                 }
             }
-            const all = root.querySelectorAll ? root.querySelectorAll('*') : [];
-            for (const c of all) {
-                if (c.shadowRoot && clickConfirm(c.shadowRoot)) return true;
-            }
-            return false;
         }
-        return clickConfirm(document.body);
+        return false;
     }"""
-    clicked_confirm = await page.evaluate(js_confirm)
+    clicked_confirm = await page.evaluate(js_confirm, sync_code.strip())
     if not clicked_confirm:
         clicked_confirm = await _click_element_by_text(
             page, ["Confirm", "Confirm sync code", "Confirm Code"], timeout_s=3.0
         )
 
-    await asyncio.sleep(2.0)
+    await asyncio.sleep(2.5)
 
-    # 5. Handle security warning dialog if present ("Warning: this will share your Brave data...")
+    # 5. Handle security warning dialog if present
+    js_confirm_sec = """() => {
+        function findConfirmDialog(root) {
+            if (!root) return null;
+            const d = root.querySelectorAll ? root.querySelectorAll('cr-dialog') : [];
+            for (const dlg of d) {
+                if (dlg.open) {
+                    const btns = dlg.querySelectorAll('cr-button, button');
+                    for (const b of btns) {
+                        const t = (b.innerText || b.textContent || '').trim();
+                        if (t === 'Confirm' || t === 'OK' || t === 'Proceed' || t === 'Yes') {
+                            b.click();
+                            return true;
+                        }
+                    }
+                }
+            }
+            const all = root.querySelectorAll ? root.querySelectorAll('*') : [];
+            for (const c of all) {
+                if (c.shadowRoot && findConfirmDialog(c.shadowRoot)) return true;
+            }
+            return false;
+        }
+        return findConfirmDialog(document.body);
+    }"""
     try:
-        await _click_element_by_text(page, ["Confirm", "Proceed", "Yes", "OK", "I understand"], timeout_s=3.0)
+        await page.evaluate(js_confirm_sec)
     except Exception:
         pass
 
-    await asyncio.sleep(2.0)
+    await asyncio.sleep(1.0)
+
+    # Wait for sync setup to process and code dialog to dismiss
+    start_wait = asyncio.get_event_loop().time()
+    while asyncio.get_event_loop().time() - start_wait < 8.0:
+        is_done = await page.evaluate("""() => {
+            function findDialog(root) {
+                if (!root) return null;
+                const d = root.querySelector ? root.querySelector('settings-brave-sync-code-dialog') : null;
+                if (d) return d;
+                const all = root.querySelectorAll ? root.querySelectorAll('*') : [];
+                for (const c of all) {
+                    if (c.shadowRoot) {
+                        const res = findDialog(c.shadowRoot);
+                        if (res) return res;
+                    }
+                }
+                return null;
+            }
+            return !findDialog(document.body);
+        }""")
+        if is_done:
+            break
+        await asyncio.sleep(0.5)
 
     # 6. Configure sync preferences
     await _configure_sync_preferences(page, sync_everything, custom_categories)
@@ -507,7 +647,7 @@ async def _get_sync_status_impl(page: Any, timeout_ms: int) -> dict[str, Any]:
         return {"is_enrolled": False, "status": "unknown"}
 
     try:
-        js_status = """() => {
+        js_status = """async () => {
             function findElements(root, predicate) {
                 let results = [];
                 if (!root) return results;
@@ -527,6 +667,32 @@ async def _get_sync_status_impl(page: Any, timeout_ms: int) -> dict[str, Any]:
                 if (style.display === 'none' || style.visibility === 'hidden' || style.opacity === '0') return false;
                 const rect = el.getBoundingClientRect();
                 return rect.width > 0 && rect.height > 0;
+            }
+
+            // 0. Check native sync proxy status if available
+            function findProxy(root) {
+                if (!root) return null;
+                const els = root.querySelectorAll ? root.querySelectorAll('settings-brave-sync-page-index, settings-brave-sync-subpage, settings-brave-sync-setup, settings-brave-sync-code-dialog, settings-brave-sync-manage-devices-page') : [];
+                for (const el of els) {
+                    if (el.syncBrowserProxy_) return el.syncBrowserProxy_;
+                }
+                const all = root.querySelectorAll ? root.querySelectorAll('*') : [];
+                for (const c of all) {
+                    if (c.shadowRoot) {
+                        const res = findProxy(c.shadowRoot);
+                        if (res) return res;
+                    }
+                }
+                return null;
+            }
+            const proxy = findProxy(document.body);
+            if (proxy && typeof proxy.getSyncStatus === 'function') {
+                try {
+                    const st = await proxy.getSyncStatus();
+                    if (st && st.syncSystemEnabled && !st.disabled && !st.firstSetupInProgress) {
+                        return true;
+                    }
+                } catch (e) {}
             }
 
             // 1. If "Start a new sync chain" or "I have a sync code" button is visible -> NOT ENROLLED
@@ -560,12 +726,12 @@ async def _get_sync_status_impl(page: Any, timeout_ms: int) -> dict[str, Any]:
                 return true;
             }
 
-            // 4. If settings-brave-sync-manage-devices-page component is visible -> ENROLLED
-            const manageSections = findElements(document.body, el => {
+            // 4. If settings-brave-sync-configure or manage-devices-page component is visible -> ENROLLED
+            const configureSections = findElements(document.body, el => {
                 const tag = el.tagName.toLowerCase();
-                return tag === 'settings-brave-sync-manage-devices-page' && isVisible(el);
+                return (tag === 'settings-brave-sync-configure' || tag === 'settings-brave-sync-manage-devices-page') && isVisible(el);
             });
-            if (manageSections.length > 0) {
+            if (configureSections.length > 0) {
                 return true;
             }
 
