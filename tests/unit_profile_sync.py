@@ -55,6 +55,7 @@ class TestProfileSyncAutomation:
 
         mock_page = MagicMock()
         mock_page.goto = AsyncMock()
+        mock_page.evaluate = AsyncMock(return_value=True)
 
         # Mock leave_btn / view_code_btn for status check (initially not enrolled)
         mock_locator = MagicMock()
@@ -87,6 +88,7 @@ class TestProfileSyncAutomation:
 
         mock_page = MagicMock()
         mock_page.goto = AsyncMock()
+        mock_page.evaluate = AsyncMock(return_value=True)
 
         async def _run() -> None:
             with (
@@ -117,6 +119,8 @@ class TestProfileSyncAutomation:
     def test_get_sync_status(self) -> None:
         syncer = ProfileSyncAutomation()
         mock_page = MagicMock()
+        mock_page.goto = AsyncMock()
+        mock_page.evaluate = AsyncMock(return_value=True)
 
         async def _run() -> None:
             with patch(

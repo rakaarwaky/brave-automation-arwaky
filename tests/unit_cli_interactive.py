@@ -240,6 +240,32 @@ class TestCliInteractiveWizardMenus:
         assert args.names == ["p1", "p2"]
         assert args.yes is True
 
+    def test_interactive_profile_menu_sync(self) -> None:
+        surface = MagicMock()
+        wizard = CliInteractiveWizard(surface)
+        with patch.object(wizard, "_pause"), patch(
+            "builtins.input", side_effect=["5", "brave", "Default", "p1 p2", "code24", "y", "0"]
+        ):
+            wizard._interactive_profile_menu()
+
+        surface.cmd_profile_sync.assert_called_once()
+        args = surface.cmd_profile_sync.call_args[0][0]
+        assert args.browser == "brave"
+        assert args.source == "Default"
+        assert args.names == ["p1", "p2"]
+        assert args.code == "code24"
+        assert args.headless is True
+
+    def test_interactive_profile_menu_detect_system(self) -> None:
+        surface = MagicMock()
+        wizard = CliInteractiveWizard(surface)
+        with patch.object(wizard, "_pause"), patch(
+            "builtins.input", side_effect=["6", "0"]
+        ):
+            wizard._interactive_profile_menu()
+
+        surface.cmd_list.assert_called_once()
+
     def test_interactive_profile_menu_invalid_then_exit(self) -> None:
         surface = MagicMock()
         wizard = CliInteractiveWizard(surface)
@@ -276,7 +302,7 @@ class TestCliInteractiveWizardMenus:
         surface = MagicMock()
         wizard = CliInteractiveWizard(surface)
         with patch.object(wizard, "_pause"), patch(
-            "builtins.input", side_effect=["3", "my_pwd.csv", "prof.csv", "0"]
+            "builtins.input", side_effect=["3", "my_pwd.csv", "prof.csv", "", "0"]
         ):
             wizard._interactive_password_menu()
 
@@ -284,6 +310,7 @@ class TestCliInteractiveWizardMenus:
         args = surface.cmd_password_export.call_args[0][0]
         assert args.output_file == "my_pwd.csv"
         assert args.csv == "prof.csv"
+        assert args.all_dir is None
 
     def test_interactive_password_menu_reset(self) -> None:
         surface = MagicMock()
@@ -340,6 +367,29 @@ class TestCliInteractiveWizardMenus:
             wizard._interactive_google_menu()
         mock_print.assert_any_call("Profile name is required for logout.")
         surface.cmd_google_logout.assert_not_called()
+
+    def test_interactive_google_menu_session_list(self) -> None:
+        surface = MagicMock()
+        wizard = CliInteractiveWizard(surface)
+        with patch.object(wizard, "_pause"), patch(
+            "builtins.input", side_effect=["3", "0"]
+        ):
+            wizard._interactive_google_menu()
+
+        surface.cmd_google_session_list.assert_called_once()
+
+    def test_interactive_google_menu_session_clear(self) -> None:
+        surface = MagicMock()
+        wizard = CliInteractiveWizard(surface)
+        with patch.object(wizard, "_pause"), patch(
+            "builtins.input", side_effect=["4", "prof1", "y", "0"]
+        ):
+            wizard._interactive_google_menu()
+
+        surface.cmd_google_session_clear.assert_called_once()
+        args = surface.cmd_google_session_clear.call_args[0][0]
+        assert args.profile_name == "prof1"
+        assert args.yes is True
 
     def test_interactive_google_menu_invalid_then_exit(self) -> None:
         surface = MagicMock()

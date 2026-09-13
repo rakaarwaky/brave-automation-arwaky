@@ -79,121 +79,271 @@ class ProfileSyncAutomation(IProfileSyncProtocol):
 # ─────────────────────────────────────────────────────────
 
 async def _navigate_to_sync_page(page: Any, timeout_ms: int) -> None:
-    """Navigate page to Brave Sync settings page with retry."""
-    try:
-        await page.goto(BRAVE_SYNC_URL, timeout=timeout_ms, wait_until="domcontentloaded")
-    except Exception as exc:
-        logger.debug("Navigation to brave://settings/braveSync raised, retrying setup URL", error=str(exc))
+    """Navigate page to Brave Sync settings page and activate the Sync tab."""
+    target_urls = ["chrome://settings/braveSync", BRAVE_SYNC_URL, BRAVE_SYNC_SETUP_URL]
+    last_err: Exception | None = None
+
+    for url in target_urls:
         try:
-            await page.goto(BRAVE_SYNC_SETUP_URL, timeout=timeout_ms, wait_until="domcontentloaded")
-        except Exception as retry_exc:
-            raise BraveAutomationError(f"Failed to navigate to Brave Sync settings: {retry_exc}") from retry_exc
-    # Allow WebUI shadow DOM components to mount
-    await asyncio.sleep(1.0)
+            await page.goto(url, timeout=timeout_ms, wait_until="domcontentloaded")
+            await asyncio.sleep(1.0)
+            break
+        except Exception as exc:
+            last_err = exc
+            logger.debug("Navigation to sync URL raised, trying alternative", url=url, error=str(exc))
+    else:
+        if last_err:
+            raise BraveAutomationError(f"Failed to navigate to Brave Sync settings: {last_err}") from last_err
+
+    # Ensure the "Sync" menu item in settings sidebar is active
+    try:
+        js_activate_sync = """() => {
+            function clickSyncTab(root) {
+                if (!root) return false;
+                const items = root.querySelectorAll ? root.querySelectorAll('a, [role="tab"], div, cr-ripple') : [];
+                for (const item of items) {
+                    const txt = (item.innerText || item.textContent || '').trim();
+                    if (txt === 'Sync') {
+                        item.click();
+                        return true;
+                    }
+                }
+                const all = root.querySelectorAll ? root.querySelectorAll('*') : [];
+                for (const c of all) {
+                    if (c.shadowRoot && clickSyncTab(c.shadowRoot)) return true;
+                }
+                return false;
+            }
+            return clickSyncTab(document.body);
+        }"""
+        await page.evaluate(js_activate_sync)
+        await asyncio.sleep(0.8)
+    except Exception:
+        pass
+
+
+async def _wait_for_sync_ui(page: Any, timeout_s: float = 8.0) -> bool:
+    """Wait for Brave Sync WebUI elements to be rendered across shadow DOM."""
+    start = asyncio.get_event_loop().time()
+    while asyncio.get_event_loop().time() - start < timeout_s:
+        try:
+            has_ui = await page.evaluate("""() => {
+                function hasSyncElement(root) {
+                    if (!root) return false;
+                    const els = root.querySelectorAll ? root.querySelectorAll(
+                        'settings-brave-sync-page-index, settings-brave-sync-manage-devices-page, settings-brave-sync-setup, cr-button, button'
+                    ) : [];
+                    for (const el of els) {
+                        const txt = (el.textContent || '').toLowerCase();
+                        if (txt.includes('sync') || txt.includes('chain')) return true;
+                    }
+                    const all = root.querySelectorAll ? root.querySelectorAll('*') : [];
+                    for (const child of all) {
+                        if (child.shadowRoot && hasSyncElement(child.shadowRoot)) return true;
+                    }
+                    return false;
+                }
+                return hasSyncElement(document.body);
+            }""")
+            if has_ui:
+                return True
+        except Exception:
+            pass
+        await asyncio.sleep(0.4)
+    return False
+
+
+async def _click_element_by_text(page: Any, texts: list[str], timeout_s: float = 4.0) -> bool:
+    """Find and click an element by text using Playwright locators and deep JS search."""
+    start = asyncio.get_event_loop().time()
+    while asyncio.get_event_loop().time() - start < timeout_s:
+        for text in texts:
+            try:
+                loc = page.get_by_text(text, exact=False)
+                if await loc.count() > 0 and await loc.first.is_visible():
+                    await loc.first.click()
+                    return True
+            except Exception:
+                pass
+
+            try:
+                js_click = """(targetText) => {
+                    function clickElement(root) {
+                        if (!root) return false;
+                        const els = root.querySelectorAll ? root.querySelectorAll('cr-button, button, a, div[role="button"], div, span') : [];
+                        for (const el of els) {
+                            const t = (el.textContent || '').trim().toLowerCase();
+                            if (t === targetText.toLowerCase() || t.includes(targetText.toLowerCase())) {
+                                const isVis = (el.offsetParent !== null) || (el.getBoundingClientRect && el.getBoundingClientRect().width > 0);
+                                if (el.click && isVis) {
+                                    el.click();
+                                    return true;
+                                }
+                            }
+                        }
+                        const all = root.querySelectorAll ? root.querySelectorAll('*') : [];
+                        for (const child of all) {
+                            if (child.shadowRoot) {
+                                if (clickElement(child.shadowRoot)) return true;
+                            }
+                        }
+                        return false;
+                    }
+                    return clickElement(document.body);
+                }"""
+                clicked = await page.evaluate(js_click, text)
+                if clicked:
+                    return True
+            except Exception:
+                pass
+
+        await asyncio.sleep(0.4)
+    return False
+
+
+async def _click_element_by_selector(page: Any, selectors: list[str], timeout_s: float = 4.0) -> bool:
+    """Find and click an element by CSS selectors with polling."""
+    start = asyncio.get_event_loop().time()
+    while asyncio.get_event_loop().time() - start < timeout_s:
+        for sel in selectors:
+            try:
+                loc = page.locator(sel)
+                if await loc.count() > 0 and await loc.first.is_visible():
+                    await loc.first.click()
+                    return True
+            except Exception:
+                pass
+        await asyncio.sleep(0.4)
+    return False
 
 
 async def _get_or_create_sync_code_impl(page: Any, timeout_ms: int) -> str:
-    """Internal helper to acquire 24-word sync code from page."""
+    """Internal helper to acquire 24/25-word sync code from page."""
     await _navigate_to_sync_page(page, timeout_ms)
+    await _wait_for_sync_ui(page, timeout_s=6.0)
 
-    # 1. Check if already in a sync chain
-    view_code_btn = page.locator("text='View Sync Code', text='View sync code', button:has-text('View Sync Code')")
-    if await view_code_btn.count() > 0 and await view_code_btn.first.is_visible():
+    # 1. Check if profile is already enrolled in a sync chain
+    clicked_view = await _click_element_by_text(page, ["View Sync Code", "View sync code"], timeout_s=3.0)
+    if not clicked_view:
+        clicked_view = await _click_element_by_selector(page, ["#viewSyncCode", "cr-button:has-text('View')"])
+
+    if clicked_view:
         logger.info("Profile already in Sync Chain. Retrieving existing sync code...")
-        await view_code_btn.first.click()
-        await asyncio.sleep(0.8)
-        code = await _extract_sync_code_from_modal(page)
+        await asyncio.sleep(1.5)
+        code = await _extract_sync_code_from_modal(page, timeout_s=8.0)
         if code:
+            await _click_element_by_text(page, ["OK", "Confirm", "Done", "Close"], timeout_s=2.0)
             return code
 
-    # 2. Not in a sync chain: start a new sync chain
-    start_chain_btn = page.locator(
-        "text='Start a new sync chain', button:has-text('Start a new sync chain'), cr-button:has-text('Start a new sync chain')"
+    # 2. Not enrolled: click "Start a new sync chain"
+    logger.info("Starting a new Brave Sync Chain...")
+    clicked_start = await _click_element_by_text(
+        page, ["Start a new sync chain", "start a new sync chain", "Start a new Sync Chain"], timeout_s=6.0
     )
-    if await start_chain_btn.count() == 0 or not await start_chain_btn.first.is_visible():
-        # Might already be on device selection or settings subpage
-        logger.debug("Start chain button not immediately visible; scanning page state")
+    if not clicked_start:
+        clicked_start = await _click_element_by_selector(
+            page, ["#startSyncChainBtn", "#startSyncChain", "cr-button.action-button", "cr-button:has-text('Start')"]
+        )
 
-    if await start_chain_btn.count() > 0 and await start_chain_btn.first.is_visible():
-        await start_chain_btn.first.click()
-        await asyncio.sleep(0.8)
+    await asyncio.sleep(1.5)
 
-    # Select "Computer" device type if dialog is shown
-    computer_btn = page.locator(
-        "text='Computer', button:has-text('Computer'), div:has-text('Computer'), [aria-label*='Computer']"
-    )
-    if await computer_btn.count() > 0 and await computer_btn.first.is_visible():
-        await computer_btn.first.click()
-        await asyncio.sleep(0.8)
+    # 3. Select "Computer" device type in the setup modal
+    logger.info("Selecting 'Computer' device type...")
+    clicked_computer = await _click_element_by_text(page, ["Computer", "computer"], timeout_s=6.0)
+    if not clicked_computer:
+        clicked_computer = await _click_element_by_selector(
+            page, [".device.computer", "#chooseComputerBtn", "cr-button:has-text('Computer')", "div:has-text('Computer')"]
+        )
 
-    code = await _extract_sync_code_from_modal(page)
+    await asyncio.sleep(1.8)
+
+    # 4. Extract 24/25-word sync code from modal
+    logger.info("Extracting 24-word Sync Chain code from dialog...")
+    code = await _extract_sync_code_from_modal(page, timeout_s=10.0)
+    if not code:
+        # Check if there is a "Copy to clipboard" button to click first
+        await _click_element_by_text(page, ["Copy to clipboard", "Copy code", "Copy"], timeout_s=2.0)
+        await asyncio.sleep(0.5)
+        code = await _extract_sync_code_from_modal(page, timeout_s=4.0)
+
     if not code:
         raise BraveAutomationError(
             "Failed to retrieve or generate 24-word Brave Sync Chain code from settings page."
         )
 
-    # Click confirm / done / ok button if present in dialog
-    confirm_btn = page.locator(
-        "text='Confirm', text='Done', text='OK', button:has-text('Confirm'), button:has-text('Done')"
-    )
-    if await confirm_btn.count() > 0 and await confirm_btn.first.is_visible():
-        try:
-            await confirm_btn.first.click()
-        except Exception:
-            pass
+    logger.info("Successfully acquired Brave Sync Chain code.")
 
+    # 5. Close/confirm modal if confirm button is present
+    await _click_element_by_text(page, ["OK", "Confirm", "Done", "Close"], timeout_s=2.0)
     return code
 
 
-async def _extract_sync_code_from_modal(page: Any) -> str:
-    """Extract 24 words from input, textarea, or text content in modal."""
-    # Method 1: Check textareas and inputs
-    inputs = page.locator("textarea, input[type='text'], [role='textbox']")
-    count = await inputs.count()
-    for i in range(count):
+async def _extract_sync_code_from_modal(page: Any, timeout_s: float = 8.0) -> str:
+    """Extract 24/25 words from textarea.sync-code-text or dialog component."""
+    import re
+
+    start = asyncio.get_event_loop().time()
+
+    FORBIDDEN_WORDS = {
+        "get", "started", "appearance", "content", "shields", "privacy", "security",
+        "leo", "sync", "search", "engine", "extensions", "autofill", "passwords",
+        "languages", "downloads", "accessibility", "system", "reset", "settings",
+        "about", "brave", "cancel", "confirm", "done", "close", "computer", "phone",
+        "tablet", "device", "devices", "view", "manage", "code", "words", "chain",
+    }
+
+    def _validate_sync_code(text: str | None) -> str:
+        if not text:
+            return ""
+        clean = re.sub(r"\b\d+[\.:\)]?\s*", " ", text).strip().lower()
+        words = [w for w in clean.split() if w.isalpha() and len(w) >= 3]
+        if len(words) not in (24, 25):
+            return ""
+        for w in words:
+            if w in FORBIDDEN_WORDS:
+                return ""
+        return " ".join(words)
+
+    while asyncio.get_event_loop().time() - start < timeout_s:
+        # 1. Primary Method: Inspect textarea.sync-code-text directly across all shadow roots
         try:
-            val = await inputs.nth(i).input_value()
-            val_clean = " ".join(val.strip().split())
-            if len(val_clean.split()) in (24, 25):
-                return val_clean
+            js_textarea = """() => {
+                function findSyncTextarea(root) {
+                    if (!root) return null;
+                    const ta = root.querySelector ? root.querySelector('textarea.sync-code-text, textarea') : null;
+                    if (ta && ta.value && ta.value.trim().split(/\\s+/).length >= 20) {
+                        return ta.value.trim();
+                    }
+                    const all = root.querySelectorAll ? root.querySelectorAll('*') : [];
+                    for (const c of all) {
+                        if (c.shadowRoot) {
+                            const found = findSyncTextarea(c.shadowRoot);
+                            if (found) return found;
+                        }
+                    }
+                    return null;
+                }
+                return findSyncTextarea(document.body);
+            }"""
+            ta_val = await page.evaluate(js_textarea)
+            val = _validate_sync_code(ta_val)
+            if val:
+                return val
         except Exception:
-            continue
+            pass
 
-    # Method 2: Check evaluate query inside page / shadow roots
-    js_extract = """() => {
-        function findWords(root) {
-            if (!root) return null;
-            const elements = root.querySelectorAll ? root.querySelectorAll('*') : [];
-            for (const el of elements) {
-                if (el.value && typeof el.value === 'string') {
-                    const words = el.value.trim().split(/\\s+/);
-                    if (words.length === 24 || words.length === 25) return el.value.trim();
-                }
-                if (el.shadowRoot) {
-                    const res = findWords(el.shadowRoot);
-                    if (res) return res;
-                }
-            }
-            return null;
-        }
-        return findWords(document.body);
-    }"""
-    try:
-        extracted = await page.evaluate(js_extract)
-        if extracted and len(extracted.split()) in (24, 25):
-            return " ".join(extracted.split())
-    except Exception as exc:
-        logger.debug("JS shadow root sync code extraction failed", error=str(exc))
+        # 2. Try clicking copy button inside dialog if present
+        try:
+            await _click_element_by_text(page, ["Copy to clipboard", "Copy code", "Copy"], timeout_s=1.0)
+            await asyncio.sleep(0.3)
+            clip = await page.evaluate("navigator.clipboard ? navigator.clipboard.readText() : ''")
+            val = _validate_sync_code(clip)
+            if val:
+                return val
+        except Exception:
+            pass
 
-    # Method 3: Text content matching 24 words
-    try:
-        content = await page.content()
-        import re
-        matches = re.findall(r"\b(?:[a-z]{3,12}\s+){23,24}[a-z]{3,12}\b", content)
-        if matches:
-            return " ".join(matches[0].split())
-    except Exception:
-        pass
+        await asyncio.sleep(0.5)
 
     return ""
 
@@ -205,7 +355,7 @@ async def _join_sync_chain_impl(
     custom_categories: Mapping[str, bool] | None = None,
     timeout_ms: int = 15000,
 ) -> bool:
-    """Internal helper to join an existing sync chain with 24-word code."""
+    """Internal helper to join an existing sync chain with 24/25-word code."""
     words = sync_code.strip().split()
     if len(words) not in (24, 25):
         raise BraveAutomationError(
@@ -213,8 +363,9 @@ async def _join_sync_chain_impl(
         )
 
     await _navigate_to_sync_page(page, timeout_ms)
+    await _wait_for_sync_ui(page, timeout_s=6.0)
 
-    # 1. If already synced, check if enrolled in this code or leave/rejoin
+    # 1. If already synced, check if enrolled in this code
     status = await _get_sync_status_impl(page, timeout_ms=5000)
     if status.get("is_enrolled"):
         logger.info("Profile is already enrolled in a Sync Chain.")
@@ -222,35 +373,98 @@ async def _join_sync_chain_impl(
         return True
 
     # 2. Click "I have a sync code"
-    enter_code_btn = page.locator(
-        "text='I have a sync code', button:has-text('I have a sync code'), cr-button:has-text('I have a sync code')"
-    )
-    if await enter_code_btn.count() == 0 or not await enter_code_btn.first.is_visible():
-        # Check if code input is already visible
-        pass
-    else:
-        await enter_code_btn.first.click()
-        await asyncio.sleep(0.8)
+    logger.info("Clicking 'I have a sync code'...")
+    js_click_enter = """() => {
+        function clickHaveCode(root) {
+            if (!root) return false;
+            const btns = root.querySelectorAll ? root.querySelectorAll('cr-button, button') : [];
+            for (const b of btns) {
+                const txt = (b.innerText || b.textContent || '').trim();
+                if (txt.includes('I have a Sync Code') || txt.includes('i have a sync code')) {
+                    b.click();
+                    return true;
+                }
+            }
+            const all = root.querySelectorAll ? root.querySelectorAll('*') : [];
+            for (const c of all) {
+                if (c.shadowRoot && clickHaveCode(c.shadowRoot)) return true;
+            }
+            return false;
+        }
+        return clickHaveCode(document.body);
+    }"""
+    clicked_enter = await page.evaluate(js_click_enter)
+    if not clicked_enter:
+        clicked_enter = await _click_element_by_text(
+            page, ["I have a Sync Code", "I have a sync code", "i have a sync code"], timeout_s=4.0
+        )
 
-    # 3. Enter sync code into textarea / input
-    code_input = page.locator("textarea, input[type='text'], [role='textbox']")
-    if await code_input.count() == 0:
+    await asyncio.sleep(1.5)
+
+    # 3. Enter sync code into textarea.sync-code-text
+    logger.info("Filling 24-word sync code into input field...")
+    js_fill = """(code) => {
+        function fillCode(root) {
+            if (!root) return false;
+            const ta = root.querySelector ? root.querySelector('textarea.sync-code-text, textarea') : null;
+            if (ta) {
+                ta.value = code;
+                ta.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+                ta.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
+                return true;
+            }
+            const all = root.querySelectorAll ? root.querySelectorAll('*') : [];
+            for (const c of all) {
+                if (c.shadowRoot && fillCode(c.shadowRoot)) return true;
+            }
+            return false;
+        }
+        return fillCode(document.body);
+    }"""
+    filled = await page.evaluate(js_fill, sync_code.strip())
+    if not filled:
         raise BraveAutomationError("Could not locate sync code input field on Brave Sync setup page.")
 
-    # Fill the code
-    target_input = code_input.first
-    await target_input.fill(sync_code.strip())
-    await asyncio.sleep(0.5)
+    await asyncio.sleep(1.0)
 
     # 4. Confirm join
-    confirm_btn = page.locator(
-        "text='Confirm sync code', text='Confirm', button:has-text('Confirm'), cr-button:has-text('Confirm')"
-    )
-    if await confirm_btn.count() > 0 and await confirm_btn.first.is_visible():
-        await confirm_btn.first.click()
-        await asyncio.sleep(1.5)
+    logger.info("Submitting Sync Chain code...")
+    js_confirm = """() => {
+        function clickConfirm(root) {
+            if (!root) return false;
+            const btns = root.querySelectorAll ? root.querySelectorAll('cr-button, button') : [];
+            for (const b of btns) {
+                const txt = (b.innerText || b.textContent || '').trim();
+                if (txt === 'Confirm' || txt.includes('Confirm')) {
+                    b.click();
+                    return true;
+                }
+            }
+            const all = root.querySelectorAll ? root.querySelectorAll('*') : [];
+            for (const c of all) {
+                if (c.shadowRoot && clickConfirm(c.shadowRoot)) return true;
+            }
+            return false;
+        }
+        return clickConfirm(document.body);
+    }"""
+    clicked_confirm = await page.evaluate(js_confirm)
+    if not clicked_confirm:
+        clicked_confirm = await _click_element_by_text(
+            page, ["Confirm", "Confirm sync code", "Confirm Code"], timeout_s=3.0
+        )
 
-    # 5. Configure sync preferences
+    await asyncio.sleep(2.0)
+
+    # 5. Handle security warning dialog if present ("Warning: this will share your Brave data...")
+    try:
+        await _click_element_by_text(page, ["Confirm", "Proceed", "Yes", "OK", "I understand"], timeout_s=3.0)
+    except Exception:
+        pass
+
+    await asyncio.sleep(2.0)
+
+    # 6. Configure sync preferences
     await _configure_sync_preferences(page, sync_everything, custom_categories)
     return True
 
@@ -263,23 +477,17 @@ async def _configure_sync_preferences(
     """Configure 'Sync everything' or individual categories."""
     try:
         if sync_everything:
-            # Look for "Sync everything" toggle or radio
-            sync_all = page.locator(
-                "text='Sync everything', [aria-label*='Sync everything'], cr-toggle[aria-label*='Sync everything']"
-            )
-            if await sync_all.count() > 0 and await sync_all.first.is_visible():
-                is_checked = await sync_all.first.get_attribute("checked")
-                if is_checked is None or is_checked.lower() == "false":
-                    await sync_all.first.click()
-                    await asyncio.sleep(0.5)
+            clicked = await _click_element_by_text(page, ["Sync everything"], timeout_s=3.0)
+            if not clicked:
+                await _click_element_by_selector(
+                    page, ["[aria-label*='Sync everything']", "cr-toggle#syncAll"], timeout_s=2.0
+                )
         elif custom_categories:
-            customize_opt = page.locator("text='Customize sync', [aria-label*='Customize sync']")
-            if await customize_opt.count() > 0 and await customize_opt.first.is_visible():
-                await customize_opt.first.click()
-                await asyncio.sleep(0.5)
+            await _click_element_by_text(page, ["Customize sync"], timeout_s=3.0)
+            await asyncio.sleep(0.5)
 
             for cat, enabled in custom_categories.items():
-                cat_toggle = page.locator(f"text='{cat}', [aria-label*='{cat}']")
+                cat_toggle = page.locator(f"[aria-label*='{cat}'], text='{cat}'")
                 if await cat_toggle.count() > 0 and await cat_toggle.first.is_visible():
                     is_checked = await cat_toggle.first.get_attribute("checked")
                     currently_on = is_checked is not None and is_checked.lower() != "false"
@@ -294,18 +502,80 @@ async def _get_sync_status_impl(page: Any, timeout_ms: int) -> dict[str, Any]:
     """Internal helper to inspect Brave Sync status from settings page."""
     try:
         await _navigate_to_sync_page(page, timeout_ms)
+        await _wait_for_sync_ui(page, timeout_s=4.0)
     except Exception:
         return {"is_enrolled": False, "status": "unknown"}
 
-    leave_btn = page.locator("text='Leave sync chain', button:has-text('Leave sync chain')")
-    view_code_btn = page.locator("text='View Sync Code', button:has-text('View Sync Code')")
-    is_enrolled = (
-        (await leave_btn.count() > 0 and await leave_btn.first.is_visible())
-        or (await view_code_btn.count() > 0 and await view_code_btn.first.is_visible())
-    )
+    try:
+        js_status = """() => {
+            function findElements(root, predicate) {
+                let results = [];
+                if (!root) return results;
+                const els = root.querySelectorAll ? root.querySelectorAll('*') : [];
+                for (const el of els) {
+                    if (predicate(el)) results.push(el);
+                    if (el.shadowRoot) {
+                        results = results.concat(findElements(el.shadowRoot, predicate));
+                    }
+                }
+                return results;
+            }
+
+            function isVisible(el) {
+                if (!el) return false;
+                const style = window.getComputedStyle(el);
+                if (style.display === 'none' || style.visibility === 'hidden' || style.opacity === '0') return false;
+                const rect = el.getBoundingClientRect();
+                return rect.width > 0 && rect.height > 0;
+            }
+
+            // 1. If "Start a new sync chain" or "I have a sync code" button is visible -> NOT ENROLLED
+            const setupButtons = findElements(document.body, el => {
+                const tag = el.tagName.toLowerCase();
+                if (tag !== 'cr-button' && tag !== 'button' && tag !== 'a') return false;
+                const txt = (el.innerText || el.textContent || '').trim().toLowerCase();
+                return (txt.includes('start a new sync chain') || txt.includes('i have a sync code')) && isVisible(el);
+            });
+            if (setupButtons.length > 0) {
+                return false;
+            }
+
+            // 2. If settings-brave-sync-setup component is visible -> NOT ENROLLED
+            const setupSections = findElements(document.body, el => {
+                const tag = el.tagName.toLowerCase();
+                return (tag === 'settings-brave-sync-setup' || el.classList.contains('sync-setup')) && isVisible(el);
+            });
+            if (setupSections.length > 0) {
+                return false;
+            }
+
+            // 3. If "Leave sync chain", "Add new device", or "View sync code" button is visible -> ENROLLED
+            const activeButtons = findElements(document.body, el => {
+                const tag = el.tagName.toLowerCase();
+                if (tag !== 'cr-button' && tag !== 'button' && tag !== 'a') return false;
+                const txt = (el.innerText || el.textContent || '').trim().toLowerCase();
+                return (txt.includes('leave sync chain') || txt.includes('view sync code') || txt.includes('add new device')) && isVisible(el);
+            });
+            if (activeButtons.length > 0) {
+                return true;
+            }
+
+            // 4. If settings-brave-sync-manage-devices-page component is visible -> ENROLLED
+            const manageSections = findElements(document.body, el => {
+                const tag = el.tagName.toLowerCase();
+                return tag === 'settings-brave-sync-manage-devices-page' && isVisible(el);
+            });
+            if (manageSections.length > 0) {
+                return true;
+            }
+
+            return false;
+        }"""
+        is_enrolled = await page.evaluate(js_status)
+    except Exception:
+        is_enrolled = False
 
     return {
         "is_enrolled": bool(is_enrolled),
         "status": "active" if is_enrolled else "not_configured",
     }
-
