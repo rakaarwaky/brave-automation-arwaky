@@ -10,10 +10,7 @@ import pytest
 
 from modules.cli.src.surface_cli_parser import build_cli_parser
 from modules.profile.src.agent_profile_orchestrator import ProfileOrchestrator
-from modules.profile.src.capabilities_profile_sync import (
-    ProfileSyncAutomation,
-    _extract_sync_code_from_modal,
-)
+from modules.profile.src.capabilities_profile_sync import ProfileSyncAutomation
 from modules.shared.src.contract_browser_aggregate import IBrowserAggregate
 from modules.shared.src.contract_profile_protocol import (
     IProfileExporterProtocol,
