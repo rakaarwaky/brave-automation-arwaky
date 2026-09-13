@@ -96,7 +96,7 @@ async def _navigate_to_sync_page(page: Any, timeout_ms: int) -> None:
             await page.goto(url, timeout=timeout_ms, wait_until="domcontentloaded")
             await asyncio.sleep(1.0)
             break
-        except (PlaywrightError, TimeoutError, RuntimeError) as exc:
+        except (PlaywrightError, TimeoutError, RuntimeError, TypeError, AttributeError) as exc:
             last_err = exc
             logger.debug("Navigation to sync URL raised, trying alternative", url=url, error=str(exc))
     else:
@@ -126,7 +126,7 @@ async def _navigate_to_sync_page(page: Any, timeout_ms: int) -> None:
         }"""
         await page.evaluate(js_activate_sync)
         await asyncio.sleep(0.8)
-    except (PlaywrightError, TimeoutError, RuntimeError) as exc:
+    except (PlaywrightError, TimeoutError, RuntimeError, TypeError, AttributeError) as exc:
         logger.debug("Activating sync tab raised notice", error=str(exc))
 
     # Ensure setup subpage is opened if landing on manage-devices page
@@ -145,7 +145,7 @@ async def _navigate_to_sync_page(page: Any, timeout_ms: int) -> None:
         }"""
         await page.evaluate(js_open_subpage)
         await asyncio.sleep(0.8)
-    except (PlaywrightError, TimeoutError, RuntimeError) as exc:
+    except (PlaywrightError, TimeoutError, RuntimeError, TypeError, AttributeError) as exc:
         logger.debug("Opening sync setup subpage raised notice", error=str(exc))
 
 
@@ -174,7 +174,7 @@ async def _wait_for_sync_ui(page: Any, timeout_s: float = 8.0) -> bool:
             }""")
             if has_ui:
                 return True
-        except (PlaywrightError, TimeoutError, RuntimeError) as exc:
+        except (PlaywrightError, TimeoutError, RuntimeError, TypeError, AttributeError) as exc:
             logger.debug("Checking sync UI presence raised notice", error=str(exc))
         await asyncio.sleep(0.4)
     return False
@@ -190,7 +190,7 @@ async def _click_element_by_text(page: Any, texts: list[str], timeout_s: float =
                 if await loc.count() > 0 and await loc.first.is_visible():
                     await loc.first.click()
                     return True
-            except (PlaywrightError, TimeoutError, RuntimeError) as exc:
+            except (PlaywrightError, TimeoutError, RuntimeError, TypeError, AttributeError) as exc:
                 logger.debug("Locator click by text raised notice", text=text, error=str(exc))
 
             try:
@@ -222,7 +222,7 @@ async def _click_element_by_text(page: Any, texts: list[str], timeout_s: float =
                 clicked = await page.evaluate(js_click, text)
                 if clicked:
                     return True
-            except (PlaywrightError, TimeoutError, RuntimeError) as exc:
+            except (PlaywrightError, TimeoutError, RuntimeError, TypeError, AttributeError) as exc:
                 logger.debug("JS click by text raised notice", text=text, error=str(exc))
 
         await asyncio.sleep(0.4)
@@ -239,7 +239,7 @@ async def _click_element_by_selector(page: Any, selectors: list[str], timeout_s:
                 if await loc.count() > 0 and await loc.first.is_visible():
                     await loc.first.click()
                     return True
-            except (PlaywrightError, TimeoutError, RuntimeError) as exc:
+            except (PlaywrightError, TimeoutError, RuntimeError, TypeError, AttributeError) as exc:
                 logger.debug("Locator click by selector raised notice", selector=sel, error=str(exc))
         await asyncio.sleep(0.4)
     return False
@@ -403,7 +403,7 @@ async def _extract_sync_code_from_modal(page: Any, timeout_s: float = 8.0) -> st
             val = _validate_sync_code(extracted_text)
             if val:
                 return val
-        except (PlaywrightError, TimeoutError, RuntimeError) as exc:
+        except (PlaywrightError, TimeoutError, RuntimeError, TypeError, AttributeError) as exc:
             logger.debug("Reading sync code from dialog raised notice", error=str(exc))
 
         # 2. Try clicking copy button inside dialog if present
@@ -414,7 +414,7 @@ async def _extract_sync_code_from_modal(page: Any, timeout_s: float = 8.0) -> st
             val = _validate_sync_code(clip)
             if val:
                 return val
-        except (PlaywrightError, TimeoutError, RuntimeError) as exc:
+        except (PlaywrightError, TimeoutError, RuntimeError, TypeError, AttributeError) as exc:
             logger.debug("Clipboard read for sync code raised notice", error=str(exc))
 
         await asyncio.sleep(0.5)
@@ -584,7 +584,7 @@ async def _join_sync_chain_impl(
     }"""
     try:
         await page.evaluate(js_confirm_sec)
-    except (PlaywrightError, TimeoutError, RuntimeError) as exc:
+    except (PlaywrightError, TimeoutError, RuntimeError, TypeError, AttributeError) as exc:
         logger.debug("Secondary confirmation click raised notice", error=str(exc))
 
     await asyncio.sleep(1.0)
@@ -642,7 +642,7 @@ async def _configure_sync_preferences(
                     if currently_on != enabled:
                         await cat_toggle.first.click()
                         await asyncio.sleep(0.2)
-    except (PlaywrightError, TimeoutError, RuntimeError) as exc:
+    except (PlaywrightError, TimeoutError, RuntimeError, TypeError, AttributeError) as exc:
         logger.debug("Configuring sync preferences completed with notice", error=str(exc))
 
 
@@ -651,7 +651,7 @@ async def _get_sync_status_impl(page: Any, timeout_ms: int) -> dict[str, Any]:
     try:
         await _navigate_to_sync_page(page, timeout_ms)
         await _wait_for_sync_ui(page, timeout_s=4.0)
-    except (PlaywrightError, TimeoutError, RuntimeError, BraveAutomationError) as exc:
+    except (PlaywrightError, TimeoutError, RuntimeError, TypeError, AttributeError, BraveAutomationError) as exc:
         logger.debug("Navigating for sync status inspection raised notice", error=str(exc))
         return {"is_enrolled": False, "status": "unknown"}
 
@@ -747,7 +747,7 @@ async def _get_sync_status_impl(page: Any, timeout_ms: int) -> dict[str, Any]:
             return false;
         }"""
         is_enrolled = await page.evaluate(js_status)
-    except (PlaywrightError, TimeoutError, RuntimeError) as exc:
+    except (PlaywrightError, TimeoutError, RuntimeError, TypeError, AttributeError) as exc:
         logger.debug("Evaluating sync enrollment status raised notice", error=str(exc))
         is_enrolled = False
 
