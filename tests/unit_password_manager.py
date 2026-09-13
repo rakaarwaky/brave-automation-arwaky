@@ -131,7 +131,7 @@ class TestPasswordCSVImport:
             encoding="utf-8",
         )
 
-        creds = import_password_csv(csv_file)
+        creds = import_password_csv(csv_file, sync_profiles=False)
         assert len(creds) == 1
         assert "testuser" in creds
         assert creds["testuser"]["username"] == "testuser@gmail.com"
@@ -146,7 +146,7 @@ class TestPasswordCSVImport:
             encoding="utf-8",
         )
 
-        creds = import_password_csv(csv_file)
+        creds = import_password_csv(csv_file, sync_profiles=False)
         assert len(creds) == 1
         assert "testuser" in creds
 
@@ -159,7 +159,7 @@ class TestPasswordCSVImport:
             encoding="utf-8",
         )
         with pytest.raises(ConfigurationError, match="Duplicate entry name"):
-            import_password_csv(csv_file)
+            import_password_csv(csv_file, sync_profiles=False)
 
     def test_import_password_csv_skips_empty_fields(self, tmp_path: Path) -> None:
         csv_file = tmp_path / "empty_fields.csv"
@@ -170,20 +170,20 @@ class TestPasswordCSVImport:
             "nopass@gmail.com,,https://accounts.google.com,\n",
             encoding="utf-8",
         )
-        creds = import_password_csv(csv_file)
+        creds = import_password_csv(csv_file, sync_profiles=False)
         assert len(creds) == 1
         assert "valid" in creds
 
     def test_import_password_csv_missing_file(self, tmp_path: Path) -> None:
         with pytest.raises(ConfigurationError, match="not found"):
-            import_password_csv(tmp_path / "non_existent.csv")
+            import_password_csv(tmp_path / "non_existent.csv", sync_profiles=False)
 
     def test_import_password_csv_invalid_header(self, tmp_path: Path) -> None:
         csv_file = tmp_path / "bad.csv"
         csv_file.write_text("col1,col2,col3\nval1,val2,val3\n", encoding="utf-8")
 
         with pytest.raises(ConfigurationError, match="Invalid CSV header"):
-            import_password_csv(csv_file)
+            import_password_csv(csv_file, sync_profiles=False)
 
     def test_import_password_csv_size_limit(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         from modules.password.src import importer
@@ -192,7 +192,7 @@ class TestPasswordCSVImport:
         monkeypatch.setattr(importer, "MAX_CSV_SIZE_BYTES", 10)
 
         with pytest.raises(ConfigurationError, match="exceeds maximum allowed size"):
-            import_password_csv(csv_file)
+            import_password_csv(csv_file, sync_profiles=False)
 
     def test_special_characters_and_unicode_roundtrip(self, tmp_path: Path) -> None:
         creds: dict[str, ProfileCreds] = {
@@ -207,7 +207,7 @@ class TestPasswordCSVImport:
             output_all_dir=tmp_path / "all",
         )
         password_csv = Path(res["passwords_csv"])
-        imported = import_password_csv(password_csv)
+        imported = import_password_csv(password_csv, sync_profiles=False)
 
         assert "user+test" in imported
         assert imported["user+test"]["username"] == "user+test@gmail.com"

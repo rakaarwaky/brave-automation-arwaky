@@ -43,6 +43,11 @@ def brave_user_data_dir() -> Path:
                 f"{USER_DATA_DIR_ENV}={override!r} exists but is not a directory."
             )
         return path
+    if "PYTEST_CURRENT_TEST" in os.environ:
+        import tempfile
+        test_dir = Path(tempfile.gettempdir()) / "baa_test_isolated_brave"
+        test_dir.mkdir(parents=True, exist_ok=True)
+        return test_dir
     candidates = candidate_user_data_dirs()
     if not candidates:
         raise ConfigurationError("Could not determine a Brave user-data directory on Linux.")

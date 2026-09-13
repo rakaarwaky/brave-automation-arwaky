@@ -116,7 +116,7 @@ def _atomic_write_csv(target_path: Path, rows: list[list[str]]) -> None:
 def _extract_browser_logins(user_data_dir: Path | None = None) -> list[tuple[str, str, str]]:
     """Extract and decrypt all saved passwords across Brave profiles."""
     if user_data_dir is None:
-        if "PYTEST_CURRENT_TEST" in os.environ and not os.environ.get("BAA_BRAVE_USER_DATA_DIR"):
+        if "PYTEST_CURRENT_TEST" in os.environ:
             return []
         base = brave_user_data_dir()
     else:

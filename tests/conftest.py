@@ -10,14 +10,22 @@ import tempfile
 from collections.abc import Generator
 from pathlib import Path
 
-# Set up isolated XDG sandbox directory before importing modules
+# Set up isolated XDG and Browser sandbox directory before importing modules
 _SANDBOX_DIR = Path(tempfile.mkdtemp(prefix="baa_test_sandbox_")).resolve()
+_MOCK_BRAVE_DIR = _SANDBOX_DIR / "mock_brave_user_data"
+_MOCK_BRAVE_DIR.mkdir(parents=True, exist_ok=True)
+(_MOCK_BRAVE_DIR / "Default").mkdir(parents=True, exist_ok=True)
+(_MOCK_BRAVE_DIR / "Local State").write_text(
+    '{"profile":{"info_cache":{"Default":{"name":"Default"}}}}', encoding="utf-8"
+)
 
 os.environ["XDG_DATA_HOME"] = str(_SANDBOX_DIR / "data")
 os.environ["XDG_STATE_HOME"] = str(_SANDBOX_DIR / "state")
 os.environ["XDG_CONFIG_HOME"] = str(_SANDBOX_DIR / "config")
 os.environ["XDG_CACHE_HOME"] = str(_SANDBOX_DIR / "cache")
 os.environ["BAA_NO_FILE_LOG"] = "1"
+os.environ["BAA_BRAVE_USER_DATA_DIR"] = str(_MOCK_BRAVE_DIR)
+os.environ["BAA_USER_DATA_DIR"] = str(_MOCK_BRAVE_DIR)
 
 import pytest
 

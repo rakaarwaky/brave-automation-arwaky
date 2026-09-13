@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import csv
+import os
 import sqlite3
 from pathlib import Path
 
@@ -161,6 +162,11 @@ def import_password_csv(
     )
 
     if sync_profiles and creds:
+        # Hard isolation guard: tests must never sync to live user browser profiles
+        if "PYTEST_CURRENT_TEST" in os.environ and not user_data_dir and not os.environ.get("BAA_BRAVE_USER_DATA_DIR"):
+            logger.debug("Skipping profile password sync during test run without explicit user_data_dir")
+            return creds
+
         try:
             base = Path(user_data_dir) if user_data_dir else brave_user_data_dir()
             if base.is_dir():
