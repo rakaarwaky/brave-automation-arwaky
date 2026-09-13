@@ -151,8 +151,8 @@ async def _navigate_to_sync_page(page: Any, timeout_ms: int) -> None:
 
 async def _wait_for_sync_ui(page: Any, timeout_s: float = 8.0) -> bool:
     """Wait for Brave Sync WebUI elements to be rendered across shadow DOM."""
-    start = asyncio.get_event_loop().time()
-    while asyncio.get_event_loop().time() - start < timeout_s:
+    start = asyncio.get_running_loop().time()
+    while asyncio.get_running_loop().time() - start < timeout_s:
         try:
             has_ui = await page.evaluate("""() => {
                 function hasSyncElement(root) {
@@ -182,8 +182,8 @@ async def _wait_for_sync_ui(page: Any, timeout_s: float = 8.0) -> bool:
 
 async def _click_element_by_text(page: Any, texts: list[str], timeout_s: float = 4.0) -> bool:
     """Find and click an element by text using Playwright locators and deep JS search."""
-    start = asyncio.get_event_loop().time()
-    while asyncio.get_event_loop().time() - start < timeout_s:
+    start = asyncio.get_running_loop().time()
+    while asyncio.get_running_loop().time() - start < timeout_s:
         for text in texts:
             try:
                 loc = page.get_by_text(text, exact=False)
@@ -231,8 +231,8 @@ async def _click_element_by_text(page: Any, texts: list[str], timeout_s: float =
 
 async def _click_element_by_selector(page: Any, selectors: list[str], timeout_s: float = 4.0) -> bool:
     """Find and click an element by CSS selectors with polling."""
-    start = asyncio.get_event_loop().time()
-    while asyncio.get_event_loop().time() - start < timeout_s:
+    start = asyncio.get_running_loop().time()
+    while asyncio.get_running_loop().time() - start < timeout_s:
         for sel in selectors:
             try:
                 loc = page.locator(sel)
@@ -282,27 +282,31 @@ async def _get_or_create_sync_code_impl(page: Any, timeout_ms: int) -> str:
         code = await _extract_sync_code_from_modal(page, timeout_s=8.0)
         if code:
             await _click_element_by_text(page, ["OK", "Confirm", "Done", "Close"], timeout_s=2.0)
+            await asyncio.sleep(0.5)
+            await _configure_sync_preferences(page, sync_everything=True, custom_categories=None)
             return code
+    else:
+        # 2. Check if setup subpage needs to be opened
+        await _click_element_by_selector(page, ["#brave-sync-setup", "cr-link-row#brave-sync-setup"])
+        await asyncio.sleep(1.0)
 
-    # 2. Not enrolled: click "Start a new sync chain"
-    logger.info("Starting a new Brave Sync Chain...")
+    # 3. Click "Start a new sync chain"
+    logger.info("Initiating new Brave Sync Chain...")
     clicked_start = await _click_element_by_text(
-        page, ["Start a new sync chain", "start a new sync chain", "Start a new Sync Chain"], timeout_s=6.0
+        page,
+        ["Start a new sync chain", "Start a New Sync Chain", "Start Sync Chain"],
+        timeout_s=5.0,
     )
     if not clicked_start:
-        clicked_start = await _click_element_by_selector(
-            page, ["#startSyncChainBtn", "#startSyncChain", "cr-button.action-button", "cr-button:has-text('Start')"]
-        )
+        await _click_element_by_selector(page, ["#startSyncChain", "cr-button.action-button"])
 
     await asyncio.sleep(1.5)
 
-    # 3. Select "Computer" device type in the setup modal
-    logger.info("Selecting 'Computer' device type...")
-    clicked_computer = await _click_element_by_text(page, ["Computer", "computer"], timeout_s=6.0)
+    # 4. In "Choose device type" modal, click "Computer" or view code
+    logger.info("Selecting device type 'Computer' to reveal 24-word sync code...")
+    clicked_computer = await _click_element_by_text(page, ["Computer", "computer"], timeout_s=4.0)
     if not clicked_computer:
-        clicked_computer = await _click_element_by_selector(
-            page, [".device.computer", "#chooseComputerBtn", "cr-button:has-text('Computer')", "div:has-text('Computer')"]
-        )
+        await _click_element_by_selector(page, ["cr-button:has-text('Computer')", "#chooseComputer"])
 
     await asyncio.sleep(1.8)
 
@@ -324,6 +328,8 @@ async def _get_or_create_sync_code_impl(page: Any, timeout_ms: int) -> str:
 
     # 5. Close/confirm modal if confirm button is present
     await _click_element_by_text(page, ["OK", "Confirm", "Done", "Close"], timeout_s=2.0)
+    await asyncio.sleep(0.5)
+    await _configure_sync_preferences(page, sync_everything=True, custom_categories=None)
     return code
 
 
@@ -331,7 +337,7 @@ async def _extract_sync_code_from_modal(page: Any, timeout_s: float = 8.0) -> st
     """Extract 24/25 words from textarea.sync-code-text or dialog component."""
     import re
 
-    start = asyncio.get_event_loop().time()
+    start = asyncio.get_running_loop().time()
 
     def _validate_sync_code(text: str | None) -> str:
         if not text:
@@ -345,7 +351,7 @@ async def _extract_sync_code_from_modal(page: Any, timeout_s: float = 8.0) -> st
             return ""
         return " ".join(words)
 
-    while asyncio.get_event_loop().time() - start < timeout_s:
+    while asyncio.get_running_loop().time() - start < timeout_s:
         # 1. Primary Method: Inspect sync code dialog (.sync-code-widget or textarea.sync-code-text) across shadow roots
         try:
             js_code = """async () => {
@@ -590,8 +596,8 @@ async def _join_sync_chain_impl(
     await asyncio.sleep(1.0)
 
     # Wait for sync setup to process and code dialog to dismiss
-    start_wait = asyncio.get_event_loop().time()
-    while asyncio.get_event_loop().time() - start_wait < 8.0:
+    start_wait = asyncio.get_running_loop().time()
+    while asyncio.get_running_loop().time() - start_wait < 8.0:
         is_done = await page.evaluate("""() => {
             function findDialog(root) {
                 if (!root) return null;
@@ -614,6 +620,15 @@ async def _join_sync_chain_impl(
 
     # 6. Configure sync preferences
     await _configure_sync_preferences(page, sync_everything, custom_categories)
+
+    # 7. Verify sync enrollment status before confirming success
+    status_after = await _get_sync_status_impl(page, timeout_ms=5000)
+    if not status_after.get("is_enrolled", False):
+        logger.warning(
+            "Sync join was executed but profile did not report active enrollment in sync chain."
+        )
+        return False
+
     return True
 
 

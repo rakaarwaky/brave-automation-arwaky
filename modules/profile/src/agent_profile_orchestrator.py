@@ -173,7 +173,7 @@ class ProfileOrchestrator(IProfileAggregate):
             if self._browser is None:
                 raise ConfigurationError("Browser aggregate not configured on ProfileOrchestrator.")
 
-            discovered = self._lister.discover_profiles()
+            discovered = await asyncio.to_thread(self._lister.discover_profiles)
             all_dirs = list(discovered.keys())
             if not all_dirs:
                 all_dirs = ["Default"]
@@ -193,7 +193,9 @@ class ProfileOrchestrator(IProfileAggregate):
             targets = target_profiles
             if targets is None:
                 # Default to all discovered profiles except source
-                targets = [p for p in all_dirs if p != resolved_src and p != src]
+                targets = [p for p in all_dirs if p != resolved_src]
+            else:
+                targets = [p for p in targets if resolve_profile_dir(p) != resolved_src]
 
             outcomes: list[dict[str, Any]] = []
             for target in targets:
