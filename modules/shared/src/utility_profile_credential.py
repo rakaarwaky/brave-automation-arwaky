@@ -184,11 +184,14 @@ def load_profile_credentials_from_csv(
                     safe_name = validate_profile_name(prof_key)
                 except ConfigurationError:
                     safe_name = prof_key
-                if safe_name in profiles:
-                    raise ConfigurationError(
-                        f"Duplicate entry name {safe_name!r} found in {path}"
-                    )
-                profiles[safe_name] = ProfileCreds(
+                entry_key = safe_name
+                if entry_key in profiles:
+                    if profiles[entry_key].get("username") == username and profiles[entry_key].get("url") == sites:
+                        continue
+                    entry_key = f"{username} ({sites})"
+                    if entry_key in profiles:
+                        continue
+                profiles[entry_key] = ProfileCreds(
                     username=username,
                     password=password,
                     url=sites,
