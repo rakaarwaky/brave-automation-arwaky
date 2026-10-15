@@ -12,35 +12,63 @@ import pytest
 
 from modules.cli.src.root_cli_container import CliContainer
 from modules.cli.src.surface_cli_command import CliCommandSurface
-from modules.shared.src.contract_google_aggregate import IGoogleAggregate
-from modules.shared.src.contract_password_aggregate import IPasswordAggregate
-from modules.shared.src.contract_profile_aggregate import IProfileAggregate
-from modules.shared.src.contract_workspace_aggregate import IWorkspaceAggregate
-from modules.shared.src.taxonomy_common_vo import GoogleRequest, GoogleResponse
+from modules.shared.src.google.contract_google_aggregate import IGoogleAggregate
+from modules.shared.src.password.contract_password_aggregate import IPasswordAggregate
+from modules.shared.src.profile.contract_profile_aggregate import IProfileAggregate
+from modules.shared.src.taxonomy_common_vo import (
+    GoogleRequest,
+    GoogleResponse,
+    PasswordRequest,
+    PasswordResponse,
+    ProfileResponse,
+)
+from modules.shared.src.workspace.contract_workspace_aggregate import (
+    IWorkspaceAggregate,
+)
 
 
 @pytest.fixture
 def mock_profile_aggregate() -> MagicMock:
     mock = MagicMock(spec=IProfileAggregate)
-    mock.ensure_profiles.return_value = [
-        {"profile": "p1", "status": "created", "dir_name": "Profile 1"}
-    ]
+    mock.execute.side_effect = lambda req: ProfileResponse(
+        op=req.op,
+        ok=True,
+        payload={
+            "ensure_profiles": [{"profile": "p1", "status": "created", "dir_name": "Profile 1"}],
+            "import_profiles": [{"profile": "p1", "status": "created", "dir_name": "Profile 1"}],
+            "export_profiles": {"target_file": Path("/fake/profile.csv"), "total_profiles": 1},
+            "reset_profiles": {"total_deleted": 1, "deleted_profiles": ["Profile 1"]},
+            "list_profiles": {"Profile 1": {"name": "Profile 1"}},
+            "sync_profiles": {
+                "source_profile": "Default",
+                "sync_code": "x",
+                "total_targets": 1,
+                "joined_count": 1,
+                "outcomes": [],
+            },
+            "get_sync_code": "code",
+        }[req.op],
+    )
     return mock
 
 
 @pytest.fixture
 def mock_password_aggregate() -> MagicMock:
     mock = MagicMock(spec=IPasswordAggregate)
-    mock.export_passwords.return_value = {
-        "passwords_csv": Path("/fake/passwords.csv"),
-        "total_accounts": 1,
-    }
-    mock.list_credentials.return_value = {
-        "p1": {"username": "user1@gmail.com", "password": "pass", "url": "https://accounts.google.com"}
-    }
-    mock.import_password_csv.return_value = {
-        "p1": {"username": "user1@gmail.com", "password": "pass", "url": "https://accounts.google.com"}
-    }
+    mock.execute.side_effect = lambda req: PasswordResponse(
+        op=req.op,
+        ok=True,
+        payload={
+            "export_passwords": {"passwords_csv": Path("/fake/passwords.csv"), "total_accounts": 1},
+            "list_credentials": {
+                "p1": {"username": "user1@gmail.com", "password": "pass", "url": "https://accounts.google.com"}
+            },
+            "import_password_csv": {
+                "p1": {"username": "user1@gmail.com", "password": "pass", "url": "https://accounts.google.com"}
+            },
+            "reset_passwords": {"profiles_reset": 1, "total_deleted": 1},
+        }[req.op],
+    )
     return mock
 
 
@@ -109,7 +137,8 @@ class TestCliIntegration:
             csv=None, browser="brave", names=["p1"], dry_run=False, yes=True
         )
         surface.cmd_profile_ensure(args)
-        mock_profile_aggregate.ensure_profiles.assert_called_once()
+        mock_profile_aggregate.execute.assert_called_once()
+        assert mock_profile_aggregate.execute.call_args.args[0].op == 'ensure_profiles'
 
     def test_cmd_password_generate_delegates_to_password_aggregate(
         self, cli_container: CliContainer, mock_password_aggregate: MagicMock
@@ -119,10 +148,12 @@ class TestCliIntegration:
             csv="profile.csv", all_dir="all_dir"
         )
         surface.cmd_password_generate(args)
-        mock_password_aggregate.export_passwords.assert_called_once_with(
+        mock_password_aggregate.execute.assert_called_once_with(PasswordRequest(
+            op="export_passwords",
             csv_path="profile.csv",
             output_all_dir="all_dir",
-        )
+            output_file=None,
+        ))
 
     def test_cmd_password_list_delegates_to_password_aggregate(
         self, cli_container: CliContainer, mock_password_aggregate: MagicMock
@@ -130,7 +161,10 @@ class TestCliIntegration:
         surface = cli_container.get_surface()
         args = argparse.Namespace(csv="profile.csv")
         surface.cmd_password_list(args)
-        mock_password_aggregate.list_credentials.assert_called_once_with(csv_path="profile.csv")
+        mock_password_aggregate.execute.assert_called_once_with(PasswordRequest(
+            op="list_credentials",
+            csv_path="profile.csv",
+        ))
 
     def test_cmd_password_import_delegates_to_password_aggregate(
         self, cli_container: CliContainer, mock_password_aggregate: MagicMock, tmp_path: Path
@@ -140,7 +174,11 @@ class TestCliIntegration:
         csv_file.write_text("dummy")
         args = argparse.Namespace(csv=str(csv_file))
         surface.cmd_password_import(args)
-        mock_password_aggregate.import_password_csv.assert_called_once_with(csv_file)
+        mock_password_aggregate.execute.assert_called_once_with(PasswordRequest(
+            op="import_password_csv",
+            csv_path=str(csv_file),
+            sync_profiles=True,
+        ))
 
     def test_cmd_google_login_delegates_to_google_aggregate(
         self, cli_container: CliContainer, mock_google_aggregate: MagicMock, tmp_path: Path

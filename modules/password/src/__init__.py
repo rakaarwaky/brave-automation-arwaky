@@ -1,6 +1,7 @@
 """
 Native Password Manager Package for Brave Browser.
 """
+
 from . import capabilities_password_exporter as exporter
 from . import capabilities_password_importer as importer
 from . import capabilities_password_lister as lister

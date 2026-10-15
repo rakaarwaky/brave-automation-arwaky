@@ -2,6 +2,7 @@
 
 Bootstraps all feature containers, wires dependency injection, and starts the system.
 """
+
 from __future__ import annotations
 
 import sys
@@ -44,6 +45,7 @@ def main(argv: list[str] | None = None) -> None:
     """Application CLI entry point."""
     surface = create_cli_surface()
     from modules.cli.src.surface_cli_command import main as surface_main
+
     surface_main(argv, surface=surface)
 
 

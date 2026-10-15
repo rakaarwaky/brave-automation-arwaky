@@ -2,6 +2,7 @@
 
 Stateless functions only.
 """
+
 import csv
 import os
 import re
@@ -56,19 +57,13 @@ def validate_profile_name(name: str) -> str:
         )
 
     if stripped.endswith("."):
-        raise ConfigurationError(
-            f"Profile name {name!r} ends with '.'."
-        )
+        raise ConfigurationError(f"Profile name {name!r} ends with '.'.")
 
     if any(ch in stripped for ch in _UNSAFE_PROFILE_CHARS):
-        raise ConfigurationError(
-            f"Profile name {name!r} contains unsafe characters."
-        )
+        raise ConfigurationError(f"Profile name {name!r} contains unsafe characters.")
 
     if _CONTROL_CHARS_RE.search(stripped):
-        raise ConfigurationError(
-            f"Profile name {name!r} contains control characters."
-        )
+        raise ConfigurationError(f"Profile name {name!r} contains control characters.")
 
     if len(stripped.encode("utf-8")) > _MAX_PROFILE_NAME_BYTES:
         raise ConfigurationError(
@@ -104,7 +99,9 @@ def sort_password_rows(rows: Sequence[list[str]]) -> list[list[str]]:
     )
 
 
-def sort_credentials_by_site(creds: Mapping[str, ProfileCreds]) -> dict[str, ProfileCreds]:
+def sort_credentials_by_site(
+    creds: Mapping[str, ProfileCreds],
+) -> dict[str, ProfileCreds]:
     """Sort credentials mapping by 'url'/'sites' then 'username' alphabetically (case-insensitive, A-Z)."""
     return dict(
         sorted(
@@ -134,7 +131,11 @@ def load_profile_credentials_from_csv(
 
         field_map = {name.strip().lower(): name for name in reader.fieldnames if name}
 
-        if "profile" in field_map and "username" in field_map and "password" in field_map:
+        if (
+            "profile" in field_map
+            and "username" in field_map
+            and "password" in field_map
+        ):
             prof_col = field_map["profile"]
             user_col = field_map["username"]
             pass_col = field_map["password"]
@@ -159,34 +160,49 @@ def load_profile_credentials_from_csv(
                 entry: ProfileCreds = ProfileCreds(
                     username=username,
                     password=password,
-                    url=(row.get(url_col) or "").strip() if url_col else "https://accounts.google.com",
+                    url=(row.get(url_col) or "").strip()
+                    if url_col
+                    else "https://accounts.google.com",
                 )
                 if totp_col and row.get(totp_col):
                     entry["totp_secret"] = str(row[totp_col]).strip()
                 profiles[safe_name] = entry
 
-        elif "username" in field_map and "password" in field_map and (
-            "url" in field_map or "sites" in field_map or "site" in field_map
+        elif (
+            "username" in field_map
+            and "password" in field_map
+            and ("url" in field_map or "sites" in field_map or "site" in field_map)
         ):
             user_col = field_map["username"]
             pass_col = field_map["password"]
-            sites_col = field_map.get("url") or field_map.get("sites") or field_map.get("site")
+            sites_col = (
+                field_map.get("url") or field_map.get("sites") or field_map.get("site")
+            )
             for row in reader:
                 username = (row.get(user_col) or "").strip()
                 password = row.get(pass_col) or ""
-                sites = (row.get(sites_col) or "").strip() if sites_col else "https://accounts.google.com"
+                sites = (
+                    (row.get(sites_col) or "").strip()
+                    if sites_col
+                    else "https://accounts.google.com"
+                )
                 if not sites:
                     sites = "https://accounts.google.com"
                 if not username or not password:
                     continue
-                prof_key = username.split("@")[0].strip() if "@" in username else username
+                prof_key = (
+                    username.split("@")[0].strip() if "@" in username else username
+                )
                 try:
                     safe_name = validate_profile_name(prof_key)
                 except ConfigurationError:
                     safe_name = prof_key
                 entry_key = safe_name
                 if entry_key in profiles:
-                    if profiles[entry_key].get("username") == username and profiles[entry_key].get("url") == sites:
+                    if (
+                        profiles[entry_key].get("username") == username
+                        and profiles[entry_key].get("url") == sites
+                    ):
                         continue
                     entry_key = f"{username} ({sites})"
                     if entry_key in profiles:

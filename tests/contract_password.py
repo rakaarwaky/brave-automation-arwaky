@@ -14,13 +14,14 @@ from modules.password.src.capabilities_password_exporter import PasswordExporter
 from modules.password.src.capabilities_password_importer import PasswordImporter
 from modules.password.src.capabilities_password_lister import PasswordLister
 from modules.password.src.capabilities_password_reset import PasswordResetter
-from modules.shared.src.contract_password_aggregate import IPasswordAggregate
-from modules.shared.src.contract_password_protocol import (
+from modules.shared.src.password.contract_password_aggregate import IPasswordAggregate
+from modules.shared.src.password.contract_password_protocol import (
     IPasswordExporterProtocol,
     IPasswordImporterProtocol,
     IPasswordListerProtocol,
     IPasswordResetterProtocol,
 )
+from modules.shared.src.taxonomy_common_vo import PasswordRequest
 
 
 class TestPasswordContract:
@@ -105,12 +106,14 @@ class TestPasswordContract:
             resetter=MagicMock(spec=IPasswordResetterProtocol),
         )
 
-        result = orchestrator.list_credentials(
+        response = orchestrator.execute(PasswordRequest(
+            op="list_credentials",
             csv_path="profile.csv",
             environ={"BAA_PROFILE_TEST": "user|secret|https://example.com"},
-        )
+        ))
 
-        assert result is expected
+        assert response.ok is True
+        assert response.payload is expected
         lister.list_credentials.assert_called_once_with(
             csv_path="profile.csv",
             environ={"BAA_PROFILE_TEST": "user|secret|https://example.com"},
@@ -132,14 +135,8 @@ class TestPasswordContract:
             resetter=PasswordResetter(),
         )
         assert isinstance(orchestrator, IPasswordAggregate)
-        assert hasattr(orchestrator, "export_passwords")
-        assert hasattr(orchestrator, "import_password_csv")
-        assert hasattr(orchestrator, "list_credentials")
-        assert hasattr(orchestrator, "reset_passwords")
-        assert callable(orchestrator.export_passwords)
-        assert callable(orchestrator.import_password_csv)
-        assert callable(orchestrator.list_credentials)
-        assert callable(orchestrator.reset_passwords)
+        assert hasattr(orchestrator, "execute")
+        assert callable(orchestrator.execute)
 
     def test_all_abstract_methods_implemented(self) -> None:
         assert not inspect.isabstract(PasswordExporter)

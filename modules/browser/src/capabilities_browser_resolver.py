@@ -3,13 +3,16 @@
 Detects browser executable binary paths and prefix arguments across
 native PATH, Snap, and Flatpak packaging.
 """
+
 from __future__ import annotations
 
 import shutil
 import subprocess
 from typing import Final
 
-from modules.shared.src.contract_browser_protocol import IBrowserResolverProtocol
+from modules.shared.src.browser.contract_browser_protocol import (
+    IBrowserResolverProtocol,
+)
 from modules.shared.src.taxonomy_common_error import BraveBrowserError
 from modules.shared.src.taxonomy_common_vo import BrowserKind
 from modules.shared.src.utility_common_logger import logger
@@ -50,7 +53,12 @@ class BrowserBinaryResolver(IBrowserResolverProtocol):
     ) -> tuple[str, list[str]]:
         """Detect and resolve browser executable binary and prefix arguments."""
         cmd, args = detect_browser_bin(browser_type)
-        logger.info("Resolved browser executable", browser=str(browser_type), binary=cmd, prefix=args)
+        logger.info(
+            "Resolved browser executable",
+            browser=str(browser_type),
+            binary=cmd,
+            prefix=args,
+        )
         return cmd, args
 
     # ─── Block 3: Dunder Methods, Factories & Helpers ─────
@@ -58,7 +66,9 @@ class BrowserBinaryResolver(IBrowserResolverProtocol):
         return "BrowserBinaryResolver()"
 
 
-def detect_browser_bin(browser_type: BrowserKind | str = "brave") -> tuple[str, list[str]]:
+def detect_browser_bin(
+    browser_type: BrowserKind | str = "brave",
+) -> tuple[str, list[str]]:
     """Resolve browser binary and arguments across Native, Snap, and Flatpak."""
     b_key = str(browser_type).lower()
 
@@ -86,4 +96,6 @@ def detect_browser_bin(browser_type: BrowserKind | str = "brave") -> tuple[str, 
         if res.returncode == 0:
             return flatpak_bin, ["run", app_id]
 
-    raise BraveBrowserError(f"No executable found for browser '{browser_type}' across Native, Snap, or Flatpak.")
+    raise BraveBrowserError(
+        f"No executable found for browser '{browser_type}' across Native, Snap, or Flatpak."
+    )

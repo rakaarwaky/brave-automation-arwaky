@@ -1,21 +1,24 @@
 """Password Domain Orchestrator Agent.
 
-Orchestration only: delegates password operations to injected capability protocols.
+Orchestration only: dispatches the single password aggregate entry point to the
+injected exporter, importer, lister, and resetter capability protocols.
 """
+
 from __future__ import annotations
 
-from collections.abc import Mapping
-from pathlib import Path
-from typing import Any
-
-from modules.shared.src.contract_password_aggregate import IPasswordAggregate
-from modules.shared.src.contract_password_protocol import (
+from modules.shared.src.password.contract_password_aggregate import IPasswordAggregate
+from modules.shared.src.password.contract_password_protocol import (
     IPasswordExporterProtocol,
     IPasswordImporterProtocol,
     IPasswordListerProtocol,
     IPasswordResetterProtocol,
 )
-from modules.shared.src.taxonomy_common_vo import ProfileCreds
+from modules.shared.src.taxonomy_common_error import (
+    BraveAutomationError,
+    ConfigurationError,
+)
+from modules.shared.src.taxonomy_common_vo import PasswordRequest, PasswordResponse
+from modules.shared.src.utility_common_logger import logger
 
 
 class PasswordOrchestrator(IPasswordAggregate):
@@ -33,48 +36,66 @@ class PasswordOrchestrator(IPasswordAggregate):
         self._lister = lister
         self._resetter = resetter
 
-    def export_passwords(
-        self,
-        csv_path: Path | str | None = None,
-        creds: Mapping[str, ProfileCreds] | None = None,
-        output_all_dir: Path | str | None = None,
-        output_file: Path | str | None = None,
-    ) -> dict[str, Any]:
-        """Generate and export passwords.csv."""
-        return self._exporter.export_password_csvs(
-            creds=creds,
-            output_all_dir=output_all_dir,
-            csv_path=csv_path,
-            output_file=output_file,
+    # ─── Block 2: Aggregate Method Implementation ────────
+    def execute(self, request: PasswordRequest) -> PasswordResponse:
+        """Single entry point: dispatch the requested password operation to its capability."""
+        try:
+            if request.op == "export_passwords":
+                payload = self._exporter.export_password_csvs(
+                    csv_path=request.csv_path,
+                    output_all_dir=request.output_all_dir,
+                    output_file=request.output_file,
+                )
+                return PasswordResponse(op="export_passwords", ok=True, payload=payload)
+            if request.op == "list_credentials":
+                payload = self._lister.list_credentials(
+                    csv_path=request.csv_path,
+                    environ=request.environ,
+                )
+                return PasswordResponse(op="list_credentials", ok=True, payload=payload)
+            if request.op == "import_password_csv":
+                if not request.csv_path:
+                    raise ConfigurationError(
+                        "CSV path is required for password import."
+                    )
+                payload = self._importer.import_password_csv(
+                    csv_path=request.csv_path,
+                    sync_profiles=request.sync_profiles,
+                    user_data_dir=request.user_data_dir,
+                )
+                return PasswordResponse(
+                    op="import_password_csv", ok=True, payload=payload
+                )
+            if request.op == "reset_passwords":
+                payload = self._resetter.reset_all_passwords(
+                    user_data_dir=request.user_data_dir
+                )
+                return PasswordResponse(op="reset_passwords", ok=True, payload=payload)
+        except (
+            BraveAutomationError,
+            ConfigurationError,
+            OSError,
+            TimeoutError,
+            ValueError,
+            KeyError,
+        ) as exc:
+            logger.error(
+                "Password aggregate operation failed", op=request.op, error=str(exc)
+            )
+            return PasswordResponse(
+                op=request.op, ok=False, payload=None, error=str(exc)
+            )
+        return PasswordResponse(
+            op=request.op,
+            ok=False,
+            payload=None,
+            error=f"Unsupported operation {request.op}",
         )
 
-    def list_credentials(
-        self,
-        csv_path: Path | str | None = None,
-        environ: Mapping[str, str] | None = None,
-    ) -> dict[str, ProfileCreds]:
-        """List configured credentials through the injected lister capability."""
-        return self._lister.list_credentials(csv_path=csv_path, environ=environ)
-
-    def import_password_csv(
-        self,
-        csv_path: Path | str,
-        sync_profiles: bool = True,
-        user_data_dir: Path | str | None = None,
-    ) -> dict[str, ProfileCreds]:
-        """Import and parse a Chromium password CSV via the importer capability."""
-        return self._importer.import_password_csv(
-            csv_path=csv_path,
-            sync_profiles=sync_profiles,
-            user_data_dir=user_data_dir,
-        )
-
-    def reset_passwords(
-        self,
-        user_data_dir: Path | str | None = None,
-    ) -> dict[str, Any]:
-        """Wipe all saved passwords across all browser profiles."""
-        return self._resetter.reset_all_passwords(user_data_dir=user_data_dir)
+    # ─── Block 3: Dunder Methods, Factories & Helpers ────
+    def _safe_failure_message(self, exc: Exception) -> str:
+        """Avoid leaking potentially sensitive exception details to callers."""
+        return f"{type(exc).__name__}: {exc}"
 
     def __repr__(self) -> str:
         return "PasswordOrchestrator()"

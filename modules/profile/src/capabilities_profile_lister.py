@@ -2,12 +2,13 @@
 
 Discovers and lists browser profile directories and Local State metadata.
 """
+
 from __future__ import annotations
 
 from pathlib import Path
 from typing import Any
 
-from modules.shared.src.contract_profile_protocol import IProfileListerProtocol
+from modules.shared.src.profile.contract_profile_protocol import IProfileListerProtocol
 from modules.shared.src.taxonomy_common_vo import ProfileName
 from modules.shared.src.utility_profile_discovery import (
     discover_profiles,

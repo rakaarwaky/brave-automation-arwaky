@@ -2,6 +2,7 @@
 
 Stateless standalone functions only.
 """
+
 from __future__ import annotations
 
 import errno
@@ -26,7 +27,13 @@ def socket_live(path: Path) -> bool | None:
         return False
     except ConnectionRefusedError:
         return False
-    except (TimeoutError, BlockingIOError, InterruptedError, PermissionError, OSError) as exc:
+    except (
+        TimeoutError,
+        BlockingIOError,
+        InterruptedError,
+        PermissionError,
+        OSError,
+    ) as exc:
         if getattr(exc, "errno", None) == errno.ENOENT:
             return False
         if getattr(exc, "errno", None) == errno.ECONNREFUSED:
@@ -137,4 +144,3 @@ def close_running_brave() -> bool:
     )
     time.sleep(0.5)
     return True
-

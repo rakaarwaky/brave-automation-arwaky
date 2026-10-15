@@ -2,6 +2,7 @@
 
 Stateless standalone functions only.
 """
+
 from __future__ import annotations
 
 import json
@@ -37,7 +38,9 @@ def brave_user_data_dir() -> Path:
     if override:
         path = Path(override).expanduser()
         if not path.is_absolute():
-            raise ConfigurationError(f"{USER_DATA_DIR_ENV}={override!r} must be an absolute path.")
+            raise ConfigurationError(
+                f"{USER_DATA_DIR_ENV}={override!r} must be an absolute path."
+            )
         if path.exists() and not path.is_dir():
             raise ConfigurationError(
                 f"{USER_DATA_DIR_ENV}={override!r} exists but is not a directory."
@@ -45,12 +48,15 @@ def brave_user_data_dir() -> Path:
         return path
     if "PYTEST_CURRENT_TEST" in os.environ:
         import tempfile
+
         test_dir = Path(tempfile.gettempdir()) / "baa_test_isolated_brave"
         test_dir.mkdir(parents=True, exist_ok=True)
         return test_dir
     candidates = candidate_user_data_dirs()
     if not candidates:
-        raise ConfigurationError("Could not determine a Brave user-data directory on Linux.")
+        raise ConfigurationError(
+            "Could not determine a Brave user-data directory on Linux."
+        )
     for base in candidates:
         if (base / "Local State").exists():
             return base
@@ -116,7 +122,9 @@ def read_local_state(user_data_dir: Path | str | None = None) -> dict[str, Any]:
             data = json.load(f)
             return data if isinstance(data, dict) else {}
     except (json.JSONDecodeError, OSError) as e:
-        _logger.warning("Failed to read Brave Local State file %s: %s", str(path), str(e))
+        _logger.warning(
+            "Failed to read Brave Local State file %s: %s", str(path), str(e)
+        )
         return {}
 
 
@@ -155,7 +163,11 @@ def get_existing_brave_profiles(
     if (base / "Default").is_dir():
         profiles.append("Default")
     for child in base.iterdir() if base.is_dir() else []:
-        if child.is_dir() and child.name.startswith("Profile ") and child.name != "Default":
+        if (
+            child.is_dir()
+            and child.name.startswith("Profile ")
+            and child.name != "Default"
+        ):
             profiles.append(child.name)
     return sorted(profiles) or ["Default"]
 
@@ -172,7 +184,9 @@ def display_name_index(info_cache: dict[str, dict[str, Any]]) -> dict[str, str]:
     return index
 
 
-def resolve_profile_dir(profile_name: str | ProfileName, user_data_dir: Path | str | None = None) -> str:
+def resolve_profile_dir(
+    profile_name: str | ProfileName, user_data_dir: Path | str | None = None
+) -> str:
     """Map a profile name to its actual Chromium profile directory name."""
     name_str = str(profile_name)
     base = Path(user_data_dir) if user_data_dir else brave_user_data_dir()

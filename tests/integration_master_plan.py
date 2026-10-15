@@ -23,9 +23,9 @@ from modules.google.src.agent_google_orchestrator import GoogleOrchestrator
 from modules.google.src.capabilities_google_login import GoogleLoginAutomation
 from modules.google.src.capabilities_google_logout import GoogleLogoutAutomation
 from modules.google.src.capabilities_google_session import GoogleSessionStorage
-from modules.shared.src.taxonomy_common_vo import GoogleRequest
 from modules.profile.src.capabilities_profile_importer import ensure_profiles
 from modules.shared.src.taxonomy_common_error import ConfigurationError
+from modules.shared.src.taxonomy_common_vo import GoogleRequest
 from modules.shared.src.utility_common_logger import (
     _SENSITIVE_KEYS,
     _redact_sensitive_data,

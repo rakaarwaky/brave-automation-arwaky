@@ -3,6 +3,7 @@ Brave Profile Module.
 
 Re-exports public API from the internal src/ implementation.
 """
+
 from __future__ import annotations
 
 from .src import (
@@ -48,4 +49,3 @@ __all__ = [
     "read_local_state",
     "validate_profile_name",
 ]
-

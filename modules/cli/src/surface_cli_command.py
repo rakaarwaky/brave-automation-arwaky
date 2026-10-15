@@ -2,6 +2,7 @@
 
 Coordinates user-facing commands by delegating to domain aggregate contracts.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -17,15 +18,19 @@ from typing import Any
 
 from modules.cli.src.surface_cli_interactive import run_interactive_wizard
 from modules.cli.src.surface_cli_parser import build_cli_parser
-from modules.shared.src.contract_google_aggregate import IGoogleAggregate
-from modules.shared.src.contract_password_aggregate import IPasswordAggregate
-from modules.shared.src.contract_profile_aggregate import IProfileAggregate
-from modules.shared.src.contract_workspace_aggregate import IWorkspaceAggregate
+from modules.shared.src.google.contract_google_aggregate import IGoogleAggregate
+from modules.shared.src.password.contract_password_aggregate import IPasswordAggregate
+from modules.shared.src.profile.contract_profile_aggregate import IProfileAggregate
 from modules.shared.src.taxonomy_common_error import (
     BraveAutomationError,
     ConfigurationError,
 )
-from modules.shared.src.taxonomy_common_vo import GoogleRequest, ProfileName
+from modules.shared.src.taxonomy_common_vo import (
+    GoogleRequest,
+    PasswordRequest,
+    ProfileName,
+    ProfileRequest,
+)
 from modules.shared.src.utility_common_logger import logger
 from modules.shared.src.utility_profile_credential import (
     load_profile_credentials_from_csv,
@@ -35,6 +40,9 @@ from modules.shared.src.utility_profile_discovery import (
     browser_user_data_dir,
     discover_profiles,
     get_existing_brave_profiles,
+)
+from modules.shared.src.workspace.contract_workspace_aggregate import (
+    IWorkspaceAggregate,
 )
 
 _shutdown_hooks: list[Callable[[], None]] = []
@@ -104,15 +112,27 @@ class CliCommandSurface:
         known = {f.lower() for f in info} | {
             str(a.get("name", "")).strip().lower() for a in info.values()
         }
-        missing = [name for name in wanted if validate_profile_name(name).lower() not in known]
+        missing = [
+            name for name in wanted if validate_profile_name(name).lower() not in known
+        ]
         for name in wanted:
-            hit = name if name.lower() in {f.lower() for f in info} else next(
-                (f for f, a in info.items() if str(a.get("name", "")).strip().lower() == name.lower()),
-                "MISSING",
+            hit = (
+                name
+                if name.lower() in {f.lower() for f in info}
+                else next(
+                    (
+                        f
+                        for f, a in info.items()
+                        if str(a.get("name", "")).strip().lower() == name.lower()
+                    ),
+                    "MISSING",
+                )
             )
             logger.info("Configured profile", name=name, brave_profile=hit)
         if missing:
-            logger.warning(f"{len(missing)} profile(s) not created yet: {', '.join(missing)}")
+            logger.warning(
+                f"{len(missing)} profile(s) not created yet: {', '.join(missing)}"
+            )
             logger.info(f"Run: baa profile ensure --csv {csv_path or 'profile.csv'}")
 
     def cmd_profile_ensure(self, args: argparse.Namespace) -> None:
@@ -132,14 +152,21 @@ class CliCommandSurface:
             raise ConfigurationError(
                 f"No profile entries found. Provide {csv_path or 'profile.csv'} or pass names explicitly."
             )
-        logger.info(f"Ensuring {browser.title()} profiles", user_data_dir=str(base), requested=len(names))
-        outcomes = self._profile.ensure_profiles(
-            names=names,
+        logger.info(
+            f"Ensuring {browser.title()} profiles",
             user_data_dir=base,
-            dry_run=args.dry_run,
-            force=args.yes,
-            csv_path=csv_path,
+            requested=len(names),
         )
+        outcomes = self._profile.execute(
+            ProfileRequest(
+                op="ensure_profiles",
+                names=tuple(names) if names is not None else None,
+                user_data_dir=base,
+                dry_run=args.dry_run,
+                force=args.yes,
+                csv_path=csv_path,
+            )
+        ).payload
         created = [o["dir_name"] for o in outcomes if o["status"] == "created"]
         would = [o["dir_name"] for o in outcomes if o["status"] == "would-create"]
         existing = [o["dir_name"] for o in outcomes if o["status"] == "exists"]
@@ -161,11 +188,14 @@ class CliCommandSurface:
         csv_path = getattr(args, "csv", None)
         browser = getattr(args, "browser", "brave")
         base = browser_user_data_dir(browser)
-        res = self._profile.export_profiles(
-            output_path=csv_path,
-            user_data_dir=base,
-            browser_type=browser,
-        )
+        res = self._profile.execute(
+            ProfileRequest(
+                op="export_profiles",
+                output_path=csv_path,
+                user_data_dir=base,
+                browser_type=browser,
+            )
+        ).payload
         logger.info(
             "Profile export complete",
             target=res["target_file"],
@@ -191,14 +221,19 @@ class CliCommandSurface:
                     logger.info("Profile reset cancelled.")
                     return
             else:
-                raise ConfigurationError("Profile reset requires --yes confirmation in non-interactive mode.")
+                raise ConfigurationError(
+                    "Profile reset requires --yes confirmation in non-interactive mode."
+                )
 
-        res = self._profile.reset_profiles(
-            names=names or None,
-            user_data_dir=base,
-            browser_type=browser,
-            assume_not_running=yes,
-        )
+        res = self._profile.execute(
+            ProfileRequest(
+                op="reset_profiles",
+                names=tuple(names) if names else None,
+                user_data_dir=base,
+                browser_type=browser,
+                force=yes,
+            )
+        ).payload
         logger.info(
             "Profile reset complete",
             total_deleted=res["total_deleted"],
@@ -221,13 +256,16 @@ class CliCommandSurface:
             headless=headless,
         )
 
-        res = self._profile.sync_profiles(
-            source_profile=source,
-            target_profiles=targets,
-            sync_code=code,
-            headless=headless,
-            browser_type=browser,
-        )
+        res = self._profile.execute(
+            ProfileRequest(
+                op="sync_profiles",
+                source_profile=source,
+                target_profiles=tuple(targets) if targets else None,
+                sync_code=code,
+                headless=headless,
+                browser_type=browser,
+            )
+        ).payload
 
         logger.info(
             "Sync Chain completed",
@@ -244,19 +282,20 @@ class CliCommandSurface:
                 error=outcome.get("error"),
             )
 
-
-
     def cmd_password_generate(self, args: argparse.Namespace) -> None:
         """Generate passwords.csv for Brave Password Manager."""
         csv_path = getattr(args, "csv", None)
         output_file = getattr(args, "output_file", None)
-        kwargs: dict[str, Any] = {
-            "csv_path": csv_path,
-            "output_all_dir": getattr(args, "all_dir", None),
-        }
-        if output_file is not None:
-            kwargs["output_file"] = output_file
-        res = self._password.export_passwords(**kwargs)
+        request = PasswordRequest(
+            op="export_passwords",
+            csv_path=csv_path,
+            output_all_dir=getattr(args, "all_dir", None),
+            output_file=output_file,
+        )
+        response = self._password.execute(request)
+        if not response.ok:
+            raise ConfigurationError(response.error or "Password CSV export failed.")
+        res = response.payload
         logger.info("Password CSV export successful!")
         logger.info(f"Passwords CSV: {res['passwords_csv']}")
         logger.info(f"Total accounts: {res['total_accounts']}")
@@ -268,39 +307,69 @@ class CliCommandSurface:
     def cmd_password_list(self, args: argparse.Namespace) -> None:
         """List all configured profile passwords from profile.csv or passwords.csv."""
         csv_path = getattr(args, "csv", None)
-        creds = self._password.list_credentials(csv_path=csv_path)
+        creds = self._password.execute(
+            PasswordRequest(
+                op="list_credentials",
+                csv_path=csv_path,
+            )
+        ).payload
         if not creds:
             logger.info("No profile credentials found in CSV.")
             return
         logger.info(f"Configured Credentials ({len(creds)}):")
         for name, c in creds.items():
-            logger.info("Account", profile=name, username=c["username"], password="********", url=c["url"])
+            logger.info(
+                "Account",
+                profile=name,
+                username=c["username"],
+                password="********",
+                url=c["url"],
+            )
 
     def cmd_password_import(self, args: argparse.Namespace) -> None:
         """Import Chromium password CSV file into all Brave profiles."""
         csv_file = Path(args.csv).expanduser()
         no_sync = getattr(args, "no_sync", False)
-        if no_sync:
-            creds = self._password.import_password_csv(csv_file, sync_profiles=False)
-        else:
-            creds = self._password.import_password_csv(csv_file)
-        logger.info(f"Successfully processed password CSV: {csv_file} ({len(creds)} entries)")
+        creds = self._password.execute(
+            PasswordRequest(
+                op="import_password_csv",
+                csv_path=str(csv_file),
+                sync_profiles=not no_sync,
+            )
+        ).payload
+        logger.info(
+            f"Successfully processed password CSV: {csv_file} ({len(creds)} entries)"
+        )
         for name, c in creds.items():
-            logger.info("Account", name=name, username=c["username"], password="********", sites=c["url"])
+            logger.info(
+                "Account",
+                name=name,
+                username=c["username"],
+                password="********",
+                sites=c["url"],
+            )
 
     def cmd_password_reset(self, args: argparse.Namespace) -> None:
         """Wipe all saved passwords from all Brave profiles."""
         yes = getattr(args, "yes", False)
         if not yes:
             if sys.stdin.isatty():
-                ans = input("⚠️  Are you sure you want to delete ALL passwords across all Brave profiles? [y/N]: ").strip().lower()
+                ans = (
+                    input(
+                        "⚠️  Are you sure you want to delete ALL passwords across all Brave profiles? [y/N]: "
+                    )
+                    .strip()
+                    .lower()
+                )
                 if ans not in {"y", "yes"}:
                     logger.info("Password reset cancelled.")
                     return
             else:
-                raise ConfigurationError("Password reset requires --yes confirmation in non-interactive mode.")
+                raise ConfigurationError(
+                    "Password reset requires --yes confirmation in non-interactive mode."
+                )
 
-        res = self._password.reset_passwords()
+        res = self._password.execute(PasswordRequest(op="reset_passwords")).payload
         logger.info(
             "Password reset complete",
             profiles_reset=res["profiles_reset"],
@@ -326,16 +395,22 @@ class CliCommandSurface:
             raise ConfigurationError(f"CSV file not found: {csv_file}")
 
         profiles_filter = [args.profile_name] if args.profile_name else None
-        logger.info("Executing Google login automation", csv=str(csv_file), filter=profiles_filter)
+        logger.info(
+            "Executing Google login automation",
+            csv=str(csv_file),
+            filter=profiles_filter,
+        )
 
-        response = self._google.execute(GoogleRequest(
-            op="login",
-            csv_path=str(csv_file),
-            profile_name=args.profile_name,
-            headless=args.headless,
-            delay_between=getattr(args, "delay", 2.0),
-            persist_session=not getattr(args, "no_session", False),
-        ))
+        response = self._google.execute(
+            GoogleRequest(
+                op="login",
+                csv_path=str(csv_file),
+                profile_name=args.profile_name,
+                headless=args.headless,
+                delay_between=getattr(args, "delay", 2.0),
+                persist_session=not getattr(args, "no_session", False),
+            )
+        )
         outcomes = response.payload if response.ok else []
 
         logger.info("=" * 40)
@@ -347,17 +422,27 @@ class CliCommandSurface:
 
     def cmd_google_logout(self, args: argparse.Namespace) -> None:
         """Execute automated Google logout for a specified profile."""
-        prof_name = getattr(args, "profile_name", None) or getattr(args, "profile_name_pos", None)
+        prof_name = getattr(args, "profile_name", None) or getattr(
+            args, "profile_name_pos", None
+        )
         if not prof_name:
-            raise ConfigurationError("Profile name is required for logout. Usage: baa google logout --profile <NAME>")
+            raise ConfigurationError(
+                "Profile name is required for logout. Usage: baa google logout --profile <NAME>"
+            )
 
         logger.info("Executing Google logout", profile=prof_name)
-        response = self._google.execute(GoogleRequest(
-            op="logout",
-            profile_name=prof_name,
-            headless=args.headless,
-        ))
-        res = response.payload if response.ok else {"status": "failed", "message": response.error}
+        response = self._google.execute(
+            GoogleRequest(
+                op="logout",
+                profile_name=prof_name,
+                headless=args.headless,
+            )
+        )
+        res = (
+            response.payload
+            if response.ok
+            else {"status": "failed", "message": response.error}
+        )
         status = res.get("status", "unknown").upper()
         logger.info(f"Logout result for '{prof_name}': {status} - {res.get('message')}")
 
@@ -379,12 +464,16 @@ class CliCommandSurface:
 
     def cmd_google_session_clear(self, args: argparse.Namespace) -> None:
         """Clear saved Google session cookies."""
-        prof_name = getattr(args, "profile_name", None) or getattr(args, "profile_name_pos", None)
+        prof_name = getattr(args, "profile_name", None) or getattr(
+            args, "profile_name_pos", None
+        )
         if prof_name:
-            cleared = self._google.execute(GoogleRequest(
-                op="clear_session",
-                profile_name=prof_name,
-            )).payload
+            cleared = self._google.execute(
+                GoogleRequest(
+                    op="clear_session",
+                    profile_name=prof_name,
+                )
+            ).payload
             if cleared:
                 logger.info(f"Cleared session cookies for '{prof_name}'.")
             else:
@@ -398,7 +487,11 @@ class CliCommandSurface:
             assume_yes = getattr(args, "yes", False)
             if not assume_yes:
                 try:
-                    answer = input(f"Clear {len(sessions)} saved session(s)? [y/N] ").strip().lower()
+                    answer = (
+                        input(f"Clear {len(sessions)} saved session(s)? [y/N] ")
+                        .strip()
+                        .lower()
+                    )
                 except (EOFError, KeyboardInterrupt):
                     logger.info("Aborted. No sessions were cleared.")
                     return
@@ -408,10 +501,12 @@ class CliCommandSurface:
 
             count = 0
             for s in sessions:
-                if self._google.execute(GoogleRequest(
-                    op="clear_session",
-                    profile_name=s["profile"],
-                )).payload:
+                if self._google.execute(
+                    GoogleRequest(
+                        op="clear_session",
+                        profile_name=s["profile"],
+                    )
+                ).payload:
                     count += 1
             logger.info(f"Cleared {count} saved session(s).")
 
@@ -530,7 +625,14 @@ def main(
         sys.exit(1)
     except KeyboardInterrupt:
         sys.exit(130)
-    except (OSError, RuntimeError, ValueError, TypeError, KeyError, AttributeError) as exc:
+    except (
+        OSError,
+        RuntimeError,
+        ValueError,
+        TypeError,
+        KeyError,
+        AttributeError,
+    ) as exc:
         logger.error(f"Unexpected fatal error: {exc}")
         if os.environ.get("BAA_LOG_LEVEL", "").upper() == "DEBUG":
             traceback.print_exc()

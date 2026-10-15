@@ -1,4 +1,5 @@
 """Aggregate contract for workspace initialization."""
+
 from __future__ import annotations
 
 from abc import ABC, abstractmethod

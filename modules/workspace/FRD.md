@@ -1,5 +1,10 @@
 # FRD — Workspace Provisioner Module (`modules/workspace`)
 
+## Reference
+
+- PRD: [PRD.md](../../PRD.md)
+- Backlog: [BACKLOG.md](BACKLOG.md)
+
 ## System Overview
 
 The Workspace module implements repository and workspace environment provisioning (`baa init`), establishing isolated XDG directories, linking local `.baa/` shortcuts, generating private `profile.csv` credential templates, and configuring `.gitignore`.
@@ -10,31 +15,34 @@ The module follows the **1 FR = 1 Capability** design, where each Functional Req
 ┌────────────────────────────────────────────────────────┐
 │                   modules/workspace                    │
 ├────────────────────────────────────────────────────────┤
-│  Agent Orchestrator: agent_workspace_orchestrator.py   │
-│  DI Container:       root_workspace_container.py       │
+│  Agent Orchestrator: WorkspaceOrchestrator             │
+│  DI Container:       WorkspaceContainer                │
 ├────────────────────────────────────────────────────────┤
-│  FR-001: Workspace Initialization Capability           │
-│          (capabilities_workspace_provisioner.py)      │
+│  FR-WORKSPACE-001: Workspace Initialization Capability │
+│          (WorkspaceProvisioner)                        │
 └────────────────────────────────────────────────────────┘
 ```
 
 ## Functional Requirements
 
-### FR-001: Workspace Initialization & Environment Provisioning
+### FR-WORKSPACE-001: Initialize Workspace Environment
 
 - **Description**: Configures a target repository directory for local development with XDG symlinks, private permission enforcement, `profile.csv` template creation, and `.gitignore` integration.
 - **Input**:
-  - `target_dir`: Root workspace path to initialize (`Path | str`, defaults to current working directory `"."`).
+  - `target_dir`: Root workspace path to initialize (`Path | str | ProfileDirectory`, defaults to current working directory `"."`).
 - **Output**:
   - Structured summary dictionary containing:
     - `target_dir`: Resolved absolute path of the target directory.
     - `dot_baa`: Absolute path of the `.baa/` directory.
-    - `symlinks`: Dictionary of created symlinks (`log`, `output`, `session`, `config`, `cache`).
+    - `symlinks`: Dictionary of created symlinks (`log`, `output`, `session`, `config`, `cache`, `venv`).
     - `xdg`: Dictionary of resolved XDG base directory paths.
+    - `profile_csv_created`: Whether a new template `profile.csv` was created.
+    - `gitignore_updated`: Whether `.gitignore` was modified.
 - **Business Rules**:
   - Ensures standard XDG directories (`config`, `data`, `state`, `cache`) exist under `$XDG_*/baa` with mode `0700`.
   - Creates `.baa/` directory in `target_dir` containing relative symlinks pointing to XDG paths.
-  - Stale non-symlink directories inside `.baa/` are safely renamed to `<name>.stale-<timestamp>` rather than deleted.
+  - Symlinks `target_dir/.venv` to the shared virtual environment directory when it does not already resolve there.
+  - Stale non-symlink directories inside `.baa/` are safely renamed to `<name>.stale-<timestamp>-<suffix>` rather than deleted.
   - Generates a template `profile.csv` file created with mode `0600` if not already present.
   - Updates `.gitignore` to ensure `.baa/`, `.env`, `profile.csv`, `passwords.csv`, and credential outputs are excluded from version control.
   - Idempotent: safe to run multiple times without corrupting existing configuration.
@@ -47,49 +55,56 @@ The module follows the **1 FR = 1 Capability** design, where each Functional Req
 
 ## API Contract
 
-| Operation | Input | Output | Description |
-|-----------|-------|--------|-------------|
-| `init_workspace(target_dir)` | `Path \| str` | `dict[str, Any]` | Bootstrap XDG directories, symlinks, profile.csv, and .gitignore |
-| `initialize_workspace(target_dir)` | `Path \| str \| ProfileDirectory` | `dict[str, Any]` | Orchestrator entry point for workspace initialization |
+### Protocol API
+
+| Method | Input | Output | Error | Event | Description |
+|--------|-------|--------|-------|-------|-------------|
+| `initialize_workspace` | `target_dir: Path \| str \| ProfileDirectory = "."` | `dict[str, Any]` summary of provisioned paths | `ConfigurationError` when the target directory is invalid or unwritable | `workspace.initialized` | Bootstrap workspace directory, symlinks, `profile.csv`, and `.gitignore` |
+
+### Aggregate API
+
+| Method | Input | Output | Error | Event | Description |
+|--------|-------|--------|-------|-------|-------------|
+| `initialize_workspace` | `target_dir: Path \| str \| ProfileDirectory = "."` | `dict[str, Any]` summary of provisioned paths | `ConfigurationError` when the target directory is invalid or unwritable | `workspace.initialized` | Composite entry point that delegates workspace bootstrapping to the injected provisioner |
 
 ## Integration Points
 
-- **Internal**:
-  - `modules/shared`: Uses `utility_common_fs` for XDG directory resolution (`resolve_base_dir`) and private directory creation (`ensure_private_dir`).
-  - `modules/cli`: Invoked by `baa init [--dir PATH]`.
-- **External**:
-  - Target project repository root (`.baa/`, `profile.csv`, `.gitignore`).
+| System | Direction | Purpose | Failure mode |
+|--------|-----------|---------|--------------|
+| XDG base directories (`$XDG_CONFIG_HOME`, `$XDG_DATA_HOME`, `$XDG_STATE_HOME`, `$XDG_CACHE_HOME`) | out | Host all application state under `baa/` subdirectories with private permissions | Directory creation fails on a read-only or unwritable location → `ConfigurationError` raised to the caller |
+| Shared filesystem utilities | in | Resolve XDG bases and create private directories/files (`0700`/`0600`) | Underlying permission enforcement fails → error surfaces with diagnostic message |
+| CLI surface (`baa init [--dir PATH]`) | in | Invoke workspace provisioning for a target repository directory | Invalid `--dir` argument → `ConfigurationError` reported on the command line |
+| Target project repository root | out | Materialise `.baa/` symlinks, `profile.csv`, `.venv` link, and `.gitignore` entries | Existing non-symlink directory blocks a link → the stale directory is renamed aside and a warning is logged |
 
-## Non-functional Requirements (Detailed)
+## Non-functional Requirements
 
-- **Security**:
-  - Directory structures are created with mode `0700`.
-  - Template `profile.csv` file is created directly with mode `0600`.
-  - Secret paths are automatically appended to `.gitignore` to prevent accidental credential commits.
-- **Idempotency & Safety**:
-  - Re-running `baa init` never overwrites existing `profile.csv` credentials.
-  - Stale directories are backed up with timestamps, preventing data loss.
-- **Performance**:
-  - Workspace bootstrapping completes in `< 20ms`.
+| Metric | Target | Measurement method |
+|--------|--------|--------------------|
+| XDG directory permission mode | `0700` on every auto-created directory | `stat` mode check on each created directory in the test suite |
+| Secret template permission mode | `0600` on `profile.csv` | `stat` mode check on the generated template file |
+| Idempotency | Re-running initialization never overwrites an existing `profile.csv` | Repeat provisioning in tests and compare file content hashes |
+| Stale directory safety | No directory is ever deleted; stale entries are renamed with a timestamp | Inspect `.baa/` after a conflict and confirm recovery path exists |
+| Start-up latency | Workspace bootstrapping completes in under 20 ms | Wall-clock timing of the initialization call in benchmarks |
+| Secret exposure prevention | `.baa/`, `.env`, `profile.csv`, `passwords.csv`, and credential outputs listed in `.gitignore` | Grep `.gitignore` entries after provisioning |
 
-## Test Scenarios / QA Checklist
+## Test Scenarios
 
-- [x] Creates `.baa/` directory with symlinks to XDG defaults (`log`, `output`, `session`, `config`, `cache`).
-- [x] Enforces mode `0700` on created XDG directories.
-- [x] Creates `profile.csv` template with mode `0600` only if missing.
-- [x] Appends `.baa/` and secret patterns to `.gitignore` idempotently.
-- [x] Safely backs up stale non-symlink directories in `.baa/` with timestamp.
+- Creates `.baa/` directory with symlinks to XDG defaults (`log`, `output`, `session`, `config`, `cache`, `venv`).
+- Enforces mode `0700` on created XDG directories.
+- Creates `profile.csv` template with mode `0600` only if missing.
+- Appends `.baa/` and secret patterns to `.gitignore` idempotently.
+- Safely backs up stale non-symlink directories in `.baa/` with timestamp.
+- Re-running initialization leaves an existing `profile.csv` unchanged.
+- Symlinks `target_dir/.venv` to the shared virtual environment directory.
 
 ## Assumptions & Constraints
 
 - Target directory must be writable by the running user.
 - Symlink creation requires appropriate filesystem support.
+- When archiving or syncing the workspace, symlinks must not be dereferenced, or user credentials would be copied into the archive.
 
 ## Glossary
 
 - **XDG Base Directory**: Specification defining standard Linux locations for user data, configuration, state, and cache.
-- **`.baa/` Shortcuts**: Convenient local repository symlinks pointing to global `$XDG_*` application paths.
-
-## Reference
-
-- PRD: [PRD.md](../PRD.md)
+- **Workspace**: A target repository directory provisioned with `.baa/` shortcuts and credential templates.
+- **Stale Directory**: A pre-existing non-symlink directory occupying a symlink slot; it is renamed aside rather than deleted.

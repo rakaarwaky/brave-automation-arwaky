@@ -3,6 +3,7 @@
 Wires browser capabilities (Resolver, Selector, Executor, Connector)
 to BrowserOrchestrator and provides driver access.
 """
+
 from __future__ import annotations
 
 from typing import Any
@@ -12,8 +13,8 @@ from modules.browser.src.capabilities_browser_connector import BrowserCdpConnect
 from modules.browser.src.capabilities_browser_executor import BrowserProcessExecutor
 from modules.browser.src.capabilities_browser_resolver import BrowserBinaryResolver
 from modules.browser.src.capabilities_browser_selector import BrowserPortSelector
-from modules.shared.src.contract_browser_aggregate import IBrowserAggregate
-from modules.shared.src.contract_browser_protocol import (
+from modules.shared.src.browser.contract_browser_aggregate import IBrowserAggregate
+from modules.shared.src.browser.contract_browser_protocol import (
     IBrowserConnectorProtocol,
     IBrowserDriverProtocol,
     IBrowserExecutorProtocol,
@@ -34,11 +35,15 @@ class BraveProcessManager(IBrowserDriverProtocol):
         self._connector: IBrowserConnectorProtocol = BrowserCdpConnector()
         self.proc: Any = None
 
-    def start(self, profile: ProfileName | str | None = None, headless: bool = False) -> Any:
+    def start(
+        self, profile: ProfileName | str | None = None, headless: bool = False
+    ) -> Any:
         bin_path, args = self._resolver.resolve_binary("brave")
         if self.port <= 0:
             self.port = self._selector.select_free_port()
-        self.proc = self._executor.execute_process(bin_path, args, self.port, profile, headless)
+        self.proc = self._executor.execute_process(
+            bin_path, args, self.port, profile, headless
+        )
         return self.proc
 
     def stop(self) -> None:

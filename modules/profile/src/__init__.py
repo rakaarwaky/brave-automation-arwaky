@@ -1,4 +1,5 @@
 """Brave Profile Management implementation package."""
+
 from modules.shared.src import utility_profile_discovery as discovery
 from modules.shared.src.taxonomy_common_constant import (
     SUPPORTED_BROWSERS,
@@ -49,5 +50,3 @@ __all__ = [
     "read_local_state",
     "validate_profile_name",
 ]
-
-

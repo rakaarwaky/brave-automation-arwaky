@@ -57,7 +57,7 @@ baa password generate
                            └────────────────────────┘
 ```
 
-## Project Structure
+### Project Structure
 
 ```text
 modules/
@@ -77,7 +77,7 @@ modules/
     └── FRD.md
 ```
 
-## Available Scripts
+## Available Scripts / Commands
 
 
 | Command                                     | Description                                                              |

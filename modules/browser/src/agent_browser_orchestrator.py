@@ -3,6 +3,7 @@
 Orchestration only: coordinates binary resolution, port allocation,
 process lifecycle execution, and CDP connection without direct I/O.
 """
+
 from __future__ import annotations
 
 import contextlib
@@ -10,8 +11,8 @@ from collections.abc import AsyncIterator
 from contextlib import AbstractAsyncContextManager
 from typing import Any
 
-from modules.shared.src.contract_browser_aggregate import IBrowserAggregate
-from modules.shared.src.contract_browser_protocol import (
+from modules.shared.src.browser.contract_browser_aggregate import IBrowserAggregate
+from modules.shared.src.browser.contract_browser_protocol import (
     IBrowserConnectorProtocol,
     IBrowserExecutorProtocol,
     IBrowserResolverProtocol,
@@ -45,7 +46,9 @@ class BrowserOrchestrator(IBrowserAggregate):
         browser_type: BrowserKind | str = "brave",
     ) -> AbstractAsyncContextManager[Any]:
         """Single entry point: launches browser, connects CDP, yields Page, and ensures teardown."""
-        return self._create_session_context(profile=profile, headless=headless, browser_type=browser_type)
+        return self._create_session_context(
+            profile=profile, headless=headless, browser_type=browser_type
+        )
 
     # ─── Block 3: Dunder Methods, Factories & Helpers ─────
     @contextlib.asynccontextmanager
@@ -82,7 +85,9 @@ class BrowserOrchestrator(IBrowserAggregate):
                 self._executor.terminate_process(proc)
             return
 
-        raise BraveBrowserError(f"Browser session failed after retries: {last_error}") from last_error
+        raise BraveBrowserError(
+            f"Browser session failed after retries: {last_error}"
+        ) from last_error
 
     def __repr__(self) -> str:
         return "BrowserOrchestrator()"

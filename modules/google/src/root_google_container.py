@@ -2,15 +2,16 @@
 
 Wires Google capabilities to GoogleOrchestrator agent.
 """
+
 from __future__ import annotations
 
 from modules.google.src.agent_google_orchestrator import GoogleOrchestrator
 from modules.google.src.capabilities_google_login import GoogleLoginAutomation
 from modules.google.src.capabilities_google_logout import GoogleLogoutAutomation
 from modules.google.src.capabilities_google_session import GoogleSessionStorage
-from modules.shared.src.contract_browser_aggregate import IBrowserAggregate
-from modules.shared.src.contract_google_aggregate import IGoogleAggregate
-from modules.shared.src.contract_google_protocol import (
+from modules.shared.src.browser.contract_browser_aggregate import IBrowserAggregate
+from modules.shared.src.google.contract_google_aggregate import IGoogleAggregate
+from modules.shared.src.google.contract_google_protocol import (
     IGoogleLoginProtocol,
     IGoogleLogoutProtocol,
     IGoogleSessionProtocol,

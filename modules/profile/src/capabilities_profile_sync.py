@@ -3,6 +3,7 @@
 Automates Brave Sync Chain creation, joining, and data category configuration
 via Chromium DevTools Protocol (CDP) and Playwright.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -25,8 +26,9 @@ else:
         Page = object
         PlaywrightError = _FallbackPlaywrightError
 
-from modules.shared.src.contract_profile_protocol import IProfileSyncProtocol
+from modules.shared.src.profile.contract_profile_protocol import IProfileSyncProtocol
 from modules.shared.src.taxonomy_common_error import BraveAutomationError
+from modules.shared.src.taxonomy_common_vo import ProfileCount
 from modules.shared.src.utility_common_logger import logger
 
 BRAVE_SYNC_URL: Final[str] = "brave://settings/braveSync"
@@ -77,6 +79,10 @@ class ProfileSyncAutomation(IProfileSyncProtocol):
         timeout = timeout_ms or self._default_timeout_ms
         return await _get_sync_status_impl(page, timeout)
 
+    def count_joined_profiles(self, outcomes: list[dict[str, Any]]) -> ProfileCount:
+        """Count how many profile sync outcomes report a joined status."""
+        return ProfileCount(sum(1 for o in outcomes if o.get("status") == "joined"))
+
     # ─── Block 3: Dunder Methods, Factories, Helpers ──────
     def __repr__(self) -> str:
         return f"ProfileSyncAutomation(default_timeout_ms={self._default_timeout_ms})"
@@ -85,6 +91,7 @@ class ProfileSyncAutomation(IProfileSyncProtocol):
 # ─────────────────────────────────────────────────────────
 # Internal Implementation Helpers (Block 3 scope)
 # ─────────────────────────────────────────────────────────
+
 
 async def _navigate_to_sync_page(page: Any, timeout_ms: int) -> None:
     """Navigate page to Brave Sync settings page and activate the Sync tab."""
@@ -96,12 +103,24 @@ async def _navigate_to_sync_page(page: Any, timeout_ms: int) -> None:
             await page.goto(url, timeout=timeout_ms, wait_until="domcontentloaded")
             await asyncio.sleep(1.0)
             break
-        except (PlaywrightError, TimeoutError, RuntimeError, TypeError, AttributeError) as exc:
+        except (
+            PlaywrightError,
+            TimeoutError,
+            RuntimeError,
+            TypeError,
+            AttributeError,
+        ) as exc:
             last_err = exc
-            logger.debug("Navigation to sync URL raised, trying alternative", url=url, error=str(exc))
+            logger.debug(
+                "Navigation to sync URL raised, trying alternative",
+                url=url,
+                error=str(exc),
+            )
     else:
         if last_err:
-            raise BraveAutomationError(f"Failed to navigate to Brave Sync settings: {last_err}") from last_err
+            raise BraveAutomationError(
+                f"Failed to navigate to Brave Sync settings: {last_err}"
+            ) from last_err
 
     # Ensure the "Sync" menu item in settings sidebar is active
     try:
@@ -126,7 +145,13 @@ async def _navigate_to_sync_page(page: Any, timeout_ms: int) -> None:
         }"""
         await page.evaluate(js_activate_sync)
         await asyncio.sleep(0.8)
-    except (PlaywrightError, TimeoutError, RuntimeError, TypeError, AttributeError) as exc:
+    except (
+        PlaywrightError,
+        TimeoutError,
+        RuntimeError,
+        TypeError,
+        AttributeError,
+    ) as exc:
         logger.debug("Activating sync tab raised notice", error=str(exc))
 
     # Ensure setup subpage is opened if landing on manage-devices page
@@ -145,7 +170,13 @@ async def _navigate_to_sync_page(page: Any, timeout_ms: int) -> None:
         }"""
         await page.evaluate(js_open_subpage)
         await asyncio.sleep(0.8)
-    except (PlaywrightError, TimeoutError, RuntimeError, TypeError, AttributeError) as exc:
+    except (
+        PlaywrightError,
+        TimeoutError,
+        RuntimeError,
+        TypeError,
+        AttributeError,
+    ) as exc:
         logger.debug("Opening sync setup subpage raised notice", error=str(exc))
 
 
@@ -174,13 +205,21 @@ async def _wait_for_sync_ui(page: Any, timeout_s: float = 8.0) -> bool:
             }""")
             if has_ui:
                 return True
-        except (PlaywrightError, TimeoutError, RuntimeError, TypeError, AttributeError) as exc:
+        except (
+            PlaywrightError,
+            TimeoutError,
+            RuntimeError,
+            TypeError,
+            AttributeError,
+        ) as exc:
             logger.debug("Checking sync UI presence raised notice", error=str(exc))
         await asyncio.sleep(0.4)
     return False
 
 
-async def _click_element_by_text(page: Any, texts: list[str], timeout_s: float = 4.0) -> bool:
+async def _click_element_by_text(
+    page: Any, texts: list[str], timeout_s: float = 4.0
+) -> bool:
     """Find and click an element by text using Playwright locators and deep JS search."""
     start = asyncio.get_running_loop().time()
     while asyncio.get_running_loop().time() - start < timeout_s:
@@ -190,8 +229,16 @@ async def _click_element_by_text(page: Any, texts: list[str], timeout_s: float =
                 if await loc.count() > 0 and await loc.first.is_visible():
                     await loc.first.click()
                     return True
-            except (PlaywrightError, TimeoutError, RuntimeError, TypeError, AttributeError) as exc:
-                logger.debug("Locator click by text raised notice", text=text, error=str(exc))
+            except (
+                PlaywrightError,
+                TimeoutError,
+                RuntimeError,
+                TypeError,
+                AttributeError,
+            ) as exc:
+                logger.debug(
+                    "Locator click by text raised notice", text=text, error=str(exc)
+                )
 
             try:
                 js_click = """(targetText) => {
@@ -222,14 +269,24 @@ async def _click_element_by_text(page: Any, texts: list[str], timeout_s: float =
                 clicked = await page.evaluate(js_click, text)
                 if clicked:
                     return True
-            except (PlaywrightError, TimeoutError, RuntimeError, TypeError, AttributeError) as exc:
-                logger.debug("JS click by text raised notice", text=text, error=str(exc))
+            except (
+                PlaywrightError,
+                TimeoutError,
+                RuntimeError,
+                TypeError,
+                AttributeError,
+            ) as exc:
+                logger.debug(
+                    "JS click by text raised notice", text=text, error=str(exc)
+                )
 
         await asyncio.sleep(0.4)
     return False
 
 
-async def _click_element_by_selector(page: Any, selectors: list[str], timeout_s: float = 4.0) -> bool:
+async def _click_element_by_selector(
+    page: Any, selectors: list[str], timeout_s: float = 4.0
+) -> bool:
     """Find and click an element by CSS selectors with polling."""
     start = asyncio.get_running_loop().time()
     while asyncio.get_running_loop().time() - start < timeout_s:
@@ -239,8 +296,18 @@ async def _click_element_by_selector(page: Any, selectors: list[str], timeout_s:
                 if await loc.count() > 0 and await loc.first.is_visible():
                     await loc.first.click()
                     return True
-            except (PlaywrightError, TimeoutError, RuntimeError, TypeError, AttributeError) as exc:
-                logger.debug("Locator click by selector raised notice", selector=sel, error=str(exc))
+            except (
+                PlaywrightError,
+                TimeoutError,
+                RuntimeError,
+                TypeError,
+                AttributeError,
+            ) as exc:
+                logger.debug(
+                    "Locator click by selector raised notice",
+                    selector=sel,
+                    error=str(exc),
+                )
         await asyncio.sleep(0.4)
     return False
 
@@ -272,22 +339,32 @@ async def _get_or_create_sync_code_impl(page: Any, timeout_ms: int) -> str:
     }"""
     clicked_view = await page.evaluate(js_click_view)
     if not clicked_view:
-        clicked_view = await _click_element_by_text(page, ["View Sync Code", "View sync code"], timeout_s=3.0)
+        clicked_view = await _click_element_by_text(
+            page, ["View Sync Code", "View sync code"], timeout_s=3.0
+        )
     if not clicked_view:
-        clicked_view = await _click_element_by_selector(page, ["#viewSyncCode", "cr-button:has-text('View')"])
+        clicked_view = await _click_element_by_selector(
+            page, ["#viewSyncCode", "cr-button:has-text('View')"]
+        )
 
     if clicked_view:
         logger.info("Profile already in Sync Chain. Retrieving existing sync code...")
         await asyncio.sleep(1.5)
         code = await _extract_sync_code_from_modal(page, timeout_s=8.0)
         if code:
-            await _click_element_by_text(page, ["OK", "Confirm", "Done", "Close"], timeout_s=2.0)
+            await _click_element_by_text(
+                page, ["OK", "Confirm", "Done", "Close"], timeout_s=2.0
+            )
             await asyncio.sleep(0.5)
-            await _configure_sync_preferences(page, sync_everything=True, custom_categories=None)
+            await _configure_sync_preferences(
+                page, sync_everything=True, custom_categories=None
+            )
             return code
     else:
         # 2. Check if setup subpage needs to be opened
-        await _click_element_by_selector(page, ["#brave-sync-setup", "cr-link-row#brave-sync-setup"])
+        await _click_element_by_selector(
+            page, ["#brave-sync-setup", "cr-link-row#brave-sync-setup"]
+        )
         await asyncio.sleep(1.0)
 
     # 3. Click "Start a new sync chain"
@@ -298,15 +375,21 @@ async def _get_or_create_sync_code_impl(page: Any, timeout_ms: int) -> str:
         timeout_s=5.0,
     )
     if not clicked_start:
-        await _click_element_by_selector(page, ["#startSyncChain", "cr-button.action-button"])
+        await _click_element_by_selector(
+            page, ["#startSyncChain", "cr-button.action-button"]
+        )
 
     await asyncio.sleep(1.5)
 
     # 4. In "Choose device type" modal, click "Computer" or view code
     logger.info("Selecting device type 'Computer' to reveal 24-word sync code...")
-    clicked_computer = await _click_element_by_text(page, ["Computer", "computer"], timeout_s=4.0)
+    clicked_computer = await _click_element_by_text(
+        page, ["Computer", "computer"], timeout_s=4.0
+    )
     if not clicked_computer:
-        await _click_element_by_selector(page, ["cr-button:has-text('Computer')", "#chooseComputer"])
+        await _click_element_by_selector(
+            page, ["cr-button:has-text('Computer')", "#chooseComputer"]
+        )
 
     await asyncio.sleep(1.8)
 
@@ -315,7 +398,9 @@ async def _get_or_create_sync_code_impl(page: Any, timeout_ms: int) -> str:
     code = await _extract_sync_code_from_modal(page, timeout_s=10.0)
     if not code:
         # Check if there is a "Copy to clipboard" button to click first
-        await _click_element_by_text(page, ["Copy to clipboard", "Copy code", "Copy"], timeout_s=2.0)
+        await _click_element_by_text(
+            page, ["Copy to clipboard", "Copy code", "Copy"], timeout_s=2.0
+        )
         await asyncio.sleep(0.5)
         code = await _extract_sync_code_from_modal(page, timeout_s=4.0)
 
@@ -327,9 +412,13 @@ async def _get_or_create_sync_code_impl(page: Any, timeout_ms: int) -> str:
     logger.info("Successfully acquired Brave Sync Chain code.")
 
     # 5. Close/confirm modal if confirm button is present
-    await _click_element_by_text(page, ["OK", "Confirm", "Done", "Close"], timeout_s=2.0)
+    await _click_element_by_text(
+        page, ["OK", "Confirm", "Done", "Close"], timeout_s=2.0
+    )
     await asyncio.sleep(0.5)
-    await _configure_sync_preferences(page, sync_everything=True, custom_categories=None)
+    await _configure_sync_preferences(
+        page, sync_everything=True, custom_categories=None
+    )
     return code
 
 
@@ -347,7 +436,9 @@ async def _extract_sync_code_from_modal(page: Any, timeout_s: float = 8.0) -> st
         if len(words) not in (24, 25):
             return ""
         # Only reject if it has obvious non-mnemonic navigation pollution
-        if any(w in words for w in ("bravesoftware", "chromewebdata", "settingspageindex")):
+        if any(
+            w in words for w in ("bravesoftware", "chromewebdata", "settingspageindex")
+        ):
             return ""
         return " ".join(words)
 
@@ -409,18 +500,34 @@ async def _extract_sync_code_from_modal(page: Any, timeout_s: float = 8.0) -> st
             val = _validate_sync_code(extracted_text)
             if val:
                 return val
-        except (PlaywrightError, TimeoutError, RuntimeError, TypeError, AttributeError) as exc:
+        except (
+            PlaywrightError,
+            TimeoutError,
+            RuntimeError,
+            TypeError,
+            AttributeError,
+        ) as exc:
             logger.debug("Reading sync code from dialog raised notice", error=str(exc))
 
         # 2. Try clicking copy button inside dialog if present
         try:
-            await _click_element_by_text(page, ["Copy to clipboard", "Copy code", "Copy"], timeout_s=1.0)
+            await _click_element_by_text(
+                page, ["Copy to clipboard", "Copy code", "Copy"], timeout_s=1.0
+            )
             await asyncio.sleep(0.3)
-            clip = await page.evaluate("navigator.clipboard ? navigator.clipboard.readText() : ''")
+            clip = await page.evaluate(
+                "navigator.clipboard ? navigator.clipboard.readText() : ''"
+            )
             val = _validate_sync_code(clip)
             if val:
                 return val
-        except (PlaywrightError, TimeoutError, RuntimeError, TypeError, AttributeError) as exc:
+        except (
+            PlaywrightError,
+            TimeoutError,
+            RuntimeError,
+            TypeError,
+            AttributeError,
+        ) as exc:
             logger.debug("Clipboard read for sync code raised notice", error=str(exc))
 
         await asyncio.sleep(0.5)
@@ -476,7 +583,9 @@ async def _join_sync_chain_impl(
     clicked_enter = await page.evaluate(js_click_enter)
     if not clicked_enter:
         clicked_enter = await _click_element_by_text(
-            page, ["I have a Sync Code", "I have a sync code", "i have a sync code"], timeout_s=4.0
+            page,
+            ["I have a Sync Code", "I have a sync code", "i have a sync code"],
+            timeout_s=4.0,
         )
 
     await asyncio.sleep(1.5)
@@ -506,7 +615,9 @@ async def _join_sync_chain_impl(
     }"""
     focused = await page.evaluate(js_focus)
     if not focused:
-        raise BraveAutomationError("Could not locate sync code input field on Brave Sync setup page.")
+        raise BraveAutomationError(
+            "Could not locate sync code input field on Brave Sync setup page."
+        )
 
     # Use keyboard to insert text so Chromium/Polymer registers the input event natively
     insert_res = page.keyboard.insert_text(sync_code.strip())
@@ -590,7 +701,13 @@ async def _join_sync_chain_impl(
     }"""
     try:
         await page.evaluate(js_confirm_sec)
-    except (PlaywrightError, TimeoutError, RuntimeError, TypeError, AttributeError) as exc:
+    except (
+        PlaywrightError,
+        TimeoutError,
+        RuntimeError,
+        TypeError,
+        AttributeError,
+    ) as exc:
         logger.debug("Secondary confirmation click raised notice", error=str(exc))
 
     await asyncio.sleep(1.0)
@@ -691,12 +808,22 @@ async def _configure_sync_preferences(
                 cat_toggle = page.locator(f"[aria-label*='{cat}'], text='{cat}'")
                 if await cat_toggle.count() > 0 and await cat_toggle.first.is_visible():
                     is_checked = await cat_toggle.first.get_attribute("checked")
-                    currently_on = is_checked is not None and is_checked.lower() != "false"
+                    currently_on = (
+                        is_checked is not None and is_checked.lower() != "false"
+                    )
                     if currently_on != enabled:
                         await cat_toggle.first.click()
                         await asyncio.sleep(0.2)
-    except (PlaywrightError, TimeoutError, RuntimeError, TypeError, AttributeError) as exc:
-        logger.debug("Configuring sync preferences completed with notice", error=str(exc))
+    except (
+        PlaywrightError,
+        TimeoutError,
+        RuntimeError,
+        TypeError,
+        AttributeError,
+    ) as exc:
+        logger.debug(
+            "Configuring sync preferences completed with notice", error=str(exc)
+        )
 
 
 async def _get_sync_status_impl(page: Any, timeout_ms: int) -> dict[str, Any]:
@@ -704,8 +831,17 @@ async def _get_sync_status_impl(page: Any, timeout_ms: int) -> dict[str, Any]:
     try:
         await _navigate_to_sync_page(page, timeout_ms)
         await _wait_for_sync_ui(page, timeout_s=4.0)
-    except (PlaywrightError, TimeoutError, RuntimeError, TypeError, AttributeError, BraveAutomationError) as exc:
-        logger.debug("Navigating for sync status inspection raised notice", error=str(exc))
+    except (
+        PlaywrightError,
+        TimeoutError,
+        RuntimeError,
+        TypeError,
+        AttributeError,
+        BraveAutomationError,
+    ) as exc:
+        logger.debug(
+            "Navigating for sync status inspection raised notice", error=str(exc)
+        )
         return {"is_enrolled": False, "status": "unknown"}
 
     try:
@@ -800,7 +936,13 @@ async def _get_sync_status_impl(page: Any, timeout_ms: int) -> dict[str, Any]:
             return false;
         }"""
         is_enrolled = await page.evaluate(js_status)
-    except (PlaywrightError, TimeoutError, RuntimeError, TypeError, AttributeError) as exc:
+    except (
+        PlaywrightError,
+        TimeoutError,
+        RuntimeError,
+        TypeError,
+        AttributeError,
+    ) as exc:
         logger.debug("Evaluating sync enrollment status raised notice", error=str(exc))
         is_enrolled = False
 

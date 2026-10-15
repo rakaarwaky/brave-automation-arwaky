@@ -9,6 +9,7 @@ The file handler is resolved lazily (at first emitted record) so that
 importing this module never creates or writes to the real XDG state
 directory — this keeps the test suite able to redirect paths first.
 """
+
 from __future__ import annotations
 
 import contextlib
@@ -23,21 +24,23 @@ import structlog
 
 from . import taxonomy_common_constant as constants
 
-_SENSITIVE_KEYS = frozenset({
-    "password",
-    "secret",
-    "token",
-    "key",
-    "authorization",
-    "auth",
-    "passwd",
-    "username",
-    "email",
-    "totp_secret",
-    "totp",
-    "2fa",
-    "otp",
-})
+_SENSITIVE_KEYS = frozenset(
+    {
+        "password",
+        "secret",
+        "token",
+        "key",
+        "authorization",
+        "auth",
+        "passwd",
+        "username",
+        "email",
+        "totp_secret",
+        "totp",
+        "2fa",
+        "otp",
+    }
+)
 
 
 def _redact_sensitive_data(
@@ -48,7 +51,9 @@ def _redact_sensitive_data(
     """Scrub potential sensitive values from the log event dictionary."""
     for k in list(event_dict.keys()):
         k_lower = k.lower()
-        if k_lower in _SENSITIVE_KEYS or any(sens in k_lower for sens in _SENSITIVE_KEYS):
+        if k_lower in _SENSITIVE_KEYS or any(
+            sens in k_lower for sens in _SENSITIVE_KEYS
+        ):
             event_dict[k] = "[REDACTED]"
     return event_dict
 
@@ -79,7 +84,9 @@ def _create_lazy_file_handler(formatter: logging.Formatter) -> logging.Handler:
                             pass
 
                         if not log_file.exists():
-                            fd = os.open(log_file, os.O_CREAT | os.O_WRONLY | os.O_APPEND, 0o600)
+                            fd = os.open(
+                                log_file, os.O_CREAT | os.O_WRONLY | os.O_APPEND, 0o600
+                            )
                             os.close(fd)
 
                         handler = logging.handlers.RotatingFileHandler(
@@ -185,7 +192,8 @@ def setup_logger(name: str = "baa") -> Any:
     root_logger.addHandler(file_handler)
 
     structlog.configure(
-        processors=shared_processors + [structlog.stdlib.ProcessorFormatter.wrap_for_formatter],
+        processors=shared_processors
+        + [structlog.stdlib.ProcessorFormatter.wrap_for_formatter],
         wrapper_class=structlog.stdlib.BoundLogger,
         logger_factory=structlog.stdlib.LoggerFactory(),
         cache_logger_on_first_use=True,
@@ -196,4 +204,3 @@ def setup_logger(name: str = "baa") -> Any:
 logger = setup_logger()
 configure_logger = setup_logger
 get_logger = structlog.get_logger
-

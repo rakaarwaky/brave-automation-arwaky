@@ -18,12 +18,12 @@ XDG spec compliance notes:
     ``rsync`` do the right thing; ``rsync -L`` / ``tar -h`` would copy the
     user's real credentials into the archive).
 """
+
 import secrets
 import time
 from pathlib import Path
 from typing import Any
 
-from modules.shared.src.contract_workspace_protocol import IWorkspaceProvisionerProtocol
 from modules.shared.src.taxonomy_common_constant import (
     DEFAULT_CACHE,
     DEFAULT_CONFIG,
@@ -31,6 +31,7 @@ from modules.shared.src.taxonomy_common_constant import (
     DEFAULT_OUTPUT,
     DEFAULT_SESSION,
     DEFAULT_VENV,
+    WORKSPACE_PROFILE_CSV_TEMPLATE,
     XDG_CACHE_HOME,
     XDG_CONFIG_HOME,
     XDG_DATA_HOME,
@@ -44,9 +45,8 @@ from modules.shared.src.utility_common_fs import (
 )
 from modules.shared.src.utility_common_logger import logger
 from modules.shared.src.utility_common_path import resolve_base_dir
-
-_PROFILE_CSV_TEMPLATE = (
-    "no,profile,username,password\n"
+from modules.shared.src.workspace.contract_workspace_protocol import (
+    IWorkspaceProvisionerProtocol,
 )
 
 
@@ -63,7 +63,9 @@ class WorkspaceProvisioner(IWorkspaceProvisionerProtocol):
         target_dir: Path | str | ProfileDirectory = ".",
     ) -> dict[str, Any]:
         """Bootstrap workspace directory, symlinks, profile.csv, and .gitignore."""
-        path_arg = target_dir.value if isinstance(target_dir, ProfileDirectory) else target_dir
+        path_arg = (
+            target_dir.value if isinstance(target_dir, ProfileDirectory) else target_dir
+        )
         return self.init_workspace(path_arg)
 
     # ─── Block 3: Dunder Methods, Factories & Helpers ─────
@@ -86,8 +88,14 @@ class WorkspaceProvisioner(IWorkspaceProvisionerProtocol):
 
         # Step 1: Ensure XDG base directories exist with spec permissions
         resolve_base_dir("XDG_DATA_HOME")
-        for directory in (DEFAULT_OUTPUT, DEFAULT_LOG, DEFAULT_SESSION,
-                          DEFAULT_CONFIG, DEFAULT_CACHE, DEFAULT_VENV):
+        for directory in (
+            DEFAULT_OUTPUT,
+            DEFAULT_LOG,
+            DEFAULT_SESSION,
+            DEFAULT_CONFIG,
+            DEFAULT_CACHE,
+            DEFAULT_VENV,
+        ):
             ensure_private_dir(directory)
 
         # Step 2: Create .baa directory with symlinks to XDG paths
@@ -145,7 +153,7 @@ class WorkspaceProvisioner(IWorkspaceProvisionerProtocol):
         profile_csv_dest = target_path / "profile.csv"
         profile_csv_created = not profile_csv_dest.exists()
         if profile_csv_created:
-            write_private_text(profile_csv_dest, _PROFILE_CSV_TEMPLATE)
+            write_private_text(profile_csv_dest, WORKSPACE_PROFILE_CSV_TEMPLATE)
         ensure_private_file(profile_csv_dest)
 
         # Step 4: Add ignored entries to .gitignore

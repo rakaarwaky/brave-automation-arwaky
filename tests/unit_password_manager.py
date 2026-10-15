@@ -189,7 +189,7 @@ class TestPasswordCSVImport:
         from modules.password.src import importer
         csv_file = tmp_path / "large.csv"
         csv_file.write_text("username,password,sites\n", encoding="utf-8")
-        monkeypatch.setattr(importer, "MAX_CSV_SIZE_BYTES", 10)
+        monkeypatch.setattr(importer, "PASSWORD_MAX_CSV_SIZE_BYTES", 10)
 
         with pytest.raises(ConfigurationError, match="exceeds maximum allowed size"):
             import_password_csv(csv_file, sync_profiles=False)

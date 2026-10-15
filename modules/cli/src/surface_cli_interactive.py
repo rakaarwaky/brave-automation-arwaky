@@ -2,6 +2,7 @@
 
 Manages interactive terminal menus, dynamic input prompts, and action dispatch.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -88,7 +89,14 @@ class CliInteractiveWizard:
             code = getattr(exc, "code", None)
             hint = getattr(exc, "hint", None)
             logger.error("Action failed", error=str(exc), code=code, hint=hint)
-        except (OSError, RuntimeError, ValueError, TypeError, KeyError, AttributeError) as exc:
+        except (
+            OSError,
+            RuntimeError,
+            ValueError,
+            TypeError,
+            KeyError,
+            AttributeError,
+        ) as exc:
             logger.error(f"Unexpected error: {exc}")
         self._pause()
 
@@ -144,10 +152,13 @@ class CliInteractiveWizard:
                     "Target browser (brave/chrome/edge/chromium)", "brave"
                 )
                 names_raw = self._prompt(
-                    "Specific profile names to reset (leave empty for all non-Default profiles)", ""
+                    "Specific profile names to reset (leave empty for all non-Default profiles)",
+                    "",
                 )
                 names = names_raw.split() if names_raw else []
-                force_yes = self._prompt_bool("Confirm reset / skip safety prompt?", False)
+                force_yes = self._prompt_bool(
+                    "Confirm reset / skip safety prompt?", False
+                )
                 args = argparse.Namespace(
                     browser=browser,
                     names=names,
@@ -158,13 +169,17 @@ class CliInteractiveWizard:
                 browser = self._prompt_browser(
                     "Target browser (brave/chrome/edge/chromium)", "brave"
                 )
-                source = self._prompt("Source profile name (to get/create sync chain)", "Default")
+                source = self._prompt(
+                    "Source profile name (to get/create sync chain)", "Default"
+                )
                 targets_raw = self._prompt(
-                    "Target profile names to join (leave empty for all other profiles)", ""
+                    "Target profile names to join (leave empty for all other profiles)",
+                    "",
                 )
                 targets = targets_raw.split() if targets_raw else []
                 code_raw = self._prompt(
-                    "Existing 24-word sync code (leave empty to generate from source profile)", ""
+                    "Existing 24-word sync code (leave empty to generate from source profile)",
+                    "",
                 )
                 code = code_raw.strip() or None
                 headless = self._prompt_bool("Run in background (headless)?", False)
@@ -195,18 +210,29 @@ class CliInteractiveWizard:
             if choice == "0":
                 break
             if choice == "1":
-                csv_path = self._prompt("Path to passwords.csv or profile.csv", "passwords.csv")
+                csv_path = self._prompt(
+                    "Path to passwords.csv or profile.csv", "passwords.csv"
+                )
                 args = argparse.Namespace(csv=csv_path)
                 self._run_action(partial(self._surface.cmd_password_list, args))
             elif choice == "2":
                 csv_path = self._prompt("Path to passwords.csv", "passwords.csv")
-                no_sync = self._prompt_bool("Validate only without syncing into browser databases?", False)
+                no_sync = self._prompt_bool(
+                    "Validate only without syncing into browser databases?", False
+                )
                 args = argparse.Namespace(csv=csv_path, no_sync=no_sync)
                 self._run_action(partial(self._surface.cmd_password_import, args))
             elif choice == "3":
-                output_file = self._prompt("Destination passwords.csv path", "passwords.csv")
-                csv_path = self._prompt("Path to input profile.csv (leave empty if none)", "")
-                all_dir = self._prompt("Optional output directory for consolidated CSV (leave empty if none)", "")
+                output_file = self._prompt(
+                    "Destination passwords.csv path", "passwords.csv"
+                )
+                csv_path = self._prompt(
+                    "Path to input profile.csv (leave empty if none)", ""
+                )
+                all_dir = self._prompt(
+                    "Optional output directory for consolidated CSV (leave empty if none)",
+                    "",
+                )
                 args = argparse.Namespace(
                     csv=csv_path or None,
                     output_file=output_file,
@@ -214,7 +240,9 @@ class CliInteractiveWizard:
                 )
                 self._run_action(partial(self._surface.cmd_password_export, args))
             elif choice == "4":
-                force_yes = self._prompt_bool("Confirm deletion of ALL passwords across all profiles?", False)
+                force_yes = self._prompt_bool(
+                    "Confirm deletion of ALL passwords across all profiles?", False
+                )
                 args = argparse.Namespace(yes=force_yes)
                 self._run_action(partial(self._surface.cmd_password_reset, args))
             else:
@@ -234,8 +262,12 @@ class CliInteractiveWizard:
                 break
             if choice == "1":
                 csv_path = self._prompt("Path to profile.csv", "profile.csv")
-                prof_name = self._prompt("Specific target profile (leave empty for all)", "")
-                headless = self._prompt_bool("Headless mode (without browser GUI)?", False)
+                prof_name = self._prompt(
+                    "Specific target profile (leave empty for all)", ""
+                )
+                headless = self._prompt_bool(
+                    "Headless mode (without browser GUI)?", False
+                )
                 delay = self._prompt_float("Delay between profiles in seconds", 2.0)
                 no_session = self._prompt_bool("Do not save session cookies?", False)
                 args = argparse.Namespace(
@@ -251,15 +283,21 @@ class CliInteractiveWizard:
                 if not prof_name:
                     print("Profile name is required for logout.")
                     continue
-                headless = self._prompt_bool("Headless mode (without browser GUI)?", False)
+                headless = self._prompt_bool(
+                    "Headless mode (without browser GUI)?", False
+                )
                 args = argparse.Namespace(profile_name=prof_name, headless=headless)
                 self._run_action(partial(self._surface.cmd_google_logout, args))
             elif choice == "3":
                 args = argparse.Namespace()
                 self._run_action(partial(self._surface.cmd_google_session_list, args))
             elif choice == "4":
-                prof_name = self._prompt("Specific profile session to clear (leave empty for all)", "")
-                force_yes = self._prompt_bool("Confirm clearing session cookies?", False)
+                prof_name = self._prompt(
+                    "Specific profile session to clear (leave empty for all)", ""
+                )
+                force_yes = self._prompt_bool(
+                    "Confirm clearing session cookies?", False
+                )
                 args = argparse.Namespace(
                     profile_name=prof_name or None,
                     profile_name_pos=None,
@@ -311,26 +349,53 @@ class CliInteractiveWizard:
                     self._interactive_workspace_menu()
                 elif choice == "5":
                     print("\nbaa CLI Command Instructions:")
-                    print("  baa --list                         : Detect Brave profiles on the system")
-                    print("  baa init [--dir PATH]              : Initialize workspace & XDG symlinks")
-                    print("  baa profile list [--csv PATH]      : Compare system profiles & profile.csv")
-                    print("  baa profile import [--csv PATH]    : Import/create profiles from profile.csv")
-                    print("  baa profile export [-o PATH]       : Export registered profiles into profile.csv")
-                    print("  baa profile reset [-y]             : Wipe non-Default profiles from Brave")
-                    print("  baa profile sync [names]           : Synchronize Brave profiles using Sync Chain")
-                    print("  baa password list [--csv PATH]     : Show registered credentials")
-                    print("  baa password import [--csv PATH]   : Import & sync passwords into Brave profiles")
-                    print("  baa password export [-o PATH]      : Export all Brave passwords into passwords.csv")
-                    print("  baa password reset [-y]            : Wipe all passwords from all Brave profiles")
-                    print("  baa google login [--csv PATH]      : Automate Google login from profile.csv")
-                    print("  baa google logout --profile NAME   : Automate Google logout")
-                    print("  baa interactive (or baa -i)        : Open this interactive menu")
+                    print(
+                        "  baa --list                         : Detect Brave profiles on the system"
+                    )
+                    print(
+                        "  baa init [--dir PATH]              : Initialize workspace & XDG symlinks"
+                    )
+                    print(
+                        "  baa profile list [--csv PATH]      : Compare system profiles & profile.csv"
+                    )
+                    print(
+                        "  baa profile import [--csv PATH]    : Import/create profiles from profile.csv"
+                    )
+                    print(
+                        "  baa profile export [-o PATH]       : Export registered profiles into profile.csv"
+                    )
+                    print(
+                        "  baa profile reset [-y]             : Wipe non-Default profiles from Brave"
+                    )
+                    print(
+                        "  baa profile sync [names]           : Synchronize Brave profiles using Sync Chain"
+                    )
+                    print(
+                        "  baa password list [--csv PATH]     : Show registered credentials"
+                    )
+                    print(
+                        "  baa password import [--csv PATH]   : Import & sync passwords into Brave profiles"
+                    )
+                    print(
+                        "  baa password export [-o PATH]      : Export all Brave passwords into passwords.csv"
+                    )
+                    print(
+                        "  baa password reset [-y]            : Wipe all passwords from all Brave profiles"
+                    )
+                    print(
+                        "  baa google login [--csv PATH]      : Automate Google login from profile.csv"
+                    )
+                    print(
+                        "  baa google logout --profile NAME   : Automate Google logout"
+                    )
+                    print(
+                        "  baa interactive (or baa -i)        : Open this interactive menu"
+                    )
                     self._pause()
                 else:
                     print("Invalid choice. Enter a number from 0 to 5.")
             except _MenuExit:
                 print("\nReturning to the main menu.")
-
 
 
 def run_interactive_wizard(surface: Any) -> None:

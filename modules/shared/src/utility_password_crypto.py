@@ -2,6 +2,7 @@
 
 Stateless standalone functions only.
 """
+
 from __future__ import annotations
 
 import contextlib
@@ -76,6 +77,7 @@ CREATE TABLE IF NOT EXISTS meta (
 def _get_key_from_system_dbus() -> bytes | None:
     """Query Secret Service via system python if dbus is not in current virtualenv."""
     import subprocess
+
     try:
         res = subprocess.run(
             [
@@ -122,7 +124,9 @@ def get_brave_encryption_key() -> bytes:
         if not unlocked:
             unlocked, _ = secrets_iface.SearchItems({"application": "chromium"})
         if unlocked:
-            session_path = secrets_iface.OpenSession("plain", dbus.String("", variant_level=1))[1]
+            session_path = secrets_iface.OpenSession(
+                "plain", dbus.String("", variant_level=1)
+            )[1]
             item = bus.get_object("org.freedesktop.secrets", unlocked[0])
             item_iface = dbus.Interface(item, "org.freedesktop.Secret.Item")
             secret_tuple = item_iface.GetSecret(session_path)
@@ -208,7 +212,11 @@ def sync_credentials_to_profile_logins(
         raw_url = (c.get("url") or "").strip()
         if not username or not password:
             continue
-        origin = raw_url if raw_url.startswith(("http://", "https://")) else "https://accounts.google.com"
+        origin = (
+            raw_url
+            if raw_url.startswith(("http://", "https://"))
+            else "https://accounts.google.com"
+        )
         if not origin.endswith("/"):
             origin = f"{origin}/"
         realm = origin

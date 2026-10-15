@@ -3,6 +3,7 @@
 Orchestration only: dispatches the single Google aggregate entry point to the
 injected login, logout, and session capability protocols.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -10,9 +11,9 @@ import concurrent.futures
 from collections.abc import Coroutine
 from typing import Any
 
-from modules.shared.src.contract_browser_aggregate import IBrowserAggregate
-from modules.shared.src.contract_google_aggregate import IGoogleAggregate
-from modules.shared.src.contract_google_protocol import (
+from modules.shared.src.browser.contract_browser_aggregate import IBrowserAggregate
+from modules.shared.src.google.contract_google_aggregate import IGoogleAggregate
+from modules.shared.src.google.contract_google_protocol import (
     IGoogleLoginProtocol,
     IGoogleLogoutProtocol,
     IGoogleSessionProtocol,
@@ -46,9 +47,13 @@ class GoogleOrchestrator(IGoogleAggregate):
         """Single entry point: dispatch the requested Google operation to its capability."""
         try:
             if request.op == "login":
-                return GoogleResponse(op="login", ok=True, payload=self._execute_login(request))
+                return GoogleResponse(
+                    op="login", ok=True, payload=self._execute_login(request)
+                )
             if request.op == "logout":
-                return GoogleResponse(op="logout", ok=True, payload=self._execute_logout(request))
+                return GoogleResponse(
+                    op="logout", ok=True, payload=self._execute_logout(request)
+                )
             if request.op == "list_sessions":
                 return GoogleResponse(
                     op="list_sessions",
@@ -57,9 +62,13 @@ class GoogleOrchestrator(IGoogleAggregate):
                 )
             if request.op == "clear_session":
                 if not request.profile_name:
-                    raise ConfigurationError("Profile name is required for session clearing.")
+                    raise ConfigurationError(
+                        "Profile name is required for session clearing."
+                    )
                 cleared = self._session.clear_session_cookies(request.profile_name)
-                return GoogleResponse(op="clear_session", ok=bool(cleared), payload=cleared)
+                return GoogleResponse(
+                    op="clear_session", ok=bool(cleared), payload=cleared
+                )
         except (
             BraveAutomationError,
             ConfigurationError,
@@ -69,9 +78,23 @@ class GoogleOrchestrator(IGoogleAggregate):
             RuntimeError,
             KeyError,
         ) as exc:
-            logger.error("Google aggregate operation failed", op=request.op, error=self._safe_failure_message(exc))
-            return GoogleResponse(op=request.op, ok=False, payload=None, error=self._safe_failure_message(exc))
-        return GoogleResponse(op=request.op, ok=False, payload=None, error=f"Unsupported operation {request.op}")
+            logger.error(
+                "Google aggregate operation failed",
+                op=request.op,
+                error=self._safe_failure_message(exc),
+            )
+            return GoogleResponse(
+                op=request.op,
+                ok=False,
+                payload=None,
+                error=self._safe_failure_message(exc),
+            )
+        return GoogleResponse(
+            op=request.op,
+            ok=False,
+            payload=None,
+            error=f"Unsupported operation {request.op}",
+        )
 
     # ─── Block 3: Dunder Methods, Factories & Helpers ────
     def _execute_login(self, request: GoogleRequest) -> list[dict[str, Any]]:
@@ -90,7 +113,9 @@ class GoogleOrchestrator(IGoogleAggregate):
             return []
 
         if self._browser is None:
-            raise RuntimeError("Browser aggregate was not injected into GoogleOrchestrator")
+            raise RuntimeError(
+                "Browser aggregate was not injected into GoogleOrchestrator"
+            )
         browser = self._browser
 
         async def _run_all() -> list[dict[str, Any]]:
@@ -104,17 +129,21 @@ class GoogleOrchestrator(IGoogleAggregate):
                 try:
                     dir_name = resolve_profile_dir(p_name)
                 except (ConfigurationError, OSError, ValueError, KeyError) as exc:
-                    outcomes.append({
-                        "profile": p_name,
-                        "dir_name": "",
-                        "username": u_name,
-                        "status": "failed",
-                        "message": self._safe_failure_message(exc),
-                    })
+                    outcomes.append(
+                        {
+                            "profile": p_name,
+                            "dir_name": "",
+                            "username": u_name,
+                            "status": "failed",
+                            "message": self._safe_failure_message(exc),
+                        }
+                    )
                     continue
 
                 try:
-                    async with browser.execute(profile=dir_name, headless=request.headless) as page:
+                    async with browser.execute(
+                        profile=dir_name, headless=request.headless
+                    ) as page:
                         if request.persist_session:
                             await self._session.load_session_cookies(page, p_name)
 
@@ -151,13 +180,15 @@ class GoogleOrchestrator(IGoogleAggregate):
                     ValueError,
                     TypeError,
                 ) as exc:
-                    outcomes.append({
-                        "profile": p_name,
-                        "dir_name": dir_name,
-                        "username": u_name,
-                        "status": "failed",
-                        "message": self._safe_failure_message(exc),
-                    })
+                    outcomes.append(
+                        {
+                            "profile": p_name,
+                            "dir_name": dir_name,
+                            "username": u_name,
+                            "status": "failed",
+                            "message": self._safe_failure_message(exc),
+                        }
+                    )
 
                 if idx < total and request.delay_between > 0:
                     await asyncio.sleep(request.delay_between)
@@ -173,7 +204,9 @@ class GoogleOrchestrator(IGoogleAggregate):
             raise ConfigurationError("Profile name is required for Google logout.")
 
         if self._browser is None:
-            raise RuntimeError("Browser aggregate was not injected into GoogleOrchestrator")
+            raise RuntimeError(
+                "Browser aggregate was not injected into GoogleOrchestrator"
+            )
         browser = self._browser
 
         try:
@@ -187,7 +220,9 @@ class GoogleOrchestrator(IGoogleAggregate):
             }
 
         async def _run_logout() -> dict[str, Any]:
-            async with browser.execute(profile=dir_name, headless=request.headless) as page:
+            async with browser.execute(
+                profile=dir_name, headless=request.headless
+            ) as page:
                 result = await self._logout.logout_google(
                     page=page,
                     timeout_ms=request.timeout_ms,
@@ -223,7 +258,9 @@ class GoogleOrchestrator(IGoogleAggregate):
         return f"{type(exc).__name__}: {exc}"
 
     @staticmethod
-    def _run_blocking(coro: Coroutine[Any, Any, Any]) -> list[dict[str, Any]] | dict[str, Any]:
+    def _run_blocking(
+        coro: Coroutine[Any, Any, Any],
+    ) -> list[dict[str, Any]] | dict[str, Any]:
         """Run an async coroutine to completion on this thread."""
         try:
             asyncio.get_running_loop()

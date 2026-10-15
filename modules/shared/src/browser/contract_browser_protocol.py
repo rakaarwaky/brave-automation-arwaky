@@ -1,4 +1,5 @@
 """Protocol contracts for browser automation and CDP operations."""
+
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
@@ -12,7 +13,9 @@ class IBrowserResolverProtocol(ABC):
     """Protocol for resolving browser binary paths on Linux."""
 
     @abstractmethod
-    def resolve_binary(self, browser_type: BrowserKind | str = "brave") -> tuple[str, list[str]]:
+    def resolve_binary(
+        self, browser_type: BrowserKind | str = "brave"
+    ) -> tuple[str, list[str]]:
         """Detect and resolve browser executable binary and prefix arguments."""
         ...
 
@@ -65,7 +68,9 @@ class IBrowserDriverProtocol(ABC):
     """Combined legacy driver protocol for backward compatibility."""
 
     @abstractmethod
-    def start(self, profile: ProfileName | str | None = None, headless: bool = False) -> Any:
+    def start(
+        self, profile: ProfileName | str | None = None, headless: bool = False
+    ) -> Any:
         """Start the browser process."""
         ...
 

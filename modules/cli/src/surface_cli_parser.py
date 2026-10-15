@@ -2,6 +2,7 @@
 
 Declares all commands, options, and subparsers.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -22,13 +23,16 @@ def build_cli_parser(version: str = "0.3.0") -> argparse.ArgumentParser:
         action="store_true",
         help="Launch interactive menu mode",
     )
-    parser.add_argument("--list", action="store_true", help="List all detected Brave profiles")
+    parser.add_argument(
+        "--list", action="store_true", help="List all detected Brave profiles"
+    )
     sub = parser.add_subparsers(dest="command")
 
     sub.add_parser("interactive", help="Launch interactive menu mode")
 
     init_cmd = sub.add_parser(
-        "init", help="Initialize workspace (.baa symlinks to XDG paths, profile.csv, .gitignore)"
+        "init",
+        help="Initialize workspace (.baa symlinks to XDG paths, profile.csv, .gitignore)",
     )
     init_cmd.add_argument(
         "--dir", dest="target_dir", default=None, help="Target directory (default: cwd)"
@@ -50,7 +54,9 @@ def build_cli_parser(version: str = "0.3.0") -> argparse.ArgumentParser:
         default="brave",
         help=f"Target browser (default: brave; choices: {', '.join(SUPPORTED_BROWSERS)})",
     )
-    ensure_cmd = prof_sub.add_parser("ensure", help="Create missing Brave profiles from profile.csv")
+    ensure_cmd = prof_sub.add_parser(
+        "ensure", help="Create missing Brave profiles from profile.csv"
+    )
     ensure_cmd.add_argument(
         "names",
         nargs="*",
@@ -80,7 +86,9 @@ def build_cli_parser(version: str = "0.3.0") -> argparse.ArgumentParser:
         help="Proceed without safety prompt even if Brave appears to be running",
     )
 
-    import_cmd = prof_sub.add_parser("import", help="Import profiles from profile.csv into browser")
+    import_cmd = prof_sub.add_parser(
+        "import", help="Import profiles from profile.csv into browser"
+    )
     import_cmd.add_argument(
         "names",
         nargs="*",
@@ -110,7 +118,9 @@ def build_cli_parser(version: str = "0.3.0") -> argparse.ArgumentParser:
         help="Proceed without safety prompt even if Brave appears to be running",
     )
 
-    export_cmd = prof_sub.add_parser("export", help="Export browser profiles into profile.csv")
+    export_cmd = prof_sub.add_parser(
+        "export", help="Export browser profiles into profile.csv"
+    )
     export_cmd.add_argument(
         "--csv",
         "-o",
@@ -125,7 +135,9 @@ def build_cli_parser(version: str = "0.3.0") -> argparse.ArgumentParser:
         help=f"Target browser (default: brave; choices: {', '.join(SUPPORTED_BROWSERS)})",
     )
 
-    reset_prof_cmd = prof_sub.add_parser("reset", help="Wipe browser profiles from Local State and disk")
+    reset_prof_cmd = prof_sub.add_parser(
+        "reset", help="Wipe browser profiles from Local State and disk"
+    )
     reset_prof_cmd.add_argument(
         "names",
         nargs="*",
@@ -145,7 +157,9 @@ def build_cli_parser(version: str = "0.3.0") -> argparse.ArgumentParser:
         help="Proceed without interactive confirmation",
     )
 
-    sync_cmd = prof_sub.add_parser("sync", help="Synchronize Brave profiles using Brave Sync Chain")
+    sync_cmd = prof_sub.add_parser(
+        "sync", help="Synchronize Brave profiles using Brave Sync Chain"
+    )
     sync_cmd.add_argument(
         "names",
         nargs="*",
@@ -242,27 +256,39 @@ def build_cli_parser(version: str = "0.3.0") -> argparse.ArgumentParser:
 
     google_p = sub.add_parser("google", help="Google login & logout automation")
     google_sub = google_p.add_subparsers(dest="google_action")
-    g_login = google_sub.add_parser("login", help="Automate Google login from profile.csv")
+    g_login = google_sub.add_parser(
+        "login", help="Automate Google login from profile.csv"
+    )
     g_login.add_argument("--csv", default="profile.csv", help="Path to profile.csv")
     g_login.add_argument(
         "--profile", dest="profile_name", default=None, help="Target a single profile"
     )
-    g_login.add_argument("--headless", action="store_true", help="Run in headless browser mode")
+    g_login.add_argument(
+        "--headless", action="store_true", help="Run in headless browser mode"
+    )
     g_login.add_argument(
         "--delay", type=float, default=2.0, help="Delay between profiles in seconds"
     )
-    g_login.add_argument("--no-session", action="store_true", help="Do not save session cookies")
+    g_login.add_argument(
+        "--no-session", action="store_true", help="Do not save session cookies"
+    )
 
-    g_logout = google_sub.add_parser("logout", help="Automate Google logout for a profile")
+    g_logout = google_sub.add_parser(
+        "logout", help="Automate Google logout for a profile"
+    )
     g_logout.add_argument(
         "--profile", dest="profile_name", default=None, help="Profile name to logout"
     )
     g_logout.add_argument(
         "profile_name_pos", nargs="?", default=None, help="Profile name to logout"
     )
-    g_logout.add_argument("--headless", action="store_true", help="Run in headless browser mode")
+    g_logout.add_argument(
+        "--headless", action="store_true", help="Run in headless browser mode"
+    )
 
-    g_sess = google_sub.add_parser("session", help="Manage saved Google session cookies")
+    g_sess = google_sub.add_parser(
+        "session", help="Manage saved Google session cookies"
+    )
     g_sess_sub = g_sess.add_subparsers(dest="session_action")
     g_sess_sub.add_parser("list", help="List saved session cookies")
     g_clear = g_sess_sub.add_parser("clear", help="Clear saved session cookies")
@@ -273,7 +299,10 @@ def build_cli_parser(version: str = "0.3.0") -> argparse.ArgumentParser:
         help="Specific profile session to clear (default: all)",
     )
     g_clear.add_argument(
-        "profile_name_pos", nargs="?", default=None, help="Profile to clear (default: all)"
+        "profile_name_pos",
+        nargs="?",
+        default=None,
+        help="Profile to clear (default: all)",
     )
     g_clear.add_argument(
         "-y",
@@ -283,4 +312,3 @@ def build_cli_parser(version: str = "0.3.0") -> argparse.ArgumentParser:
     )
 
     return parser
-

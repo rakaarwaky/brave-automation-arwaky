@@ -1,4 +1,5 @@
 """Constants and XDG base directory definitions for Brave Automation (baa) on Linux."""
+
 from __future__ import annotations
 
 import os
@@ -16,10 +17,26 @@ _RAW_STATE = os.environ.get("XDG_STATE_HOME", "").strip()
 _RAW_CACHE = os.environ.get("XDG_CACHE_HOME", "").strip()
 _RAW_CONFIG = os.environ.get("XDG_CONFIG_HOME", "").strip()
 
-_DATA_BASE: Path = Path(_RAW_DATA).resolve() if _RAW_DATA and Path(_RAW_DATA).is_absolute() else _HOME / ".local" / "share"
-_STATE_BASE: Path = Path(_RAW_STATE).resolve() if _RAW_STATE and Path(_RAW_STATE).is_absolute() else _HOME / ".local" / "state"
-_CACHE_BASE: Path = Path(_RAW_CACHE).resolve() if _RAW_CACHE and Path(_RAW_CACHE).is_absolute() else _HOME / ".cache"
-_CONFIG_BASE: Path = Path(_RAW_CONFIG).resolve() if _RAW_CONFIG and Path(_RAW_CONFIG).is_absolute() else _HOME / ".config"
+_DATA_BASE: Path = (
+    Path(_RAW_DATA).resolve()
+    if _RAW_DATA and Path(_RAW_DATA).is_absolute()
+    else _HOME / ".local" / "share"
+)
+_STATE_BASE: Path = (
+    Path(_RAW_STATE).resolve()
+    if _RAW_STATE and Path(_RAW_STATE).is_absolute()
+    else _HOME / ".local" / "state"
+)
+_CACHE_BASE: Path = (
+    Path(_RAW_CACHE).resolve()
+    if _RAW_CACHE and Path(_RAW_CACHE).is_absolute()
+    else _HOME / ".cache"
+)
+_CONFIG_BASE: Path = (
+    Path(_RAW_CONFIG).resolve()
+    if _RAW_CONFIG and Path(_RAW_CONFIG).is_absolute()
+    else _HOME / ".config"
+)
 
 XDG_DATA_ROOT: Path = _DATA_BASE
 XDG_CONFIG_ROOT: Path = _CONFIG_BASE
@@ -69,3 +86,11 @@ EDGE_USER_DATA_DIR_CANDIDATES: tuple[str, ...] = (
     "~/.config/microsoft-edge-beta",
     "~/.var/app/com.microsoft.Edge/config/microsoft-edge",
 )
+
+# ─── Password feature policy constants ─────────────────────
+PASSWORD_CSV_HEADER: tuple[str, ...] = ("username", "password", "sites", "note")
+PASSWORD_DEFAULT_URL: str = "https://accounts.google.com"
+PASSWORD_MAX_CSV_SIZE_BYTES: int = 50 * 1024 * 1024
+
+# ─── Workspace feature policy constants ────────────────────
+WORKSPACE_PROFILE_CSV_TEMPLATE: str = "no,profile,username,password\n"

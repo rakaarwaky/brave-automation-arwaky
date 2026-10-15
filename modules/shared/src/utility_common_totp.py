@@ -4,6 +4,7 @@ RFC 6238 Time-Based One-Time Password (TOTP) Generator.
 Provides pure-Python standard-library TOTP token generation for 2FA-enabled
 Google account logins and credential automation without external dependencies.
 """
+
 from __future__ import annotations
 
 import base64
@@ -87,6 +88,8 @@ def generate_totp(
 
     # Dynamic truncation (RFC 4226 §5.3)
     offset = digest[-1] & 0x0F
-    code = (struct.unpack(">I", digest[offset : offset + 4])[0] & 0x7FFFFFFF) % (10**digits)
+    code = (struct.unpack(">I", digest[offset : offset + 4])[0] & 0x7FFFFFFF) % (
+        10**digits
+    )
 
     return str(code).zfill(digits)

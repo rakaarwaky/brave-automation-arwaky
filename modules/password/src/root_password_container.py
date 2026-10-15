@@ -2,6 +2,7 @@
 
 Wires Password capabilities to PasswordOrchestrator agent.
 """
+
 from __future__ import annotations
 
 from modules.password.src.agent_password_orchestrator import PasswordOrchestrator
@@ -9,8 +10,8 @@ from modules.password.src.capabilities_password_exporter import PasswordExporter
 from modules.password.src.capabilities_password_importer import PasswordImporter
 from modules.password.src.capabilities_password_lister import PasswordLister
 from modules.password.src.capabilities_password_reset import PasswordResetter
-from modules.shared.src.contract_password_aggregate import IPasswordAggregate
-from modules.shared.src.contract_password_protocol import (
+from modules.shared.src.password.contract_password_aggregate import IPasswordAggregate
+from modules.shared.src.password.contract_password_protocol import (
     IPasswordExporterProtocol,
     IPasswordImporterProtocol,
     IPasswordListerProtocol,

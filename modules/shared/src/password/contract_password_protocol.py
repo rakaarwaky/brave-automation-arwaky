@@ -1,4 +1,5 @@
 """Protocol contracts for native password manager CSV operations."""
+
 from __future__ import annotations
 
 from abc import ABC, abstractmethod

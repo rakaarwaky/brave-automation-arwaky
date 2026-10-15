@@ -1,4 +1,5 @@
 """Protocol contract for workspace initialization operations."""
+
 from __future__ import annotations
 
 from abc import ABC, abstractmethod

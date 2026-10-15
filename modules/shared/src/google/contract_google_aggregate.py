@@ -1,4 +1,5 @@
 """Aggregate contract for Google automation operations."""
+
 from __future__ import annotations
 
 from abc import ABC, abstractmethod

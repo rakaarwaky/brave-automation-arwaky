@@ -8,6 +8,7 @@ umask (0775/0755 on most desktops), which exposes state, logs, and sessions
 to every local user. These helpers create directories as 0700 and tighten
 secret-bearing files to 0600 regardless of umask.
 """
+
 from __future__ import annotations
 
 import contextlib
@@ -59,7 +60,9 @@ def ensure_private_dir(path: Path) -> Path:
         try:
             os.chmod(target, _DIR_MODE)
         except OSError as exc:
-            _log.warning("Could not tighten permissions for %s to 0700: %s", target, exc)
+            _log.warning(
+                "Could not tighten permissions for %s to 0700: %s", target, exc
+            )
     return path
 
 
@@ -86,7 +89,9 @@ def write_private_text(path: Path, content: str) -> Path:
     reads/writes and guarantees mode 0600 from inception regardless of umask.
     """
     ensure_private_dir(path.parent)
-    fd, tmp_path_str = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
+    fd, tmp_path_str = tempfile.mkstemp(
+        prefix=f".{path.name}.", suffix=".tmp", dir=path.parent
+    )
     tmp_path = Path(tmp_path_str)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
@@ -101,7 +106,6 @@ def write_private_text(path: Path, content: str) -> Path:
 
     ensure_private_file(path)
     return path
-
 
 
 def copy_private_file(src: Path, dst: Path) -> Path:
@@ -134,4 +138,3 @@ def copy_private_file(src: Path, dst: Path) -> Path:
 
     ensure_private_file(dst)
     return dst
-

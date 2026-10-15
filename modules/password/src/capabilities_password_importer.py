@@ -1,4 +1,5 @@
 """Native Brave Password Manager CSV Importer Capability."""
+
 from __future__ import annotations
 
 import csv
@@ -6,7 +7,10 @@ import os
 import sqlite3
 from pathlib import Path
 
-from modules.shared.src.contract_password_protocol import IPasswordImporterProtocol
+from modules.shared.src.password.contract_password_protocol import (
+    IPasswordImporterProtocol,
+)
+from modules.shared.src.taxonomy_common_constant import PASSWORD_MAX_CSV_SIZE_BYTES
 from modules.shared.src.taxonomy_common_error import ConfigurationError
 from modules.shared.src.taxonomy_common_vo import ProfileCreds
 from modules.shared.src.utility_common_logger import logger
@@ -18,9 +22,6 @@ from modules.shared.src.utility_profile_discovery import (
     brave_user_data_dir,
     get_existing_brave_profiles,
 )
-
-# Maximum allowed CSV file size to prevent memory exhaustion (50 MB)
-MAX_CSV_SIZE_BYTES = 50 * 1024 * 1024
 
 
 # ─── Block 1: Class Definition & Constructor ──────────────
@@ -61,9 +62,9 @@ def import_password_csv(
         )
 
     file_size = path.stat().st_size
-    if file_size > MAX_CSV_SIZE_BYTES:
+    if file_size > PASSWORD_MAX_CSV_SIZE_BYTES:
         raise ConfigurationError(
-            f"Password CSV file exceeds maximum allowed size ({MAX_CSV_SIZE_BYTES} bytes): {path} ({file_size} bytes)."
+            f"Password CSV file exceeds maximum allowed size ({PASSWORD_MAX_CSV_SIZE_BYTES} bytes): {path} ({file_size} bytes)."
         )
 
     creds: dict[str, ProfileCreds] = {}
@@ -134,7 +135,9 @@ def import_password_csv(
                     )
                 seen_usernames.add(user_key)
 
-                prof_name = username.split("@")[0].strip() if "@" in username else username
+                prof_name = (
+                    username.split("@")[0].strip() if "@" in username else username
+                )
                 if prof_name in creds:
                     prof_key = username
                 else:
@@ -163,8 +166,14 @@ def import_password_csv(
 
     if sync_profiles and creds:
         # Hard isolation guard: tests must never sync to live user browser profiles
-        if "PYTEST_CURRENT_TEST" in os.environ and not user_data_dir and not os.environ.get("BAA_BRAVE_USER_DATA_DIR"):
-            logger.debug("Skipping profile password sync during test run without explicit user_data_dir")
+        if (
+            "PYTEST_CURRENT_TEST" in os.environ
+            and not user_data_dir
+            and not os.environ.get("BAA_BRAVE_USER_DATA_DIR")
+        ):
+            logger.debug(
+                "Skipping profile password sync during test run without explicit user_data_dir"
+            )
             return creds
 
         try:
@@ -187,6 +196,8 @@ def import_password_csv(
                         locked_profiles=skipped,
                     )
         except (sqlite3.Error, OSError, RuntimeError, ValueError) as exc:
-            logger.warning("Could not synchronize passwords to profiles", error=str(exc))
+            logger.warning(
+                "Could not synchronize passwords to profiles", error=str(exc)
+            )
 
     return creds

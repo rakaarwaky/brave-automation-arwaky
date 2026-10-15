@@ -7,8 +7,12 @@ from __future__ import annotations
 
 import inspect
 
-from modules.shared.src.contract_workspace_aggregate import IWorkspaceAggregate
-from modules.shared.src.contract_workspace_protocol import IWorkspaceProvisionerProtocol
+from modules.shared.src.workspace.contract_workspace_aggregate import (
+    IWorkspaceAggregate,
+)
+from modules.shared.src.workspace.contract_workspace_protocol import (
+    IWorkspaceProvisionerProtocol,
+)
 from modules.workspace.src.agent_workspace_orchestrator import WorkspaceOrchestrator
 from modules.workspace.src.capabilities_workspace_provisioner import (
     WorkspaceProvisioner,

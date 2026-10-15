@@ -2,6 +2,7 @@
 
 Exports discovered Brave/Chromium profiles and merges them into profile.csv.
 """
+
 from __future__ import annotations
 
 import csv
@@ -9,7 +10,9 @@ import io
 from pathlib import Path
 from typing import Any
 
-from modules.shared.src.contract_profile_protocol import IProfileExporterProtocol
+from modules.shared.src.profile.contract_profile_protocol import (
+    IProfileExporterProtocol,
+)
 from modules.shared.src.taxonomy_common_error import ConfigurationError
 from modules.shared.src.utility_common_fs import write_private_text
 from modules.shared.src.utility_common_logger import logger
@@ -40,8 +43,14 @@ class ProfileExporter(IProfileExporterProtocol):
         browser_type: str = "brave",
     ) -> dict[str, Any]:
         """Export discovered profiles to profile.csv format."""
-        target_path = Path(output_path).expanduser() if output_path else Path("profile.csv")
-        base = Path(user_data_dir) if user_data_dir else browser_user_data_dir(browser_type)
+        target_path = (
+            Path(output_path).expanduser() if output_path else Path("profile.csv")
+        )
+        base = (
+            Path(user_data_dir)
+            if user_data_dir
+            else browser_user_data_dir(browser_type)
+        )
 
         existing_creds: dict[str, Any] = {}
         if target_path.is_file():
@@ -78,20 +87,24 @@ class ProfileExporter(IProfileExporterProtocol):
             username = matched_cred["username"] if matched_cred else user_email
             password = matched_cred["password"] if matched_cred else ""
 
-            all_profiles.append({
-                "profile": clean_name,
-                "username": username,
-                "password": password,
-            })
+            all_profiles.append(
+                {
+                    "profile": clean_name,
+                    "username": username,
+                    "password": password,
+                }
+            )
 
         for name, cred in existing_creds.items():
             if name.lower() not in seen_names:
                 seen_names.add(name.lower())
-                all_profiles.append({
-                    "profile": name,
-                    "username": cred["username"],
-                    "password": cred["password"],
-                })
+                all_profiles.append(
+                    {
+                        "profile": name,
+                        "username": cred["username"],
+                        "password": cred["password"],
+                    }
+                )
 
         all_profiles = sort_profile_records(all_profiles)
 
@@ -101,12 +114,14 @@ class ProfileExporter(IProfileExporterProtocol):
         writer.writeheader()
 
         for idx, row in enumerate(all_profiles, start=1):
-            writer.writerow({
-                "no": str(idx),
-                "profile": row["profile"],
-                "username": row["username"],
-                "password": row["password"],
-            })
+            writer.writerow(
+                {
+                    "no": str(idx),
+                    "profile": row["profile"],
+                    "username": row["username"],
+                    "password": row["password"],
+                }
+            )
 
         write_private_text(target_path, output_io.getvalue())
         logger.info(

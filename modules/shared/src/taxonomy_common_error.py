@@ -1,4 +1,5 @@
 """Custom exceptions and error hierarchy for Brave Automation."""
+
 from __future__ import annotations
 
 from modules.shared.src.taxonomy_common_vo import ErrorCode, ErrorHint, ErrorMessage
@@ -23,7 +24,6 @@ class BraveAutomationError(Exception):
         super().__init__(msg_str)
         self.code = str(code) if str(code) else None
         self.hint = str(hint) if str(hint) else None
-
 
 
 class BraveBrowserError(BraveAutomationError):

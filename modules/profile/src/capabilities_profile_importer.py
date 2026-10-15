@@ -1,4 +1,5 @@
 """Brave Profile Provisioning & Local State Management Capability."""
+
 from __future__ import annotations
 
 import contextlib
@@ -12,11 +13,14 @@ from typing import Any, Final
 
 try:
     import fcntl as _fcntl
+
     fcntl: Any = _fcntl
 except ImportError:
     fcntl = None
 
-from modules.shared.src.contract_profile_protocol import IProfileImporterProtocol
+from modules.shared.src.profile.contract_profile_protocol import (
+    IProfileImporterProtocol,
+)
 from modules.shared.src.taxonomy_common_error import (
     BraveBrowserError,
     ConfigurationError,
@@ -89,7 +93,6 @@ class ProfileImporter(IProfileImporterProtocol):
     # ─── Block 3: Dunder Methods, Factories & Helpers ─────
     def __repr__(self) -> str:
         return "ProfileImporter()"
-
 
 
 def _creation_time_us() -> int:
@@ -182,7 +185,8 @@ def _create_profiles_batch(user_data_dir: Path, names: list[str]) -> None:
         used_buckets = [
             attrs["metrics_bucket_index"]
             for attrs in info_cache.values()
-            if isinstance(attrs, dict) and isinstance(attrs.get("metrics_bucket_index"), int)
+            if isinstance(attrs, dict)
+            and isinstance(attrs.get("metrics_bucket_index"), int)
         ]
         bucket = max(used_buckets, default=0) + 1
 
@@ -202,14 +206,18 @@ def _create_profiles_batch(user_data_dir: Path, names: list[str]) -> None:
         for name in names:
             dir_path = user_data_dir / name
             if dir_path.is_symlink():
-                raise BraveBrowserError(f"Refusing to provision symlinked profile directory: {dir_path}")
+                raise BraveBrowserError(
+                    f"Refusing to provision symlinked profile directory: {dir_path}"
+                )
             if not dir_path.exists():
                 created_dirs.append(dir_path)
             ensure_private_dir(dir_path)
 
             preferences = dir_path / "Preferences"
             if preferences.is_symlink():
-                raise BraveBrowserError(f"Refusing to write Preferences through symlink: {preferences}")
+                raise BraveBrowserError(
+                    f"Refusing to write Preferences through symlink: {preferences}"
+                )
             if not preferences.exists():
                 prefs = {
                     "profile": {
@@ -221,7 +229,9 @@ def _create_profiles_batch(user_data_dir: Path, names: list[str]) -> None:
                         "using_default_name": False,
                     }
                 }
-                write_private_text(preferences, json.dumps(prefs, separators=(",", ":")))
+                write_private_text(
+                    preferences, json.dumps(prefs, separators=(",", ":"))
+                )
 
             info_cache[name] = {
                 "name": name,
@@ -318,12 +328,18 @@ def ensure_profiles(
     if base.is_dir():
         try:
             for entry in base.iterdir():
-                if entry.is_symlink() or not entry.is_dir() or entry.name.startswith("."):
+                if (
+                    entry.is_symlink()
+                    or not entry.is_dir()
+                    or entry.name.startswith(".")
+                ):
                     continue
                 if (entry / "Preferences").is_file():
                     existing.add(entry.name)
         except OSError as exc:
-            logger.warning("Could not inspect user data directory entries", error=str(exc))
+            logger.warning(
+                "Could not inspect user data directory entries", error=str(exc)
+            )
 
     d_index = display_name_index(info_cache)
 

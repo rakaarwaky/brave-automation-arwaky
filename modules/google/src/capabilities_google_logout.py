@@ -1,4 +1,5 @@
 """Google Signout Automation Capability for Brave Profiles."""
+
 from __future__ import annotations
 
 import asyncio
@@ -20,7 +21,7 @@ else:
         PlaywrightError = Exception
         PlaywrightTimeoutError = Exception
 
-from modules.shared.src.contract_google_protocol import IGoogleLogoutProtocol
+from modules.shared.src.google.contract_google_protocol import IGoogleLogoutProtocol
 from modules.shared.src.taxonomy_common_error import (
     BraveAutomationError,
     ConfigurationError,
@@ -47,12 +48,12 @@ class GoogleLogoutAutomation(IGoogleLogoutProtocol):
         return await logout_google(page=page, timeout_ms=timeout_ms)
 
     # ─── Block 3: Dunder Methods, Factories & Helpers ─────
-    def __repr__(self) -> str:
-        return "GoogleLogoutAutomation()"
-
     def to_config_error(self, message: str) -> ConfigurationError:
         """Helper to create ConfigurationError."""
         return ConfigurationError(message)
+
+    def __repr__(self) -> str:
+        return "GoogleLogoutAutomation()"
 
 
 async def logout_google(
@@ -62,13 +63,21 @@ async def logout_google(
     """Execute Google signout on a Playwright Page instance."""
     logger.info("Executing Google sign-out")
     try:
-        await page.goto(GOOGLE_SIGNOUT_URL, wait_until="domcontentloaded", timeout=timeout_ms)
+        await page.goto(
+            GOOGLE_SIGNOUT_URL, wait_until="domcontentloaded", timeout=timeout_ms
+        )
         await page.wait_for_timeout(3000)
         return {
             "status": "success",
             "message": "Successfully logged out from Google Account.",
         }
-    except (PlaywrightError, PlaywrightTimeoutError, RuntimeError, TimeoutError, OSError) as exc:
+    except (
+        PlaywrightError,
+        PlaywrightTimeoutError,
+        RuntimeError,
+        TimeoutError,
+        OSError,
+    ) as exc:
         logger.warning("Error during Google logout", error=str(exc))
         return {
             "status": "failed",
@@ -85,10 +94,16 @@ async def logout_profile_async(
 ) -> dict[str, Any]:
     """Launch Brave for a profile, perform Google logout, and close cleanly."""
     prof_dir = resolve_profile_dir(profile_name, user_data_dir=user_data_dir)
-    logger.info("Connecting to Brave for profile logout", profile=profile_name, profile_dir=prof_dir)
+    logger.info(
+        "Connecting to Brave for profile logout",
+        profile=profile_name,
+        profile_dir=prof_dir,
+    )
 
     browser_mod = importlib.import_module("modules.browser")
-    session_mod = importlib.import_module("modules.google.src.capabilities_google_session")
+    session_mod = importlib.import_module(
+        "modules.google.src.capabilities_google_session"
+    )
 
     bpm = browser_mod.BraveProcessManager(port=0)
     try:
@@ -111,7 +126,9 @@ async def logout_profile_async(
         ValueError,
         TypeError,
     ) as exc:
-        logger.error("Error during profile Google logout", profile=profile_name, error=str(exc))
+        logger.error(
+            "Error during profile Google logout", profile=profile_name, error=str(exc)
+        )
         return {
             "profile": profile_name,
             "dir_name": prof_dir,
@@ -143,5 +160,6 @@ def logout_profile(
         return asyncio.run(coro)
 
     import concurrent.futures
+
     with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
         return pool.submit(asyncio.run, coro).result()

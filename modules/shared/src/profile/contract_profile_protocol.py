@@ -1,4 +1,5 @@
 """Protocol contracts for browser profile discovery, guarding, and provisioning."""
+
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
@@ -6,7 +7,11 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-from modules.shared.src.taxonomy_common_vo import ProfileName, ProfileOutcome
+from modules.shared.src.taxonomy_common_vo import (
+    ProfileCount,
+    ProfileName,
+    ProfileOutcome,
+)
 
 
 class IProfileListerProtocol(ABC):
@@ -44,6 +49,7 @@ class IProfileImporterProtocol(ABC):
     ) -> list[ProfileOutcome]:
         """Import/provision designated profiles into Local State and filesystem."""
         ...
+
 
 class IProfileExporterProtocol(ABC):
     """Protocol contract for exporting browser profiles to profile.csv."""
@@ -107,4 +113,7 @@ class IProfileSyncProtocol(ABC):
         """Check sync enrollment status and configured sync types on page."""
         ...
 
-
+    @abstractmethod
+    def count_joined_profiles(self, outcomes: list[dict[str, Any]]) -> ProfileCount:
+        """Count how many profile sync outcomes report a joined status."""
+        ...

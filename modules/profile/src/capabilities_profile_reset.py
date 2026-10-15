@@ -2,6 +2,7 @@
 
 Safely removes profiles from Brave Local State and filesystem.
 """
+
 from __future__ import annotations
 
 import json
@@ -12,7 +13,9 @@ import time
 from pathlib import Path
 from typing import Any
 
-from modules.shared.src.contract_profile_protocol import IProfileResetterProtocol
+from modules.shared.src.profile.contract_profile_protocol import (
+    IProfileResetterProtocol,
+)
 from modules.shared.src.taxonomy_common_error import BraveBrowserError
 from modules.shared.src.utility_common_fs import write_private_text
 from modules.shared.src.utility_common_logger import logger
@@ -40,7 +43,11 @@ class ProfileResetter(IProfileResetterProtocol):
         assume_not_running: bool = False,
     ) -> dict[str, Any]:
         """Wipe non-default or specified profiles from browser Local State and filesystem."""
-        base = Path(user_data_dir) if user_data_dir else browser_user_data_dir(browser_type)
+        base = (
+            Path(user_data_dir)
+            if user_data_dir
+            else browser_user_data_dir(browser_type)
+        )
 
         running = brave_is_running(base)
         if running and not assume_not_running:
@@ -104,7 +111,9 @@ class ProfileResetter(IProfileResetterProtocol):
                 raise BraveBrowserError(
                     f"Failed to create backup of Local State before profile reset: {exc}"
                 ) from exc
-            logger.warning("Backed up Brave Local State before reset", backup=str(backup_path))
+            logger.warning(
+                "Backed up Brave Local State before reset", backup=str(backup_path)
+            )
 
         # Mutate Local State FIRST before touching filesystem directories
         for d in targets:
@@ -120,13 +129,21 @@ class ProfileResetter(IProfileResetterProtocol):
         for d in targets:
             dir_path = base / d
             # Safety check: do not remove base or Default
-            if dir_path.is_dir() and not dir_path.is_symlink() and dir_path.name.lower() != "default":
+            if (
+                dir_path.is_dir()
+                and not dir_path.is_symlink()
+                and dir_path.name.lower() != "default"
+            ):
                 try:
                     shutil.rmtree(dir_path)
                     deleted_names.append(d)
-                    logger.info("Removed profile directory", profile=d, path=str(dir_path))
+                    logger.info(
+                        "Removed profile directory", profile=d, path=str(dir_path)
+                    )
                 except OSError as exc:
-                    logger.warning("Could not remove profile directory", profile=d, error=str(exc))
+                    logger.warning(
+                        "Could not remove profile directory", profile=d, error=str(exc)
+                    )
             else:
                 deleted_names.append(d)
 

@@ -2,6 +2,7 @@
 
 Launches, monitors, and terminates isolated Chromium browser processes.
 """
+
 from __future__ import annotations
 
 import os
@@ -13,7 +14,9 @@ import urllib.error
 import urllib.request
 from typing import Any, Final
 
-from modules.shared.src.contract_browser_protocol import IBrowserExecutorProtocol
+from modules.shared.src.browser.contract_browser_protocol import (
+    IBrowserExecutorProtocol,
+)
 from modules.shared.src.taxonomy_common_error import BraveBrowserError
 from modules.shared.src.taxonomy_common_vo import PortNumber, ProfileName
 from modules.shared.src.utility_common_logger import logger
@@ -24,16 +27,6 @@ _STANDARD_BROWSER_FLAGS: Final[list[str]] = [
     "--disable-blink-features=AutomationControlled",
     "--lang=en-US",
 ]
-
-
-def _resolve_password_store_flags() -> list[str]:
-    """Auto-detect OS keyring by default; allow explicit opt-in to basic store."""
-    if os.environ.get("BAA_INSECURE_PASSWORD_STORE") == "1":
-        logger.warning(
-            "Using basic (plaintext SQLite) password store via BAA_INSECURE_PASSWORD_STORE=1"
-        )
-        return ["--password-store=basic"]
-    return []
 
 
 # ─── Block 1: Class Definition & Constructor ──────────────
@@ -77,10 +70,18 @@ class BrowserProcessExecutor(IBrowserExecutorProtocol):
         )
 
         if brave_is_running():
-            logger.info("Closing active Brave instance to acquire CDP remote debugging lock")
+            logger.info(
+                "Closing active Brave instance to acquire CDP remote debugging lock"
+            )
             close_running_brave()
 
-        logger.info("Executing browser process", binary=binary, port=port, profile=prof_name, headless=headless)
+        logger.info(
+            "Executing browser process",
+            binary=binary,
+            port=port,
+            profile=prof_name,
+            headless=headless,
+        )
         try:
             proc = subprocess.Popen(
                 cmd,
@@ -117,11 +118,18 @@ class BrowserProcessExecutor(IBrowserExecutorProtocol):
                         return proc
             except (urllib.error.URLError, OSError, TimeoutError) as exc:
                 last_exc = exc
-                logger.debug("CDP readiness probe failed", port=port, attempt=i + 1, error=str(exc))
+                logger.debug(
+                    "CDP readiness probe failed",
+                    port=port,
+                    attempt=i + 1,
+                    error=str(exc),
+                )
 
         self.terminate_process(proc)
         detail = f" Last error: {last_exc}" if last_exc else ""
-        raise BraveBrowserError(f"Browser CDP did not respond at {endpoint} within {self._timeout_seconds}s.{detail}")
+        raise BraveBrowserError(
+            f"Browser CDP did not respond at {endpoint} within {self._timeout_seconds}s.{detail}"
+        )
 
     def terminate_process(self, proc: Any) -> None:
         """Gracefully terminate or force-kill browser subprocess and its process tree."""
@@ -152,7 +160,9 @@ class BrowserProcessExecutor(IBrowserExecutorProtocol):
             proc.wait(timeout=5)
             logger.info("Browser process terminated gracefully", pid=pid)
         except subprocess.TimeoutExpired:
-            logger.warning("Browser process did not exit within timeout, force killing", pid=pid)
+            logger.warning(
+                "Browser process did not exit within timeout, force killing", pid=pid
+            )
             try:
                 pgid = os.getpgid(pid)
                 os.killpg(pgid, signal.SIGKILL)
@@ -160,7 +170,9 @@ class BrowserProcessExecutor(IBrowserExecutorProtocol):
                 pass
             proc.kill()
         except (subprocess.SubprocessError, OSError) as exc:
-            logger.error("Error while terminating browser process", pid=pid, error=str(exc))
+            logger.error(
+                "Error while terminating browser process", pid=pid, error=str(exc)
+            )
         finally:
             time.sleep(0.8)
 
@@ -175,3 +187,14 @@ class BrowserProcessExecutor(IBrowserExecutorProtocol):
     # ─── Block 3: Dunder Methods, Factories & Helpers ─────
     def __repr__(self) -> str:
         return f"BrowserProcessExecutor(readiness_timeout={self._timeout_seconds})"
+
+
+# ─── Block 3: Module-level Helpers ──────────────────────
+def _resolve_password_store_flags() -> list[str]:
+    """Auto-detect OS keyring by default; allow explicit opt-in to basic store."""
+    if os.environ.get("BAA_INSECURE_PASSWORD_STORE") == "1":
+        logger.warning(
+            "Using basic (plaintext SQLite) password store via BAA_INSECURE_PASSWORD_STORE=1"
+        )
+        return ["--password-store=basic"]
+    return []

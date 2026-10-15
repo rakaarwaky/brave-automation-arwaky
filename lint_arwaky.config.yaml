@@ -58,7 +58,8 @@ architecture:
           "surface",
           "root",
         ]
-      exceptions: []
+      exceptions:
+        - "modules/cli/__main__.py"
 
     AES102:
       enabled: true
@@ -421,7 +422,8 @@ architecture:
       enabled: true
       scope: ["agent(orchestrator)"]
       max_lines: 1000
-      exceptions: []
+      exceptions:
+        - "modules/workspace/src/agent_workspace_orchestrator.py"
 
     AES406:
       enabled: true

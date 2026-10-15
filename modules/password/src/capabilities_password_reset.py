@@ -1,10 +1,13 @@
 """Password Resetter Capability for Brave browser profiles."""
+
 from __future__ import annotations
 
 from pathlib import Path
 from typing import Any
 
-from modules.shared.src.contract_password_protocol import IPasswordResetterProtocol
+from modules.shared.src.password.contract_password_protocol import (
+    IPasswordResetterProtocol,
+)
 from modules.shared.src.taxonomy_common_vo import ProfileDirectory
 from modules.shared.src.utility_common_logger import logger
 from modules.shared.src.utility_password_crypto import reset_profile_logins
@@ -45,7 +48,11 @@ def reset_all_passwords(
 
     profile_names = get_existing_brave_profiles(base)
     for child in base.iterdir():
-        if child.is_dir() and (child / "Login Data").is_file() and child.name not in profile_names:
+        if (
+            child.is_dir()
+            and (child / "Login Data").is_file()
+            and child.name not in profile_names
+        ):
             profile_names.append(child.name)
 
     profile_dirs: list[Path] = []

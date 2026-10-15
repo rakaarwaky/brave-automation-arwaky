@@ -13,8 +13,8 @@ from modules.profile.src.capabilities_profile_importer import ProfileImporter
 from modules.profile.src.capabilities_profile_lister import ProfileLister
 from modules.profile.src.capabilities_profile_reset import ProfileResetter
 from modules.profile.src.capabilities_profile_sync import ProfileSyncAutomation
-from modules.shared.src.contract_profile_aggregate import IProfileAggregate
-from modules.shared.src.contract_profile_protocol import (
+from modules.shared.src.profile.contract_profile_aggregate import IProfileAggregate
+from modules.shared.src.profile.contract_profile_protocol import (
     IProfileExporterProtocol,
     IProfileImporterProtocol,
     IProfileListerProtocol,
@@ -77,20 +77,8 @@ class TestProfileContract:
             syncer=ProfileSyncAutomation(),
         )
         assert isinstance(orchestrator, IProfileAggregate)
-        assert hasattr(orchestrator, "list_profiles")
-        assert hasattr(orchestrator, "import_profiles")
-        assert hasattr(orchestrator, "ensure_profiles")
-        assert hasattr(orchestrator, "export_profiles")
-        assert hasattr(orchestrator, "reset_profiles")
-        assert hasattr(orchestrator, "sync_profiles")
-        assert hasattr(orchestrator, "get_sync_code")
-        assert callable(orchestrator.list_profiles)
-        assert callable(orchestrator.import_profiles)
-        assert callable(orchestrator.ensure_profiles)
-        assert callable(orchestrator.export_profiles)
-        assert callable(orchestrator.reset_profiles)
-        assert callable(orchestrator.sync_profiles)
-        assert callable(orchestrator.get_sync_code)
+        assert hasattr(orchestrator, "execute")
+        assert callable(orchestrator.execute)
 
     def test_all_abstract_methods_implemented(self) -> None:
         assert not inspect.isabstract(ProfileLister)

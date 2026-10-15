@@ -2,6 +2,7 @@
 
 Wires Profile capabilities to ProfileOrchestrator agent.
 """
+
 from __future__ import annotations
 
 from modules.profile.src.agent_profile_orchestrator import ProfileOrchestrator
@@ -10,9 +11,9 @@ from modules.profile.src.capabilities_profile_importer import ProfileImporter
 from modules.profile.src.capabilities_profile_lister import ProfileLister
 from modules.profile.src.capabilities_profile_reset import ProfileResetter
 from modules.profile.src.capabilities_profile_sync import ProfileSyncAutomation
-from modules.shared.src.contract_browser_aggregate import IBrowserAggregate
-from modules.shared.src.contract_profile_aggregate import IProfileAggregate
-from modules.shared.src.contract_profile_protocol import (
+from modules.shared.src.browser.contract_browser_aggregate import IBrowserAggregate
+from modules.shared.src.profile.contract_profile_aggregate import IProfileAggregate
+from modules.shared.src.profile.contract_profile_protocol import (
     IProfileExporterProtocol,
     IProfileImporterProtocol,
     IProfileListerProtocol,
@@ -46,6 +47,3 @@ class ProfileContainer:
     def get_aggregate(self) -> IProfileAggregate:
         """Return initialized profile aggregate."""
         return self.orchestrator
-
-
-

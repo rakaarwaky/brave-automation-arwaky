@@ -12,8 +12,8 @@ from modules.browser.src.capabilities_browser_connector import BrowserCdpConnect
 from modules.browser.src.capabilities_browser_executor import BrowserProcessExecutor
 from modules.browser.src.capabilities_browser_resolver import BrowserBinaryResolver
 from modules.browser.src.capabilities_browser_selector import BrowserPortSelector
-from modules.shared.src.contract_browser_aggregate import IBrowserAggregate
-from modules.shared.src.contract_browser_protocol import (
+from modules.shared.src.browser.contract_browser_aggregate import IBrowserAggregate
+from modules.shared.src.browser.contract_browser_protocol import (
     IBrowserConnectorProtocol,
     IBrowserExecutorProtocol,
     IBrowserResolverProtocol,

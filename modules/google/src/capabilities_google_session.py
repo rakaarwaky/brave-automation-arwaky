@@ -1,4 +1,5 @@
 """Google Session Cookie Persistence Capability."""
+
 from __future__ import annotations
 
 import asyncio
@@ -18,7 +19,7 @@ else:
         Page = object
         PlaywrightError = Exception
 
-from modules.shared.src.contract_google_protocol import IGoogleSessionProtocol
+from modules.shared.src.google.contract_google_protocol import IGoogleSessionProtocol
 from modules.shared.src.taxonomy_common_constant import DEFAULT_SESSION
 from modules.shared.src.taxonomy_common_vo import ProfileName
 from modules.shared.src.utility_common_fs import (
@@ -71,7 +72,9 @@ class GoogleSessionStorage(IGoogleSessionProtocol):
         return "GoogleSessionStorage()"
 
 
-def get_session_path(profile_name: str | ProfileName, session_dir: Path | None = None) -> Path:
+def get_session_path(
+    profile_name: str | ProfileName, session_dir: Path | None = None
+) -> Path:
     """Resolve the file path for a profile's saved session cookies."""
     safe_name = validate_profile_name(str(profile_name))
     base_dir = (session_dir or DEFAULT_SESSION).resolve()
@@ -79,7 +82,9 @@ def get_session_path(profile_name: str | ProfileName, session_dir: Path | None =
     return base_dir / f"{safe_name}_cookies.json"
 
 
-def _read_cookies_from_disk(session_file: Path, profile_name: str) -> list[dict[str, Any]] | None:
+def _read_cookies_from_disk(
+    session_file: Path, profile_name: str
+) -> list[dict[str, Any]] | None:
     """Read and decode JSON cookies from disk in a sync worker thread."""
     try:
         with open(session_file, "r", encoding="utf-8") as f:
@@ -137,7 +142,9 @@ async def load_session_cookies(
     if not session_file.is_file():
         return False
 
-    cookies = await asyncio.to_thread(_read_cookies_from_disk, session_file, profile_name)
+    cookies = await asyncio.to_thread(
+        _read_cookies_from_disk, session_file, profile_name
+    )
     if not cookies:
         return False
 
@@ -213,7 +220,12 @@ def list_saved_sessions(
                 if isinstance(data, list):
                     cookie_count = len(data)
                 stat = entry.stat()
-            except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
+            except (
+                OSError,
+                UnicodeDecodeError,
+                json.JSONDecodeError,
+                ValueError,
+            ) as exc:
                 logger.warning(
                     "Could not inspect saved session cookies",
                     path=str(entry),
@@ -221,13 +233,14 @@ def list_saved_sessions(
                 )
                 continue
 
-            sessions.append({
-                "profile": profile,
-                "path": str(entry),
-                "size_bytes": stat.st_size,
-                "modified": stat.st_mtime,
-                "cookie_count": cookie_count,
-            })
+            sessions.append(
+                {
+                    "profile": profile,
+                    "path": str(entry),
+                    "size_bytes": stat.st_size,
+                    "modified": stat.st_mtime,
+                    "cookie_count": cookie_count,
+                }
+            )
 
     return sessions
-

@@ -3,6 +3,7 @@ Browser Feature Module.
 
 Re-exports public API from the internal src/ implementation.
 """
+
 from __future__ import annotations
 
 import sys

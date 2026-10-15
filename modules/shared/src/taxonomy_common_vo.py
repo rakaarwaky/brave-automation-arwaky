@@ -1,6 +1,8 @@
 """Domain value objects and type definitions for Brave Automation."""
+
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Literal, TypedDict
 
@@ -13,6 +15,7 @@ BrowserKind = Literal["brave", "chrome", "chromium", "edge"]
 @dataclass(frozen=True)
 class ErrorMessage:
     """Domain value object for error messages."""
+
     value: str
 
     def __str__(self) -> str:
@@ -22,6 +25,7 @@ class ErrorMessage:
 @dataclass(frozen=True)
 class ErrorCode:
     """Domain value object for machine-readable error codes."""
+
     value: str
 
     def __str__(self) -> str:
@@ -31,6 +35,7 @@ class ErrorCode:
 @dataclass(frozen=True)
 class ErrorHint:
     """Domain value object for user-facing remediation hints."""
+
     value: str
 
     def __str__(self) -> str:
@@ -40,6 +45,7 @@ class ErrorHint:
 @dataclass(frozen=True)
 class ProfileName:
     """Value object representing a validated browser profile name."""
+
     value: str
 
     def __str__(self) -> str:
@@ -49,6 +55,7 @@ class ProfileName:
 @dataclass(frozen=True)
 class ProfileDirectory:
     """Value object representing a browser profile directory name."""
+
     value: str
 
     def __str__(self) -> str:
@@ -63,14 +70,25 @@ class _ProfileCredsRequired(TypedDict):
 
 class ProfileCreds(_ProfileCredsRequired, total=False):
     """Credentials parsed from one profile environment variable."""
+
     totp_secret: str
 
 
 class ProfileOutcome(TypedDict):
     """Result of ensuring one profile name against the real browser."""
+
     name: str
     dir_name: str
     status: ProfileStatus
+
+
+class ProfileCount(int):
+    """Domain value object representing a count of profiles."""
+
+    def __new__(cls, value: int) -> Self:
+        if value < 0:
+            raise ValueError(f"ProfileCount must be non-negative, got {value}")
+        return super().__new__(cls, value)
 
 
 class PortNumber(int):
@@ -84,18 +102,93 @@ class PortNumber(int):
 
 class SyncOutcome(TypedDict):
     """Result of synchronizing one profile to a Brave Sync Chain."""
+
     profile: str
     status: str
     error: str | None
 
 
+# ─── Password feature aggregate VOs ───────────────────────
+PasswordRequestOp = Literal[
+    "export_passwords", "list_credentials", "import_password_csv", "reset_passwords"
+]
+
+
+@dataclass(frozen=True)
+class PasswordRequest:
+    """Request envelope for the password feature aggregate."""
+
+    op: PasswordRequestOp
+    csv_path: str | None = None
+    sync_profiles: bool = True
+    user_data_dir: str | None = None
+    output_all_dir: str | None = None
+    output_file: str | None = None
+    environ: Mapping[str, str] | None = None
+
+
+@dataclass(frozen=True)
+class PasswordResponse:
+    """Response envelope for the password feature aggregate."""
+
+    op: PasswordRequestOp
+    ok: bool
+    payload: Any
+    error: str | None = None
+
+
+# ─── Profile feature aggregate VOs ────────────────────────
+ProfileRequestOp = Literal[
+    "list_profiles",
+    "ensure_profiles",
+    "import_profiles",
+    "export_profiles",
+    "reset_profiles",
+    "sync_profiles",
+    "get_sync_code",
+]
+
+
+@dataclass(frozen=True)
+class ProfileRequest:
+    """Request envelope for the profile feature aggregate."""
+
+    op: ProfileRequestOp
+    names: tuple[str, ...] | None = None
+    source_profile: str | None = None
+    target_profiles: tuple[str, ...] | None = None
+    sync_code: str | None = None
+    profile: str | None = None
+    csv_path: str | None = None
+    output_path: str | None = None
+    user_data_dir: str | None = None
+    browser_type: str = "brave"
+    dry_run: bool = False
+    force: bool = False
+    headless: bool = False
+    sync_everything: bool = True
+    custom_categories: Mapping[str, bool] | None = None
+    environ: Mapping[str, str] | None = None
+
+
+@dataclass(frozen=True)
+class ProfileResponse:
+    """Response envelope for the profile feature aggregate."""
+
+    op: ProfileRequestOp
+    ok: bool
+    payload: Any
+    error: str | None = None
+
 
 # ─── Google feature aggregate VOs ──────────────────────────
 GoogleRequestOp = Literal["login", "logout", "list_sessions", "clear_session"]
 
+
 @dataclass(frozen=True)
 class GoogleRequest:
     """Request envelope for the Google feature aggregate."""
+
     op: GoogleRequestOp
     profile_name: str | None = None
     csv_path: str | None = None
@@ -104,9 +197,11 @@ class GoogleRequest:
     delay_between: float = 2.0
     persist_session: bool = True
 
+
 @dataclass(frozen=True)
 class GoogleResponse:
     """Response envelope for the Google feature aggregate."""
+
     op: GoogleRequestOp
     ok: bool
     payload: Any

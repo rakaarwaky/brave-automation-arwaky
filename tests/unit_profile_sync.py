@@ -11,8 +11,8 @@ import pytest
 from modules.cli.src.surface_cli_parser import build_cli_parser
 from modules.profile.src.agent_profile_orchestrator import ProfileOrchestrator
 from modules.profile.src.capabilities_profile_sync import ProfileSyncAutomation
-from modules.shared.src.contract_browser_aggregate import IBrowserAggregate
-from modules.shared.src.contract_profile_protocol import (
+from modules.shared.src.browser.contract_browser_aggregate import IBrowserAggregate
+from modules.shared.src.profile.contract_profile_protocol import (
     IProfileExporterProtocol,
     IProfileImporterProtocol,
     IProfileListerProtocol,
@@ -21,8 +21,8 @@ from modules.shared.src.contract_profile_protocol import (
 )
 from modules.shared.src.taxonomy_common_error import (
     BraveAutomationError,
-    ConfigurationError,
 )
+from modules.shared.src.taxonomy_common_vo import ProfileRequest
 
 VALID_24_WORDS = "apple banana cherry date elderberry fig grape honeydew kiwi lemon mango nectarine orange papaya quince raspberry strawberry tangerine uva vanilla watermelon xigua yam zucchini"
 INVALID_CODE = "apple banana cherry"
@@ -184,8 +184,9 @@ class TestProfileOrchestratorSync:
             resetter=MagicMock(spec=IProfileResetterProtocol),
             syncer=None,
         )
-        with pytest.raises(ConfigurationError, match="Profile syncer capability not configured"):
-            orchestrator.sync_profiles(source_profile="Default")
+        response = orchestrator.execute(ProfileRequest(op="sync_profiles", source_profile="Default"))
+        assert response.ok is False
+        assert "Profile syncer capability not configured" in (response.error or "")
 
     def test_sync_profiles_success(self) -> None:
         mock_lister = MagicMock(spec=IProfileListerProtocol)
@@ -197,6 +198,7 @@ class TestProfileOrchestratorSync:
         mock_syncer = MagicMock(spec=IProfileSyncProtocol)
         mock_syncer.get_or_create_sync_code = AsyncMock(return_value=VALID_24_WORDS)
         mock_syncer.join_sync_chain = AsyncMock(return_value=True)
+        mock_syncer.count_joined_profiles = lambda outcomes: sum(1 for o in outcomes if o.get("status") == "joined")
 
         mock_browser = MagicMock(spec=IBrowserAggregate)
         mock_context = MagicMock()
@@ -215,11 +217,12 @@ class TestProfileOrchestratorSync:
         )
 
         with patch("modules.profile.src.agent_profile_orchestrator.resolve_profile_dir", side_effect=lambda p: p):
-            result = orchestrator.sync_profiles(
+            result = orchestrator.execute(ProfileRequest(
+                op="sync_profiles",
                 source_profile="Default",
-                target_profiles=["Profile 1"],
+                target_profiles=("Profile 1",),
                 sync_code=None,
-            )
+            )).payload
 
         assert result["source_profile"] == "Default"
         assert result["sync_code"] == VALID_24_WORDS
