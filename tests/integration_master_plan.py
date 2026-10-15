@@ -33,7 +33,7 @@ from modules.shared.src.utility_common_logger import (
 from modules.shared.src.utility_profile_credential import (
     load_profile_credentials_from_csv,
 )
-from modules.workspace.src.capabilities_workspace_provisioner import (
+from modules.workspace.src.capabilities_workspace_initializer import (
     WorkspaceProvisioner,
 )
 

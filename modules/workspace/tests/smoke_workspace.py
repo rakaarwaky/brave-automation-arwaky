@@ -11,7 +11,7 @@ from modules.shared.src.workspace.contract_workspace_protocol import (
     IWorkspaceProvisionerProtocol,
 )
 from modules.workspace.src.agent_workspace_orchestrator import WorkspaceOrchestrator
-from modules.workspace.src.capabilities_workspace_provisioner import (
+from modules.workspace.src.capabilities_workspace_initializer import (
     WorkspaceProvisioner,
 )
 
@@ -28,7 +28,8 @@ def test_public_contract_exists() -> None:
 
 def test_smoke_initialize_workspace(tmp_path: Path) -> None:
     """Provisioning a fresh target directory reports a provisioned layout."""
-    result = WorkspaceProvisioner().initialize_workspace(tmp_path)
+    from modules.workspace.src.root_workspace_container import WorkspaceContainer
+    result = WorkspaceContainer().provisioner.initialize_workspace(tmp_path)
 
     assert Path(result["target_dir"]) == tmp_path.resolve()
     assert (tmp_path / ".baa").is_dir()

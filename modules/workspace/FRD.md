@@ -25,33 +25,63 @@ The module follows the **1 FR = 1 Capability** design, where each Functional Req
 
 ## Functional Requirements
 
-### FR-WORKSPACE-001: Initialize Workspace Environment
+### FR-WORKSPACE-001: Symlink and XDG Directory Provisioning
 
-- **Description**: Configures a target repository directory for local development with XDG symlinks, private permission enforcement, `profile.csv` template creation, and `.gitignore` integration.
+- **Description**: Ensures standard XDG directories (`config`, `data`, `state`, `cache`) exist under `$XDG_*/baa` with mode `0700`, creates the `.baa/` directory in the target containing symlinks to those paths, and symlinks `.venv` in the target to the shared virtual environment directory.
 - **Input**:
-  - `target_dir`: Root workspace path to initialize (`Path | str | ProfileDirectory`, defaults to current working directory `"."`).
+  - `target_dir`: Root workspace path to initialize (`Path | str | ProfileDirectory`).
+- **Output**:
+  - Structured dictionary containing:
+    - `target_dir`: Resolved absolute path of the target directory.
+    - `dot_baa`: Absolute path of the `.baa/` directory.
+    - `symlinks`: Dictionary of created symlinks (`log`, `output`, `session`, `config`, `cache`, `venv`, `.venv`).
+- **Business Rules**:
+  - Stale non-symlink directories inside `.baa/` are renamed to `<name>.stale-<timestamp>-<suffix>` rather than deleted.
+- **Edge Cases**:
+  - If a symlink in `.baa/` exists but is broken, it is updated to point to the correct XDG target.
+  - If `.venv` already resolves to the shared virtual environment directory, no action is taken.
+  - A stale non-symlink directory in `.baa/` is renamed aside with a timestamped suffix and logged as a warning.
+- **Error Handling**:
+  - Raises `ConfigurationError` if `target_dir` is not a valid directory or permissions prevent creation.
+
+### FR-WORKSPACE-002: Workspace Artifact Provisioning
+
+- **Description**: Generates a template `profile.csv` file with mode `0600` if not already present, and updates `.gitignore` to ensure `.baa/`, `.env`, `profile.csv`, `passwords.csv`, and credential outputs are excluded from version control.
+- **Input**:
+  - `target_dir`: Root workspace path to initialize (`Path | str | ProfileDirectory`).
+- **Output**:
+  - Structured dictionary containing:
+    - `profile_csv_created`: Whether a new template `profile.csv` was created.
+    - `gitignore_updated`: Whether `.gitignore` was modified.
+- **Business Rules**:
+  - `profile.csv` is created with the workspace template and private `0600` permissions.
+  - If `.gitignore` does not exist, a new file is created with all required exclusion entries.
+  - Existing `.gitignore` entries are preserved; only missing entries are appended.
+- **Edge Cases**:
+  - Running against an already-provisioned workspace is idempotent — no files are rewritten unnecessarily.
+- **Error Handling**:
+  - Raises `ConfigurationError` if file writes fail due to permissions.
+
+### FR-WORKSPACE-003: Composite Workspace Initialization
+
+- **Description**: Coordinates symlink/XDG provisioning and artifact provisioning as a single composite entry point, returning a combined summary of all provisioned paths and results.
+- **Input**:
+  - `target_dir`: Root workspace path to initialize (`Path | str | ProfileDirectory`, defaults to `"."`).
 - **Output**:
   - Structured summary dictionary containing:
     - `target_dir`: Resolved absolute path of the target directory.
     - `dot_baa`: Absolute path of the `.baa/` directory.
-    - `symlinks`: Dictionary of created symlinks (`log`, `output`, `session`, `config`, `cache`, `venv`).
+    - `symlinks`: Dictionary of created symlinks.
     - `xdg`: Dictionary of resolved XDG base directory paths.
     - `profile_csv_created`: Whether a new template `profile.csv` was created.
     - `gitignore_updated`: Whether `.gitignore` was modified.
 - **Business Rules**:
-  - Ensures standard XDG directories (`config`, `data`, `state`, `cache`) exist under `$XDG_*/baa` with mode `0700`.
-  - Creates `.baa/` directory in `target_dir` containing relative symlinks pointing to XDG paths.
-  - Symlinks `target_dir/.venv` to the shared virtual environment directory when it does not already resolve there.
-  - Stale non-symlink directories inside `.baa/` are safely renamed to `<name>.stale-<timestamp>-<suffix>` rather than deleted.
-  - Generates a template `profile.csv` file created with mode `0600` if not already present.
-  - Updates `.gitignore` to ensure `.baa/`, `.env`, `profile.csv`, `passwords.csv`, and credential outputs are excluded from version control.
+  - Delegates to FR-WORKSPACE-001 and FR-WORKSPACE-002 in sequence.
   - Idempotent: safe to run multiple times without corrupting existing configuration.
 - **Edge Cases**:
-  - If a symlink in `.baa/` exists but is broken, it is updated to point to the correct XDG target.
-  - If `.gitignore` does not exist, a new `.gitignore` file is created with appropriate exclusion rules.
+  - Running against an already-provisioned workspace is idempotent — no files are rewritten unnecessarily.
 - **Error Handling**:
-  - Raises `ConfigurationError` if `target_dir` is not a valid directory or permissions prevent creation.
-  - All errors provide descriptive diagnostic messages.
+  - Propagates `ConfigurationError` from the underlying provisioning steps.
 
 ## API Contract
 
@@ -59,7 +89,9 @@ The module follows the **1 FR = 1 Capability** design, where each Functional Req
 
 | Method | Input | Output | Error | Event | Description |
 |--------|-------|--------|-------|-------|-------------|
-| `initialize_workspace` | `target_dir: Path \| str \| ProfileDirectory = "."` | `dict[str, Any]` summary of provisioned paths | `ConfigurationError` when the target directory is invalid or unwritable | `workspace.initialized` | Bootstrap workspace directory, symlinks, `profile.csv`, and `.gitignore` |
+| `provision_symlinks` | `target_dir: Path \| str \| ProfileDirectory` | `dict[str, Any]` with `target_dir`, `dot_baa`, `symlinks` | `ConfigurationError` when the target directory is invalid or unwritable | `workspace.symlinks_provisioned` | Ensure XDG directories exist, create `.baa/` symlinks and `.venv` link |
+| `provision_artifacts` | `target_dir: Path \| str \| ProfileDirectory` | `dict[str, Any]` with `profile_csv_created`, `gitignore_updated` | `ConfigurationError` when file writes fail due to permissions | `workspace.artifacts_provisioned` | Create `profile.csv` template and update `.gitignore` |
+| `initialize_workspace` | `target_dir: Path \| str \| ProfileDirectory = "."` | `dict[str, Any]` combined summary | `ConfigurationError` when any provisioning step fails | `workspace.initialized` | Composite entry point that sequences symlink and artifact provisioning |
 
 ### Aggregate API
 

@@ -38,8 +38,7 @@ adapters:
 
 ignored_rules: []
 
-ignored_paths:
-  - "modules/cli/__main__.py"
+ignored_paths: []
 
 # ─── Architecture rules (superset, shared across all languages) ───────
 architecture:
@@ -58,8 +57,7 @@ architecture:
           "surface",
           "root",
         ]
-      exceptions:
-        - "modules/cli/__main__.py"
+      exceptions: []
 
     AES102:
       enabled: true
@@ -422,8 +420,7 @@ architecture:
       enabled: true
       scope: ["agent(orchestrator)"]
       max_lines: 1000
-      exceptions:
-        - "modules/workspace/src/agent_workspace_orchestrator.py"
+      exceptions: []
 
     AES406:
       enabled: true

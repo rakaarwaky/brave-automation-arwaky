@@ -14,8 +14,14 @@ from modules.shared.src.workspace.contract_workspace_protocol import (
     IWorkspaceProvisionerProtocol,
 )
 from modules.workspace.src.agent_workspace_orchestrator import WorkspaceOrchestrator
-from modules.workspace.src.capabilities_workspace_provisioner import (
+from modules.workspace.src.capabilities_workspace_artifact_provisioner import (
+    WorkspaceArtifactProvisioner,
+)
+from modules.workspace.src.capabilities_workspace_initializer import (
     WorkspaceProvisioner,
+)
+from modules.workspace.src.capabilities_workspace_symlink_provisioner import (
+    WorkspaceSymlinkProvisioner,
 )
 
 
@@ -24,14 +30,19 @@ class TestWorkspaceContract:
 
     def test_workspace_provisioner_implements_protocol(self) -> None:
         assert issubclass(WorkspaceProvisioner, IWorkspaceProvisionerProtocol)
-        provisioner = WorkspaceProvisioner()
+        from modules.workspace.src.root_workspace_container import WorkspaceContainer
+        container = WorkspaceContainer()
+        provisioner = container.provisioner
         assert isinstance(provisioner, IWorkspaceProvisionerProtocol)
         assert hasattr(provisioner, "initialize_workspace")
         assert callable(provisioner.initialize_workspace)
 
     def test_workspace_orchestrator_implements_aggregate(self) -> None:
         assert issubclass(WorkspaceOrchestrator, IWorkspaceAggregate)
-        orchestrator = WorkspaceOrchestrator(provisioner=WorkspaceProvisioner())
+        orchestrator = WorkspaceOrchestrator(
+            link_provisioner=WorkspaceSymlinkProvisioner(),
+            artifact_provisioner=WorkspaceArtifactProvisioner(),
+        )
         assert isinstance(orchestrator, IWorkspaceAggregate)
         assert hasattr(orchestrator, "initialize_workspace")
         assert callable(orchestrator.initialize_workspace)

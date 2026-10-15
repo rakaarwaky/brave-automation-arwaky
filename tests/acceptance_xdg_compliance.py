@@ -23,7 +23,6 @@ from modules.shared import (
     resolve_base_dir,
     write_private_text,
 )
-from modules.workspace import WorkspaceProvisioner
 
 
 class TestXDGConstants:
@@ -97,7 +96,8 @@ class TestWorkspaceProvisioner:
     """Test WorkspaceProvisioner behavior."""
 
     def test_init_workspace_creates_symlinks_and_gitignore(self, tmp_path: Path) -> None:
-        provisioner = WorkspaceProvisioner()
+        from modules.workspace.src.root_workspace_container import WorkspaceContainer
+        provisioner = WorkspaceContainer().provisioner
         provisioner.init_workspace(tmp_path)
 
         dot_baa = tmp_path / ".baa"
@@ -137,7 +137,8 @@ class TestWorkspaceProvisioner:
         assert ".venv" in content
 
     def test_init_workspace_is_idempotent(self, tmp_path: Path) -> None:
-        provisioner = WorkspaceProvisioner()
+        from modules.workspace.src.root_workspace_container import WorkspaceContainer
+        provisioner = WorkspaceContainer().provisioner
         res1 = provisioner.init_workspace(tmp_path)
         res2 = provisioner.init_workspace(tmp_path)
 
@@ -152,7 +153,8 @@ class TestWorkspaceProvisioner:
         stale_log.mkdir(parents=True, exist_ok=True)
         (stale_log / "dummy.txt").write_text("dummy", encoding="utf-8")
 
-        provisioner = WorkspaceProvisioner()
+        from modules.workspace.src.root_workspace_container import WorkspaceContainer
+        provisioner = WorkspaceContainer().provisioner
         provisioner.init_workspace(tmp_path)
 
         assert stale_log.is_symlink()
@@ -163,7 +165,8 @@ class TestWorkspaceProvisioner:
         stale_venv.mkdir(parents=True, exist_ok=True)
         (stale_venv / "dummy.txt").write_text("dummy", encoding="utf-8")
 
-        provisioner = WorkspaceProvisioner()
+        from modules.workspace.src.root_workspace_container import WorkspaceContainer
+        provisioner = WorkspaceContainer().provisioner
         provisioner.init_workspace(tmp_path)
 
         assert stale_venv.is_symlink()
