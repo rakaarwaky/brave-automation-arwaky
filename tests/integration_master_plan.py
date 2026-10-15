@@ -23,6 +23,7 @@ from modules.google.src.agent_google_orchestrator import GoogleOrchestrator
 from modules.google.src.capabilities_google_login import GoogleLoginAutomation
 from modules.google.src.capabilities_google_logout import GoogleLogoutAutomation
 from modules.google.src.capabilities_google_session import GoogleSessionStorage
+from modules.shared.src.taxonomy_common_vo import GoogleRequest
 from modules.profile.src.capabilities_profile_importer import ensure_profiles
 from modules.shared.src.taxonomy_common_error import ConfigurationError
 from modules.shared.src.utility_common_logger import (
@@ -139,7 +140,7 @@ class TestGoogleOrchestratorContractWiring:
             async def __aexit__(self, *args):
                 pass
 
-        mock_browser.open_session.return_value = MockSessionContext()
+        mock_browser.execute.return_value = MockSessionContext()
 
         orchestrator = GoogleOrchestrator(
             login_automation=mock_login,
@@ -149,11 +150,13 @@ class TestGoogleOrchestratorContractWiring:
         )
 
         # Call with persist_session=False
-        outcomes = orchestrator.login(
-            csv_path=csv_file,
+        response = orchestrator.execute(GoogleRequest(
+            op="login",
+            csv_path=str(csv_file),
             persist_session=False,
             delay_between=0.0,
-        )
+        ))
+        outcomes = response.payload
         assert len(outcomes) == 1
         assert outcomes[0]["status"] == "success"
 

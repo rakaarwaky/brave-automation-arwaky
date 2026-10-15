@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Literal, TypedDict
+from typing import Any, Literal, TypedDict
 
 from typing_extensions import Self
 
@@ -89,3 +89,25 @@ class SyncOutcome(TypedDict):
     error: str | None
 
 
+
+# ─── Google feature aggregate VOs ──────────────────────────
+GoogleRequestOp = Literal["login", "logout", "list_sessions", "clear_session"]
+
+@dataclass(frozen=True)
+class GoogleRequest:
+    """Request envelope for the Google feature aggregate."""
+    op: GoogleRequestOp
+    profile_name: str | None = None
+    csv_path: str | None = None
+    timeout_ms: int = 30000
+    headless: bool = False
+    delay_between: float = 2.0
+    persist_session: bool = True
+
+@dataclass(frozen=True)
+class GoogleResponse:
+    """Response envelope for the Google feature aggregate."""
+    op: GoogleRequestOp
+    ok: bool
+    payload: Any
+    error: str | None = None

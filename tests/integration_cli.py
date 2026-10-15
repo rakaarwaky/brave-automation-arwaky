@@ -16,6 +16,7 @@ from modules.shared.src.contract_google_aggregate import IGoogleAggregate
 from modules.shared.src.contract_password_aggregate import IPasswordAggregate
 from modules.shared.src.contract_profile_aggregate import IProfileAggregate
 from modules.shared.src.contract_workspace_aggregate import IWorkspaceAggregate
+from modules.shared.src.taxonomy_common_vo import GoogleRequest, GoogleResponse
 
 
 @pytest.fixture
@@ -57,12 +58,16 @@ def mock_workspace_aggregate() -> MagicMock:
 @pytest.fixture
 def mock_google_aggregate() -> MagicMock:
     mock = MagicMock(spec=IGoogleAggregate)
-    mock.login.return_value = [{"profile": "p1", "status": "success", "message": "OK"}]
-    mock.logout.return_value = {"profile": "p1", "status": "success", "message": "OK"}
-    mock.list_sessions.return_value = [
-        {"profile": "p1", "cookie_count": 5, "path": "/fake/p1.json"}
-    ]
-    mock.clear_session.return_value = True
+    mock.execute.side_effect = lambda req: GoogleResponse(
+        op=req.op,
+        ok=True,
+        payload={
+            "login": [{"profile": "p1", "status": "success", "message": "OK"}],
+            "logout": {"profile": "p1", "status": "success", "message": "OK"},
+            "list_sessions": [{"profile": "p1", "cookie_count": 5, "path": "/fake/p1.json"}],
+            "clear_session": True,
+        }[req.op],
+    )
     return mock
 
 
@@ -151,13 +156,14 @@ class TestCliIntegration:
             no_session=False,
         )
         surface.cmd_google_login(args)
-        mock_google_aggregate.login.assert_called_once_with(
-            csv_path=csv_file,
+        mock_google_aggregate.execute.assert_called_once_with(GoogleRequest(
+            op="login",
+            csv_path=str(csv_file),
             profile_name="p1",
             headless=True,
             delay_between=1.5,
             persist_session=True,
-        )
+        ))
 
     def test_cmd_google_logout_delegates_to_google_aggregate(
         self, cli_container: CliContainer, mock_google_aggregate: MagicMock
@@ -165,7 +171,11 @@ class TestCliIntegration:
         surface = cli_container.get_surface()
         args = argparse.Namespace(profile_name="p1", profile_name_pos=None, headless=False)
         surface.cmd_google_logout(args)
-        mock_google_aggregate.logout.assert_called_once_with(profile_name="p1", headless=False)
+        mock_google_aggregate.execute.assert_called_once_with(GoogleRequest(
+            op="logout",
+            profile_name="p1",
+            headless=False,
+        ))
 
     def test_cmd_google_session_list_delegates_to_google_aggregate(
         self, cli_container: CliContainer, mock_google_aggregate: MagicMock
@@ -173,7 +183,7 @@ class TestCliIntegration:
         surface = cli_container.get_surface()
         args = argparse.Namespace()
         surface.cmd_google_session_list(args)
-        mock_google_aggregate.list_sessions.assert_called_once()
+        mock_google_aggregate.execute.assert_called_once_with(GoogleRequest(op="list_sessions"))
 
     def test_cmd_google_session_clear_single_profile(
         self, cli_container: CliContainer, mock_google_aggregate: MagicMock
@@ -181,7 +191,10 @@ class TestCliIntegration:
         surface = cli_container.get_surface()
         args = argparse.Namespace(profile_name="p1", profile_name_pos=None, yes=True)
         surface.cmd_google_session_clear(args)
-        mock_google_aggregate.clear_session.assert_called_once_with("p1")
+        mock_google_aggregate.execute.assert_called_once_with(GoogleRequest(
+            op="clear_session",
+            profile_name="p1",
+        ))
 
     def test_cmd_google_session_clear_all_profiles(
         self, cli_container: CliContainer, mock_google_aggregate: MagicMock
@@ -189,5 +202,8 @@ class TestCliIntegration:
         surface = cli_container.get_surface()
         args = argparse.Namespace(profile_name=None, profile_name_pos=None, yes=True)
         surface.cmd_google_session_clear(args)
-        mock_google_aggregate.list_sessions.assert_called_once()
-        mock_google_aggregate.clear_session.assert_called_once_with("p1")
+        mock_google_aggregate.execute.assert_any_call(GoogleRequest(op="list_sessions"))
+        mock_google_aggregate.execute.assert_any_call(GoogleRequest(
+            op="clear_session",
+            profile_name="p1",
+        ))

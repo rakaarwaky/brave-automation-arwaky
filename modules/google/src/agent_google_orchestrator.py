@@ -1,24 +1,14 @@
 """Google Domain Orchestrator Agent.
 
-Orchestration only: coordinates login, logout, session persistence, and
-browser session lifecycles through injected contracts.
+Orchestration only: dispatches the single Google aggregate entry point to the
+injected login, logout, and session capability protocols.
 """
 from __future__ import annotations
 
 import asyncio
-from pathlib import Path
-from typing import TYPE_CHECKING, Any
-
-if TYPE_CHECKING:
-    from playwright.async_api import Error as PlaywrightError
-    from playwright.async_api import TimeoutError as PlaywrightTimeoutError
-else:
-    try:
-        from playwright.async_api import Error as PlaywrightError
-        from playwright.async_api import TimeoutError as PlaywrightTimeoutError
-    except ImportError:
-        PlaywrightError = Exception
-        PlaywrightTimeoutError = Exception
+import concurrent.futures
+from collections.abc import Coroutine
+from typing import Any
 
 from modules.shared.src.contract_browser_aggregate import IBrowserAggregate
 from modules.shared.src.contract_google_aggregate import IGoogleAggregate
@@ -31,13 +21,9 @@ from modules.shared.src.taxonomy_common_error import (
     BraveAutomationError,
     ConfigurationError,
 )
-from modules.shared.src.taxonomy_common_vo import ProfileName
+from modules.shared.src.taxonomy_common_vo import GoogleRequest, GoogleResponse
+from modules.shared.src.utility_common_logger import logger
 from modules.shared.src.utility_profile_discovery import resolve_profile_dir
-
-
-def _safe_failure_message(exc: Exception) -> str:
-    """Avoid leaking potentially sensitive exception details to callers."""
-    return f"{type(exc).__name__}: {exc}"
 
 
 class GoogleOrchestrator(IGoogleAggregate):
@@ -55,32 +41,45 @@ class GoogleOrchestrator(IGoogleAggregate):
         self._session = session_storage
         self._browser = browser_aggregate
 
-    def to_profile_name(self, name: str) -> ProfileName:
-        """Wrap profile name in domain ProfileName VO."""
-        return ProfileName(name)
+    # ─── Block 2: Aggregate Method Implementation ────────
+    def execute(self, request: GoogleRequest) -> GoogleResponse:
+        """Single entry point: dispatch the requested Google operation to its capability."""
+        try:
+            if request.op == "login":
+                return GoogleResponse(op="login", ok=True, payload=self._execute_login(request))
+            if request.op == "logout":
+                return GoogleResponse(op="logout", ok=True, payload=self._execute_logout(request))
+            if request.op == "list_sessions":
+                return GoogleResponse(
+                    op="list_sessions",
+                    ok=True,
+                    payload=self._session.list_saved_sessions(),
+                )
+            if request.op == "clear_session":
+                if not request.profile_name:
+                    raise ConfigurationError("Profile name is required for session clearing.")
+                cleared = self._session.clear_session_cookies(request.profile_name)
+                return GoogleResponse(op="clear_session", ok=bool(cleared), payload=cleared)
+        except (
+            BraveAutomationError,
+            ConfigurationError,
+            OSError,
+            TimeoutError,
+            ValueError,
+            RuntimeError,
+            KeyError,
+        ) as exc:
+            logger.error("Google aggregate operation failed", op=request.op, error=self._safe_failure_message(exc))
+            return GoogleResponse(op=request.op, ok=False, payload=None, error=self._safe_failure_message(exc))
+        return GoogleResponse(op=request.op, ok=False, payload=None, error=f"Unsupported operation {request.op}")
 
-    def _get_browser(self) -> IBrowserAggregate:
-        if self._browser is None:
-            raise RuntimeError(
-                "Browser aggregate was not injected into GoogleOrchestrator"
-            )
-        return self._browser
-
-    def login(
-        self,
-        csv_path: Path | str | None = None,
-        profile_name: str | None = None,
-        timeout_ms: int = 30000,
-        headless: bool = False,
-        delay_between: float = 2.0,
-        persist_session: bool = True,
-    ) -> list[dict[str, Any]]:
+    # ─── Block 3: Dunder Methods, Factories & Helpers ────
+    def _execute_login(self, request: GoogleRequest) -> list[dict[str, Any]]:
         """Run Google login automation using injected contracts only."""
-        target_csv = Path(csv_path or "profile.csv")
-        profiles = self._login.load_profiles_from_csv(target_csv)
+        profiles = self._login.load_profiles_from_csv(request.csv_path or "profile.csv")
 
-        if profile_name:
-            wanted = profile_name.strip().lower()
+        if request.profile_name:
+            wanted = request.profile_name.strip().lower()
             profiles = [
                 p
                 for p in profiles
@@ -90,7 +89,9 @@ class GoogleOrchestrator(IGoogleAggregate):
         if not profiles:
             return []
 
-        browser = self._get_browser()
+        if self._browser is None:
+            raise RuntimeError("Browser aggregate was not injected into GoogleOrchestrator")
+        browser = self._browser
 
         async def _run_all() -> list[dict[str, Any]]:
             outcomes: list[dict[str, Any]] = []
@@ -108,17 +109,13 @@ class GoogleOrchestrator(IGoogleAggregate):
                         "dir_name": "",
                         "username": u_name,
                         "status": "failed",
-                        "message": _safe_failure_message(exc),
+                        "message": self._safe_failure_message(exc),
                     })
                     continue
 
                 try:
-                    async with browser.open_session(
-                        profile=dir_name,
-                        headless=headless,
-                        browser_type="brave",
-                    ) as page:
-                        if persist_session:
+                    async with browser.execute(profile=dir_name, headless=request.headless) as page:
+                        if request.persist_session:
                             await self._session.load_session_cookies(page, p_name)
 
                         creds: dict[str, str] = {
@@ -131,24 +128,22 @@ class GoogleOrchestrator(IGoogleAggregate):
                         result = await self._login.login_google(
                             page=page,
                             creds=creds,
-                            timeout_ms=timeout_ms,
+                            timeout_ms=request.timeout_ms,
                         )
                         result["profile"] = p_name
                         result["dir_name"] = dir_name
                         result["username"] = u_name
 
-                        if persist_session and result.get("status") in {
+                        if request.persist_session and result.get("status") in {
                             "success",
                             "already_logged_in",
                         }:
                             await self._session.save_session_cookies(page, p_name)
 
                         outcomes.append(result)
-
                 except (
                     BraveAutomationError,
-                    PlaywrightError,
-                    PlaywrightTimeoutError,
+                    ConfigurationError,
                     OSError,
                     RuntimeError,
                     TimeoutError,
@@ -161,96 +156,82 @@ class GoogleOrchestrator(IGoogleAggregate):
                         "dir_name": dir_name,
                         "username": u_name,
                         "status": "failed",
-                        "message": _safe_failure_message(exc),
+                        "message": self._safe_failure_message(exc),
                     })
 
-                if idx < total and delay_between > 0:
-                    await asyncio.sleep(delay_between)
+                if idx < total and request.delay_between > 0:
+                    await asyncio.sleep(request.delay_between)
 
             return outcomes
 
+        return self._run_blocking(_run_all())
+
+    def _execute_logout(self, request: GoogleRequest) -> dict[str, Any]:
+        """Run Google logout automation for a specified profile."""
+        profile_name = request.profile_name or ""
+        if not profile_name:
+            raise ConfigurationError("Profile name is required for Google logout.")
+
+        if self._browser is None:
+            raise RuntimeError("Browser aggregate was not injected into GoogleOrchestrator")
+        browser = self._browser
+
         try:
-            asyncio.get_running_loop()
-        except RuntimeError:
-            return asyncio.run(_run_all())
-
-        import concurrent.futures
-
-        with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
-            return pool.submit(asyncio.run, _run_all()).result()
-
-    def logout(
-        self,
-        profile_name: str,
-        timeout_ms: int = 20000,
-        headless: bool = False,
-    ) -> dict[str, Any]:
-        """Run Google logout automation using injected contracts only."""
-        browser = self._get_browser()
+            dir_name = resolve_profile_dir(profile_name)
+        except (ConfigurationError, OSError, ValueError, KeyError) as exc:
+            return {
+                "profile": profile_name,
+                "dir_name": "",
+                "status": "failed",
+                "message": self._safe_failure_message(exc),
+            }
 
         async def _run_logout() -> dict[str, Any]:
-            try:
-                dir_name = resolve_profile_dir(profile_name)
-            except (ConfigurationError, OSError, ValueError, KeyError) as exc:
-                return {
-                    "profile": profile_name,
-                    "dir_name": "",
-                    "status": "failed",
-                    "message": _safe_failure_message(exc),
-                }
+            async with browser.execute(profile=dir_name, headless=request.headless) as page:
+                result = await self._logout.logout_google(
+                    page=page,
+                    timeout_ms=request.timeout_ms,
+                )
+                if result.get("status") == "success":
+                    self._session.clear_session_cookies(profile_name)
 
-            try:
-                async with browser.open_session(
-                    profile=dir_name,
-                    headless=headless,
-                    browser_type="brave",
-                ) as page:
-                    result = await self._logout.logout_google(
-                        page=page,
-                        timeout_ms=timeout_ms,
-                    )
-                    if result.get("status") == "success":
-                        self._session.clear_session_cookies(profile_name)
+                result["profile"] = profile_name
+                result["dir_name"] = dir_name
+                return result
 
-                    result["profile"] = profile_name
-                    result["dir_name"] = dir_name
-                    return result
+        try:
+            return self._run_blocking(_run_logout())
+        except (
+            BraveAutomationError,
+            ConfigurationError,
+            OSError,
+            RuntimeError,
+            TimeoutError,
+            KeyError,
+            ValueError,
+            TypeError,
+        ) as exc:
+            return {
+                "profile": profile_name,
+                "dir_name": dir_name,
+                "status": "failed",
+                "message": self._safe_failure_message(exc),
+            }
 
-            except (
-                BraveAutomationError,
-                PlaywrightError,
-                PlaywrightTimeoutError,
-                OSError,
-                RuntimeError,
-                TimeoutError,
-                KeyError,
-                ValueError,
-                TypeError,
-            ) as exc:
-                return {
-                    "profile": profile_name,
-                    "dir_name": dir_name,
-                    "status": "failed",
-                    "message": _safe_failure_message(exc),
-                }
+    def _safe_failure_message(self, exc: Exception) -> str:
+        """Avoid leaking potentially sensitive exception details to callers."""
+        return f"{type(exc).__name__}: {exc}"
 
+    @staticmethod
+    def _run_blocking(coro: Coroutine[Any, Any, Any]) -> list[dict[str, Any]] | dict[str, Any]:
+        """Run an async coroutine to completion on this thread."""
         try:
             asyncio.get_running_loop()
         except RuntimeError:
-            return asyncio.run(_run_logout())
-
-        import concurrent.futures
+            return asyncio.run(coro)
 
         with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
-            return pool.submit(asyncio.run, _run_logout()).result()
-
-    def list_sessions(self) -> list[dict[str, Any]]:
-        """List active saved sessions."""
-        return self._session.list_saved_sessions()
-
-    def clear_session(self, profile_name: ProfileName | str) -> bool:
-        """Clear saved session for a profile."""
-        return self._session.clear_session_cookies(str(profile_name))
+            return pool.submit(asyncio.run, coro).result()
 
     def __repr__(self) -> str:
         return "GoogleOrchestrator()"

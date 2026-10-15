@@ -25,7 +25,7 @@ from modules.shared.src.taxonomy_common_error import (
     BraveAutomationError,
     ConfigurationError,
 )
-from modules.shared.src.taxonomy_common_vo import ProfileName
+from modules.shared.src.taxonomy_common_vo import GoogleRequest, ProfileName
 from modules.shared.src.utility_common_logger import logger
 from modules.shared.src.utility_profile_credential import (
     load_profile_credentials_from_csv,
@@ -328,13 +328,15 @@ class CliCommandSurface:
         profiles_filter = [args.profile_name] if args.profile_name else None
         logger.info("Executing Google login automation", csv=str(csv_file), filter=profiles_filter)
 
-        outcomes = self._google.login(
-            csv_path=csv_file,
+        response = self._google.execute(GoogleRequest(
+            op="login",
+            csv_path=str(csv_file),
             profile_name=args.profile_name,
             headless=args.headless,
             delay_between=getattr(args, "delay", 2.0),
             persist_session=not getattr(args, "no_session", False),
-        )
+        ))
+        outcomes = response.payload if response.ok else []
 
         logger.info("=" * 40)
         logger.info("Google Login Automation Summary:")
@@ -350,13 +352,18 @@ class CliCommandSurface:
             raise ConfigurationError("Profile name is required for logout. Usage: baa google logout --profile <NAME>")
 
         logger.info("Executing Google logout", profile=prof_name)
-        res = self._google.logout(profile_name=prof_name, headless=args.headless)
+        response = self._google.execute(GoogleRequest(
+            op="logout",
+            profile_name=prof_name,
+            headless=args.headless,
+        ))
+        res = response.payload if response.ok else {"status": "failed", "message": response.error}
         status = res.get("status", "unknown").upper()
         logger.info(f"Logout result for '{prof_name}': {status} - {res.get('message')}")
 
     def cmd_google_session_list(self, args: argparse.Namespace) -> None:
         """List saved Google session cookies across profiles."""
-        sessions = self._google.list_sessions()
+        sessions = self._google.execute(GoogleRequest(op="list_sessions")).payload
         if not sessions:
             logger.info("No saved Google session cookies found.")
             return
@@ -374,13 +381,16 @@ class CliCommandSurface:
         """Clear saved Google session cookies."""
         prof_name = getattr(args, "profile_name", None) or getattr(args, "profile_name_pos", None)
         if prof_name:
-            cleared = self._google.clear_session(prof_name)
+            cleared = self._google.execute(GoogleRequest(
+                op="clear_session",
+                profile_name=prof_name,
+            )).payload
             if cleared:
                 logger.info(f"Cleared session cookies for '{prof_name}'.")
             else:
                 logger.info(f"No saved session cookies found for '{prof_name}'.")
         else:
-            sessions = self._google.list_sessions()
+            sessions = self._google.execute(GoogleRequest(op="list_sessions")).payload
             if not sessions:
                 logger.info("No saved Google session cookies found.")
                 return
@@ -398,7 +408,10 @@ class CliCommandSurface:
 
             count = 0
             for s in sessions:
-                if self._google.clear_session(s["profile"]):
+                if self._google.execute(GoogleRequest(
+                    op="clear_session",
+                    profile_name=s["profile"],
+                )).payload:
                     count += 1
             logger.info(f"Cleared {count} saved session(s).")
 

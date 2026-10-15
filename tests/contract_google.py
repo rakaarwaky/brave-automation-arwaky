@@ -55,14 +55,8 @@ class TestGoogleContract:
             session_storage=GoogleSessionStorage(),
         )
         assert isinstance(orchestrator, IGoogleAggregate)
-        assert hasattr(orchestrator, "login")
-        assert hasattr(orchestrator, "logout")
-        assert hasattr(orchestrator, "list_sessions")
-        assert hasattr(orchestrator, "clear_session")
-        assert callable(orchestrator.login)
-        assert callable(orchestrator.logout)
-        assert callable(orchestrator.list_sessions)
-        assert callable(orchestrator.clear_session)
+        assert hasattr(orchestrator, "execute")
+        assert callable(orchestrator.execute)
 
     def test_all_abstract_methods_implemented(self) -> None:
         assert not inspect.isabstract(GoogleLoginAutomation)

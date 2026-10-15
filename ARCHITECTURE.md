@@ -34,26 +34,46 @@ The parts are joined by underscores, followed by the normal file extension for t
 
 ---
 
-## 4. Vertical Slicing Folder Structure
+## 4. Vertical Slicing Layout
 
-AI agents frequently make this mistake. Do NOT create `surface/`, `taxonomy/`,
-`contract/`, `capabilities/`, `utility/`, `agent/` folders. The correct structure
+AI agents frequently make this mistake. Do NOT create `surface/`, `taxonomy/`,  
+`contract/`, `capabilities/`, `utility/`, `agent/` folders. The correct structure  
 groups files by feature, with layers as filenames, not directories.
 
-#### Features member
+### Features member
 
-_Example feature crate `crates|packages|modules/<name-features>/`_
+*Example* `crates|packages|modules/<name-features>/`
 
 ```text
-surface_<concern>_<role>.rs/py/ts                ← surface layer
-utility_<concern>_<role>.rs/py/ts                ← utility layer
 capabilities_<concern>_<role>.rs/py/ts           ← capabilities layer
 agent_<concern>_orchestrator.rs/py/ts            ← agent layer
 ```
 
-Exceptions: `main.rs`, `lib.rs`, `mod.rs`, `__init__.py`, `index.ts`, `index.js`.
+A feature folder holds capabilities and agent files only.
 
-#### Shared member
+A feature folder documents itself with two files beside its source:
+
+- `FRD.md` — what the feature does
+- `BACKLOG.md` — where its work stands
+
+### Surface member
+
+*Example* `crates|packages|modules/<name-surfaces>/`
+
+```text
+surface_<concern>_<role>.rs/py/ts                ← surface layer
+```
+
+A surface folder holds surfaces only.
+
+A surface folder is named for the kind of surface it serves: `api`, `mcp`, `cli`, `desktop`, `tui`.
+
+A surface folder documents itself with two files beside its source:
+
+- `DESIGN.md` — what the surface design looks like
+- `BACKLOG.md` — where its work stands
+
+### Shared member
 
 `crates|packages|modules/shared/<common>or<domain-folder>`
 
@@ -64,56 +84,66 @@ taxonomy_<concern>_vo.rs/py/ts                   ← taxonomy layer
 taxonomy_<concern>_event.rs/py/ts                ← taxonomy layer
 taxonomy_<concern>_entity.rs/py/ts               ← taxonomy layer
 taxonomy_<concern>_constant.rs/py/ts             ← taxonomy layer
+utility_<concern>_<role>.rs/py/ts                ← utility layer 
 ```
 
-`shared` folder groups by domain. Use `shared/common/` for generic files.
+`shared` is locked to taxonomy, utility, and contract files.
+
+`shared` groups by domain: `shared/common/` for generic files, or a domain folder for domain-specific ones.
 
 ### General Workspace Layout
 
-```
+```text
 project-root/                             <- Project workspace root
 │
 ├── crates|packages|modules/              <- workspace members
-│   ├── shared/                           <- SHARED: Taxonomy + Contract (all features)
+│   ├── shared/                           <- SHARED: Taxonomy + Contract + Utility (all features)
 │   │   └── src/
 │   │       ├── taxonomy_<domain>_vo.rs/py/ts 
 │   │       ├── taxonomy_<domain>_entity.rs/py/ts 
-│   │       ├── taxonomy_<domain>_event.rs/py/ts 
-│   │       ├── taxonomy_<domain>_error.rs/py/ts 
-│   │       ├── taxonomy_<domain>_constant.rs/py/ts 
 │   │       ├── contract_<domain>_protocol.rs/py/ts 
-│   │       └── contract_<domain>_aggregate.rs/py/ts 
+│   │       └── utility_<domain>_<role>.rs/py/ts 
 │   │
 │   ├── <feature-a>/                      <- FEATURE: <feature-a description>
 │   │   └── src/
 │   │       ├── agent_<feature-a>_orchestrator.rs/py/ts         <- Agent
 │   │       ├── capabilities_<feature-a>_<role>.rs/py/ts        <- Capabilities
 │   │       ├── capabilities_<feature-a>_<role>.rs/py/ts        <- Capabilities
-│   │       ├── utility_<feature-a>_<role>.rs/py/ts             <- Utility
-│   │       ├── utility_<feature-a>_<role>.rs/py/ts             <- Utility
-│   │       ├── root_<feature-a>_container.rs/py/ts            <- Root
+│   │       ├── root_<feature-a>_container.rs/py/ts             <- Root
 │   │       └── lib.rs
 │   │
 │   ├── <feature-b>/                      <- FEATURE: <feature-b description>
 │   │   └── src/
 │   │       ├── agent_<feature-b>_orchestrator.rs/py/ts         <- Agent
 │   │       ├── capabilities_<feature-b>_<role>.rs/py/ts        <- Capabilities
-│   │       ├── utility_<feature-b>_<role>.rs/py/ts             <- Utility
 │   │       ├── root_<feature-b>_container.rs/py/ts             <- Root
 │   │       └── lib.rs
 │   │
-│   ├── <feature-c>/                      <- FEATURE: <feature-c description>
+│   ├── <surface-a>/                      <- SURFACE: <surface-a description>
 │   │   └── src/
-│   │       ├── surface_<feature-c>_<role>.rs/py/ts             <- Surface
+│   │       ├── surface_<surface-a>_<role>.rs/py/ts             <- Surface
+│   │       └── lib.rs
+│   │
+│   ├── <surface-b>/                      <- SURFACE: <surface-b description>
+│   │   └── src/
+│   │       ├── surface_<surface-b>_<role>.rs/py/ts             <- Surface
 │   │       └── lib.rs
 │   │
 │   └── ...
-│
-│
 ├── Cargo.toml                    
 ├── package.json
 └── pyproject.toml
 ```
+
+#### Summary
+
+
+| Folder kind | Carries                                   | Documents                  |
+| ----------- | ----------------------------------------- | -------------------------- |
+| `shared/`   | `taxonomy_*`, `utility_*`, `contract_*`   | `DATA.md` + `BACKLOG.md`   |
+| feature     | `capabilities_*` + `agent_*_orchestrator` | `FRD.md` + `BACKLOG.md`    |
+| surface     | `surface_*`                               | `DESIGN.md` + `BACKLOG.md` |
+
 
 ---
 
@@ -184,6 +214,12 @@ Utility role suffixes are unlimited. The role name is chosen based on demand and
 
 Utility may depend only on Taxonomy.
 
+Utility files live only in the `shared/` kernel folder (AES701). Feature  
+and surface crates consume utility functions via import; they do not own  
+or co-locate `utility_*` files. A `utility_*` file in a feature folder is  
+misplaced (AES702 `feature_has_forbidden_files`); a `utility_*` file in a  
+surface folder is misplaced (AES703 `surface_has_misplaced_files`).
+
 ### Technical Concern Examples
 
 | Concern                 | Responsibility                                      |
@@ -191,7 +227,7 @@ Utility may depend only on Taxonomy.
 | File discovery          | Walk directories, detect files, apply ignore        |
 | External tool execution | Run linters, compilers, formatters, analyzers       |
 | Parsing and matching    | Parse text, match patterns, extract structured data |
-| Path normalization      | Normalize paths on Linux                            |
+| Path normalization      | Normalize paths across platforms                    |
 | System operations       | Handle process or environment mechanics             |
 
 ### Special Rules
@@ -202,7 +238,6 @@ Utility may depend only on Taxonomy.
 - Utility may perform technical operations if needed.
 - Utility must not implement any contract.
 - Utility role names may expand freely, but the layer must remain technical and standalone.
-- Utility must use stateless standalone functions only.
 
 ---
 
@@ -342,3 +377,5 @@ Root may depend on all layers.
 - Root must not contain business logic.
 - Root must not contain orchestration policy.
 - Root must not contain technical parsing or user interface behavior.
+---
+

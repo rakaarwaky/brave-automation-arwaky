@@ -139,7 +139,7 @@ class ProfileOrchestrator(IProfileAggregate):
                 raise ConfigurationError("Browser aggregate not configured on ProfileOrchestrator.")
 
             dir_name = resolve_profile_dir(profile)
-            async with self._browser.open_session(
+            async with self._browser.execute(
                 profile=dir_name, headless=headless, browser_type=browser_type
             ) as page:
                 return await self._syncer.get_or_create_sync_code(page)
@@ -185,7 +185,7 @@ class ProfileOrchestrator(IProfileAggregate):
             if not code:
                 logger.info("Retrieving or generating Sync Chain code from source profile", source=src)
                 dir_name = resolve_profile_dir(src)
-                async with self._browser.open_session(
+                async with self._browser.execute(
                     profile=dir_name, headless=headless, browser_type=browser_type
                 ) as page:
                     code = await self._syncer.get_or_create_sync_code(page)
@@ -202,7 +202,7 @@ class ProfileOrchestrator(IProfileAggregate):
                 target_dir = resolve_profile_dir(target)
                 logger.info("Joining profile to Brave Sync Chain", target=target, target_dir=target_dir)
                 try:
-                    async with self._browser.open_session(
+                    async with self._browser.execute(
                         profile=target_dir, headless=headless, browser_type=browser_type
                     ) as page:
                         success = await self._syncer.join_sync_chain(

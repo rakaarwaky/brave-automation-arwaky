@@ -203,7 +203,7 @@ class TestProfileOrchestratorSync:
         mock_page = MagicMock()
         mock_context.__aenter__ = AsyncMock(return_value=mock_page)
         mock_context.__aexit__ = AsyncMock(return_value=None)
-        mock_browser.open_session.return_value = mock_context
+        mock_browser.execute.return_value = mock_context
 
         orchestrator = ProfileOrchestrator(
             lister=mock_lister,

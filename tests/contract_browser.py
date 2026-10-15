@@ -65,14 +65,8 @@ class TestBrowserContract:
             connector=BrowserCdpConnector(),
         )
         assert isinstance(orchestrator, IBrowserAggregate)
-        assert hasattr(orchestrator, "open_session")
-        assert hasattr(orchestrator, "start_browser")
-        assert hasattr(orchestrator, "stop_browser")
-        assert hasattr(orchestrator, "is_running")
-        assert callable(orchestrator.open_session)
-        assert callable(orchestrator.start_browser)
-        assert callable(orchestrator.stop_browser)
-        assert callable(orchestrator.is_running)
+        assert hasattr(orchestrator, "execute")
+        assert callable(orchestrator.execute)
 
     def test_all_abstract_methods_implemented(self) -> None:
         assert not inspect.isabstract(BrowserBinaryResolver)
