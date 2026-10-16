@@ -84,7 +84,7 @@ class IProfileSyncProtocol(ABC):
     """Protocol contract for Brave Sync Chain automation across profiles."""
 
     @abstractmethod
-    async def get_or_create_sync_code(
+    def get_or_create_sync_code(
         self,
         page: Any,
         timeout_ms: int = 15000,
@@ -93,7 +93,7 @@ class IProfileSyncProtocol(ABC):
         ...
 
     @abstractmethod
-    async def join_sync_chain(
+    def join_sync_chain(
         self,
         page: Any,
         sync_code: str,
@@ -105,7 +105,7 @@ class IProfileSyncProtocol(ABC):
         ...
 
     @abstractmethod
-    async def get_sync_status(
+    def get_sync_status(
         self,
         page: Any,
         timeout_ms: int = 10000,

@@ -14,7 +14,7 @@ class IGoogleLoginProtocol(ABC):
     """Protocol contract for Google login automation."""
 
     @abstractmethod
-    async def login_google(
+    def login_google(
         self,
         page: Any,
         creds: Mapping[str, str],
@@ -36,7 +36,7 @@ class IGoogleLogoutProtocol(ABC):
     """Protocol contract for Google logout automation."""
 
     @abstractmethod
-    async def logout_google(
+    def logout_google(
         self,
         page: Any,
         timeout_ms: int = 20000,
@@ -49,7 +49,7 @@ class IGoogleSessionProtocol(ABC):
     """Protocol contract for Google session cookies storage and management."""
 
     @abstractmethod
-    async def save_session_cookies(
+    def save_session_cookies(
         self,
         page: Any,
         profile_name: str | ProfileName,
@@ -59,7 +59,7 @@ class IGoogleSessionProtocol(ABC):
         ...
 
     @abstractmethod
-    async def load_session_cookies(
+    def load_session_cookies(
         self,
         page: Any,
         profile_name: str | ProfileName,
