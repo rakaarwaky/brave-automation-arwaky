@@ -8,7 +8,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from modules.cli.src.surface_cli_parser import build_cli_parser
+from modules.cli.src.surface_cli_router import build_cli_parser
 from modules.profile.src.agent_profile_orchestrator import ProfileOrchestrator
 from modules.profile.src.capabilities_profile_sync import ProfileSyncAutomation
 from modules.shared.src.browser.contract_browser_aggregate import IBrowserAggregate

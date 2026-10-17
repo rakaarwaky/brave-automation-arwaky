@@ -16,8 +16,8 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from modules.cli.src.surface_cli_interactive import run_interactive_wizard
-from modules.cli.src.surface_cli_parser import build_cli_parser
+from modules.cli.src.surface_cli_controller import run_interactive_wizard
+from modules.cli.src.surface_cli_router import build_cli_parser
 from modules.shared.src.google.contract_google_aggregate import IGoogleAggregate
 from modules.shared.src.password.contract_password_aggregate import IPasswordAggregate
 from modules.shared.src.profile.contract_profile_aggregate import IProfileAggregate

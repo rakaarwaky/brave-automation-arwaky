@@ -220,7 +220,7 @@ class TestCLICommands:
             main()
 
     def test_build_cli_parser(self) -> None:
-        from modules.cli.src.surface_cli_parser import build_cli_parser
+        from modules.cli.src.surface_cli_router import build_cli_parser
 
         parser = build_cli_parser("1.0.0")
         assert parser.prog == "baa"

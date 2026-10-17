@@ -1,5 +1,5 @@
 """
-Unit tests for CLI interactive wizard (surface_cli_interactive.py).
+Unit tests for CLI interactive wizard (surface_cli_controller.py).
 Validates prompt helpers, error handling, menu dispatch, and graceful termination.
 """
 from __future__ import annotations
@@ -9,7 +9,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from modules.cli.src.surface_cli_interactive import (
+from modules.cli.src.surface_cli_controller import (
     CliInteractiveWizard,
     _MenuExit,
     run_interactive_wizard,
@@ -90,7 +90,7 @@ class TestCliInteractiveWizardPrompts:
         surface = MagicMock()
         wizard = CliInteractiveWizard(surface)
         with patch("builtins.input", return_value="opera"), patch(
-            "modules.cli.src.surface_cli_interactive.logger.warning"
+            "modules.cli.src.surface_cli_controller.logger.warning"
         ) as mock_warn:
             result = wizard._prompt_browser("Browser", default="brave")
         assert result == "brave"
@@ -107,7 +107,7 @@ class TestCliInteractiveWizardPrompts:
         surface = MagicMock()
         wizard = CliInteractiveWizard(surface)
         with patch("builtins.input", return_value="not-a-number"), patch(
-            "modules.cli.src.surface_cli_interactive.logger.warning"
+            "modules.cli.src.surface_cli_controller.logger.warning"
         ) as mock_warn:
             result = wizard._prompt_float("Delay", default=2.5)
         assert result == 2.5
@@ -145,7 +145,7 @@ class TestCliInteractiveWizardActionRunner:
         mock_action = MagicMock(side_effect=exc)
 
         with patch.object(wizard, "_pause"), patch(
-            "modules.cli.src.surface_cli_interactive.logger.error"
+            "modules.cli.src.surface_cli_controller.logger.error"
         ) as mock_err:
             wizard._run_action(mock_action)
 
@@ -160,7 +160,7 @@ class TestCliInteractiveWizardActionRunner:
         mock_action = MagicMock(side_effect=exc)
 
         with patch.object(wizard, "_pause"), patch(
-            "modules.cli.src.surface_cli_interactive.logger.error"
+            "modules.cli.src.surface_cli_controller.logger.error"
         ) as mock_err:
             wizard._run_action(mock_action)
 
@@ -174,7 +174,7 @@ class TestCliInteractiveWizardActionRunner:
         mock_action = MagicMock(side_effect=RuntimeError("Unexpected blowup"))
 
         with patch.object(wizard, "_pause"), patch(
-            "modules.cli.src.surface_cli_interactive.logger.error"
+            "modules.cli.src.surface_cli_controller.logger.error"
         ) as mock_err:
             wizard._run_action(mock_action)
 
@@ -464,7 +464,7 @@ class TestCliInteractiveWizardRunLoop:
 
     def test_run_interactive_wizard_factory(self) -> None:
         surface = MagicMock()
-        with patch("modules.cli.src.surface_cli_interactive.CliInteractiveWizard") as mock_cls:
+        with patch("modules.cli.src.surface_cli_controller.CliInteractiveWizard") as mock_cls:
             mock_inst = MagicMock()
             mock_cls.return_value = mock_inst
             run_interactive_wizard(surface)
