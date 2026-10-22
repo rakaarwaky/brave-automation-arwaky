@@ -2,7 +2,7 @@
 
 FRD: [FRD.md](FRD.md)
 Architecture: [ARCHITECTURE.md](../../ARCHITECTURE.md)
-State / Health: values from root [ROADMAP.md](../../ROADMAP.md) — do not redefine here.
+State: values from root [ROADMAP.md](../../ROADMAP.md) — do not redefine here.
 Last Updated: 2026-10-15
 
 ## Current Condition
@@ -14,9 +14,9 @@ Last Updated: 2026-10-15
 
 ## Backlog
 
-| ID | Priority | State | Health | Dependencies | Next Action | Updated |
-|---|---:|---|---|---|---|---|
-| BROWSER-01 | P2 | New | On Track | — | Map FRD test scenarios to per-feature contract tests once `modules/browser/tests/` is adopted | 2026-10-15 |
+| ID | Priority | State | Dependencies | Next Action | Updated |
+|---|---:|---|---|---|---|
+| BROWSER-01 | P2 | New | — | Map FRD test scenarios to per-feature contract tests once `modules/browser/tests/` is adopted | 2026-10-15 |
 
 ## Scenario Evidence
 
