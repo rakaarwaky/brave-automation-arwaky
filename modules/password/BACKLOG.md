@@ -11,9 +11,9 @@ FRD: [FRD.md](FRD.md)
 
 ## Backlog
 
-| ID | Priority | State | Health | Dependencies | Next Action | Updated |
-|---|---:|---|---|---|---|---|
-| PASSWORD-01 | P2 | New | On Track | — | Promote any new capability need into `FR-PASSWORD-NNN` in [FRD.md](FRD.md) before work starts. | 2026-10-15 |
+| ID | Priority | State | Dependencies | Next Action | Updated |
+|---|---:|---|---|---|---|
+| PASSWORD-01 | P2 | New | — | Promote any new capability need into `FR-PASSWORD-NNN` in [FRD.md](FRD.md) before work starts. | 2026-10-15 |
 
 ## Scenario Evidence
 

@@ -1,7 +1,7 @@
 # Feature Backlog: Google
 
 FRD: [FRD.md](FRD.md)
-State / Health: values from root [ROADMAP.md](../../ROADMAP.md) — do not redefine here.
+State: values from root [ROADMAP.md](../../ROADMAP.md) — do not redefine here.
 Last Updated: 2026-10-15
 
 ## Current Condition
@@ -13,9 +13,9 @@ Last Updated: 2026-10-15
 
 ## Backlog
 
-| ID | Priority | State | Health | Dependencies | Next Action | Updated |
-|---|---:|---|---|---|---|---|
-| GOOGLE-01 | P0 | Done | On Track | — | — | 2026-10-15 |
+| ID | Priority | State | Dependencies | Next Action | Updated |
+|---|---:|---|---|---|---|
+| GOOGLE-01 | P0 | Done | — | — | 2026-10-15 |
 
 ## Scenario Evidence
 
