@@ -139,16 +139,19 @@ class BrowserProcessExecutor(IBrowserExecutorProtocol):
             return
 
         pid = proc.pid
-        # 1. Clean up Flatpak sandbox if flatpak was used
-        if shutil.which("flatpak"):
-            subprocess.run(
-                ["flatpak", "kill", "com.brave.Browser"],
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                check=False,
-            )
 
-        # 2. Terminate the process group
+        # Wait for the process to exit naturally (e.g. after CDP Browser.close).
+        # Chromium under Flatpak needs time to flush SQLite databases
+        # (Cookies, Web Data, Local Storage) to the profile directory on disk
+        # before it exits. Waiting here avoids interrupting that flush.
+        try:
+            proc.wait(timeout=20)
+            logger.info("Browser process exited naturally", pid=pid, code=proc.returncode)
+            return
+        except subprocess.TimeoutExpired:
+            pass
+
+        # Graceful termination: send SIGTERM so Chromium can shut down cleanly.
         try:
             pgid = os.getpgid(pid)
             os.killpg(pgid, signal.SIGTERM)
@@ -159,15 +162,28 @@ class BrowserProcessExecutor(IBrowserExecutorProtocol):
         try:
             proc.wait(timeout=5)
             logger.info("Browser process terminated gracefully", pid=pid)
+            return
         except subprocess.TimeoutExpired:
             logger.warning(
                 "Browser process did not exit within timeout, force killing", pid=pid
             )
-            try:
-                pgid = os.getpgid(pid)
-                os.killpg(pgid, signal.SIGKILL)
-            except (ProcessLookupError, OSError):
-                pass
+
+        # Flatpak sandbox kill as last resort only (sends SIGKILL to whole sandbox).
+        if shutil.which("flatpak"):
+            subprocess.run(
+                ["flatpak", "kill", "com.brave.Browser"],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                check=False,
+            )
+
+        try:
+            pgid = os.getpgid(pid)
+            os.killpg(pgid, signal.SIGKILL)
+        except (ProcessLookupError, OSError):
+            pass
+
+        try:
             proc.kill()
         except (subprocess.SubprocessError, OSError) as exc:
             logger.error(

@@ -148,7 +148,10 @@ async def load_session_cookies(
     if not cookies:
         return False
 
-    # Filter out expired cookies if timestamp is present
+    # Filter out expired cookies if timestamp is present, and mark cookies as
+    # persistent so Chromium writes them to the profile SQLite DB on disk.
+    # Chromium drops session-only cookies (no expires) on shutdown, which made
+    # restored sessions disappear after baa closed the browser.
     valid_cookies: list[dict[str, Any]] = []
     now_ts = time.time()
     for c in cookies:
@@ -157,7 +160,11 @@ async def load_session_cookies(
         expires = c.get("expires")
         if isinstance(expires, (int, float)) and 0 < expires < now_ts:
             continue
-        valid_cookies.append(c)
+        cookie = dict(c)
+        cookie["session"] = False
+        if not isinstance(cookie.get("expires"), (int, float)) or cookie.get("expires", 0) <= 0:
+            cookie["expires"] = now_ts + 365 * 24 * 3600
+        valid_cookies.append(cookie)
 
     if not valid_cookies:
         return False

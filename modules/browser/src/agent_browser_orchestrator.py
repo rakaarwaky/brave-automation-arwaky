@@ -6,6 +6,7 @@ process lifecycle execution, and CDP connection without direct I/O.
 
 from __future__ import annotations
 
+import asyncio
 import contextlib
 from collections.abc import AsyncIterator
 from contextlib import AbstractAsyncContextManager
@@ -25,6 +26,10 @@ from modules.shared.src.taxonomy_common_vo import BrowserKind, ProfileName
 # ─── Block 1: Class Definition & Constructor ──────────────
 class BrowserOrchestrator(IBrowserAggregate):
     """Orchestrator coordinating browser lifecycle and CDP session workflows."""
+
+    # Seconds to wait after CDP disconnect before terminating browser process,
+    # giving Chromium time to flush injected cookies to the profile SQLite DB.
+    _COOKIE_FLUSH_WAIT_SECONDS: float = 1.5
 
     def __init__(
         self,
@@ -82,6 +87,7 @@ class BrowserOrchestrator(IBrowserAggregate):
                 yield page
             finally:
                 await conn.__aexit__(None, None, None)
+                await asyncio.sleep(self._COOKIE_FLUSH_WAIT_SECONDS)
                 self._executor.terminate_process(proc)
             return
 

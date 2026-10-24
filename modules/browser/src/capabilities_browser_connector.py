@@ -102,13 +102,20 @@ class BraveConnection:
         """Internal helper releasing browser and playwright handles."""
         if self.browser:
             try:
-                await self.browser.close()
-            except (PlaywrightError, OSError, ConnectionError, RuntimeError) as exc:
-                logger.warning(
-                    "CDP browser close failed during cleanup",
-                    port=self.port,
-                    error=str(exc),
-                )
+                # Ask Chromium to shut down gracefully via CDP so cookies,
+                # Local Storage, Web Data and other SQLite state are flushed
+                # to the profile directory on disk before the process exits.
+                session = await self.browser.new_browser_cdp_session()
+                try:
+                    await session.send("Browser.close")
+                except (PlaywrightError, OSError, ConnectionError, RuntimeError):
+                    pass
+                try:
+                    await session.detach()
+                except (PlaywrightError, OSError, ConnectionError, RuntimeError):
+                    pass
+            except (PlaywrightError, OSError, ConnectionError, RuntimeError):
+                pass
             self.browser = None
         if self.pw:
             try:

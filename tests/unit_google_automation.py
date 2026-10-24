@@ -318,7 +318,12 @@ class TestSessionCookiePersistence:
                 session_dir=tmp_path,
             )
             assert loaded is True
-            load_page.context.add_cookies.assert_called_once_with(fake_cookies)
+            load_page.context.add_cookies.assert_called_once()
+            called_cookies = load_page.context.add_cookies.call_args[0][0]
+            assert len(called_cookies) == 2
+            for cookie in called_cookies:
+                assert cookie["session"] is False
+                assert isinstance(cookie.get("expires"), (int, float))
 
             # 3. List saved sessions
             sessions = list_saved_sessions(session_dir=tmp_path)
