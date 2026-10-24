@@ -145,7 +145,7 @@ class BrowserProcessExecutor(IBrowserExecutorProtocol):
         # (Cookies, Web Data, Local Storage) to the profile directory on disk
         # before it exits. Waiting here avoids interrupting that flush.
         try:
-            proc.wait(timeout=20)
+            proc.wait(timeout=60)
             logger.info("Browser process exited naturally", pid=pid, code=proc.returncode)
             return
         except subprocess.TimeoutExpired:
