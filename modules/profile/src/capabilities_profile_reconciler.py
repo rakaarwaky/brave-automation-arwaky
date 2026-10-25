@@ -11,13 +11,6 @@ import shutil
 from pathlib import Path
 from typing import Any
 
-from modules.profile.src.capabilities_profile_importer import (
-    _backup_local_state,
-    _profile_registry_lock,
-    _write_local_state,
-    ensure_profiles,
-)
-from modules.profile.src.capabilities_profile_renamer import ProfileRenamer
 from modules.shared.src.profile.contract_profile_protocol import (
     IProfileReconcilerProtocol,
 )
@@ -31,13 +24,20 @@ from modules.shared.src.utility_profile_credential import (
     validate_profile_name,
 )
 from modules.shared.src.utility_profile_discovery import (
-    brave_user_data_dir,
+    browser_user_data_dir,
     discover_profiles,
     display_name_index,
     local_state_path,
     read_local_state,
 )
 from modules.shared.src.utility_profile_guard import brave_is_running
+from modules.shared.src.utility_profile_mutation import (
+    _backup_local_state,
+    _profile_registry_lock,
+    _write_local_state,
+    ensure_profiles,
+    rename_profile_dir,
+)
 
 
 # ─── Block 1: Class Definition & Constructor ──────────────
@@ -61,7 +61,7 @@ class ProfileReconciler(IProfileReconcilerProtocol):
         base = (
             Path(user_data_dir)
             if user_data_dir
-            else brave_user_data_dir()
+            else browser_user_data_dir(browser_type)
         )
 
         # Desired profile names from profile.csv.
@@ -102,27 +102,26 @@ class ProfileReconciler(IProfileReconcilerProtocol):
             if dir_name is None:
                 missing.append({"name": name})
             elif dir_name != name:
+                display = info_cache.get(dir_name, {}).get("name")
                 mismatched.append(
                     {
                         "dir_name": dir_name,
-                        "display_name": str(
-                            info_cache.get(dir_name, {}).get("name", dir_name)
-                        ),
+                        "display_name": display if display else dir_name,
                         "csv_name": name,
                     }
                 )
 
-        unknown_names: list[str] = []
-        unknown: list[dict[str, str | None]] = []
+        unknown: list[dict[str, str]] = []
         for dir_name in sorted(set(info_cache.keys()) | on_disk):
             if dir_name.lower() == "default":
                 continue
             if dir_name not in matched_dirs:
-                unknown_names.append(dir_name)
                 unknown.append(
                     {
                         "dir_name": dir_name,
-                        "display_name": info_cache.get(dir_name, {}).get("name"),
+                        "display_name": str(
+                            info_cache.get(dir_name, {}).get("name") or ""
+                        ),
                     }
                 )
 
@@ -155,13 +154,19 @@ class ProfileReconciler(IProfileReconcilerProtocol):
             )
 
         ls_path = local_state_path(base)
-        _backup_local_state(ls_path)
+        backup_path = _backup_local_state(ls_path)
 
-        if prune:
-            _prune_unknown(base, ls_path, unknown_names)
+        try:
+            if prune:
+                _prune_unknown(base, ls_path, [u["dir_name"] for u in unknown if u["dir_name"] is not None])
 
-        if auto_fix:
-            _auto_fix_missing_and_mismatched(base, missing, mismatched)
+            if auto_fix:
+                _auto_fix_missing_and_mismatched(base, missing, mismatched)
+        except Exception:
+            if backup_path and backup_path.exists():
+                with contextlib.suppress(OSError):
+                    shutil.copy2(backup_path, ls_path)
+            raise
 
         return report
 
@@ -175,7 +180,7 @@ def _match_registered_dir(
 ) -> str | None:
     """Return the registered dir matching csv_name: case-insensitive dir name first, then display name."""
     lowered = csv_name.lower()
-    for dir_name in info_cache:
+    for dir_name in sorted(info_cache):
         if dir_name.lower() == lowered:
             return dir_name
     return display_name_index(info_cache).get(lowered)
@@ -226,7 +231,58 @@ def _auto_fix_missing_and_mismatched(
     missing: list[dict[str, str]],
     mismatched: list[dict[str, str]],
 ) -> None:
-    """Create missing profiles then rename mismatched folders, in deterministic order."""
+    """Create missing profiles then rename mismatched folders, in deterministic order.
+
+    All rename targets are pre-flighted for conflicts before any mutation so a
+    rename failure never leaves partial drift remediation behind.
+    """
+    # Pre-flight: validate every rename target for conflicts before mutating.
+    desired_names = {m["name"] for m in missing}
+    on_disk_dirs: set[str] = set()
+    if base.is_dir():
+        for entry in base.iterdir():
+            if (
+                entry.is_symlink()
+                or not entry.is_dir()
+                or entry.name.startswith(".")
+            ):
+                continue
+            if (entry / "Preferences").is_file():
+                on_disk_dirs.add(entry.name)
+
+    info_cache = discover_profiles(base)
+    seen_targets: set[str] = set()
+    for mm in mismatched:
+        target = mm["csv_name"]
+        lowered = target.lower()
+        # (a) against all desired CSV names
+        if target in desired_names and target != mm["dir_name"]:
+            raise BraveBrowserError(
+                f"Cannot rename {mm['dir_name']!r} to {target!r}: {target!r} is "
+                "also a desired profile name from profile.csv."
+            )
+        # (b) against current on-disk dir names
+        if target in on_disk_dirs and target != mm["dir_name"]:
+            raise BraveBrowserError(
+                f"Cannot rename {mm['dir_name']!r} to {target!r}: {target!r} "
+                "already exists on disk."
+            )
+        # (c) against display names in info_cache
+        for dir_name, attrs in info_cache.items():
+            display = str(attrs.get("name", "")).strip().lower()
+            if display and display == lowered and dir_name != mm["dir_name"]:
+                raise BraveBrowserError(
+                    f"Cannot rename {mm['dir_name']!r} to {target!r}: {target!r} "
+                    f"is already the display name of {dir_name!r}."
+                )
+        # against other mismatched targets
+        if lowered in seen_targets:
+            raise BraveBrowserError(
+                f"Cannot rename {mm['dir_name']!r} to {target!r}: {target!r} is "
+                "the target of another mismatched rename."
+            )
+        seen_targets.add(lowered)
+
     if missing:
         missing_names = [m["name"] for m in missing]
         ensure_profiles(
@@ -236,9 +292,8 @@ def _auto_fix_missing_and_mismatched(
             csv_path=None,
         )
 
-    renamer = ProfileRenamer()
     for mm in mismatched:
-        renamer.rename_profile(
+        rename_profile_dir(
             old_name=mm["dir_name"],
             new_name=mm["csv_name"],
             user_data_dir=base,
