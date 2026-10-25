@@ -11,17 +11,13 @@ output, and manages signals, confirmations, and the interactive wizard. See
 
 ## Backlog
 
-### Open Items
-
-- (none)
-
-### Closed Items
-
-- (none)
+| ID | Priority | State | Dependencies | Next Action | Updated |
+|---|---|---|---|---|---|
 
 ## Scenario Evidence
 
-- (none yet)
+| Scenario | Kind | Test file | Test name | Last verified |
+|---|---|---|---|---|
 
 ## Blockers
 
@@ -35,7 +31,8 @@ output, and manages signals, confirmations, and the interactive wizard. See
 
 ## Release Readiness
 
-- (none)
+| Area | Status | Notes |
+|---|---|---|
 
 ## Deferred
 
@@ -43,4 +40,5 @@ output, and manages signals, confirmations, and the interactive wizard. See
 
 ## Change Log
 
-- (none)
+| Date | Change | By |
+|---|---|---|
