@@ -1,12 +1,14 @@
-"""Browser Profile Renamer Capability.
+"""Brave Profile Renamer Capability.
 
 Renames an existing profile directory and rewrites Local State atomically.
 """
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
+import shutil
 from pathlib import Path
 from typing import Any
 
@@ -25,21 +27,19 @@ from modules.shared.src.utility_profile_credential import validate_profile_name
 from modules.shared.src.utility_profile_discovery import (
     brave_user_data_dir,
     discover_profiles,
-    display_name_index,
     local_state_path,
     read_local_state,
+    resolve_profile_dir,
 )
 from modules.shared.src.utility_profile_guard import brave_is_running
 
 
-# ─── Block 1: Class Definition & Constructor ──────────────
 class ProfileRenamer(IProfileRenamerProtocol):
     """Capability implementing browser profile directory renaming."""
 
     def __init__(self) -> None:
         pass
 
-    # ─── Block 2: Public Contract (domain protocol ONLY) ──
     def rename_profile(
         self,
         old_name: str,
@@ -49,7 +49,7 @@ class ProfileRenamer(IProfileRenamerProtocol):
     ) -> dict[str, Any]:
         """Rename a profile directory and update Local State info_cache and profiles_order."""
         base = (
-            Path(user_data_dir).expanduser()
+            Path(user_data_dir)
             if user_data_dir
             else brave_user_data_dir()
         )
@@ -92,7 +92,16 @@ class ProfileRenamer(IProfileRenamerProtocol):
                 f"under {base}. Choose a different name."
             )
 
-        old_dir = _resolve_old_dir(old_name, info_cache, base)
+        # Fast-fail before the advisory lock: reject a duplicate new name without
+        # holding it. Under the lock we only re-check the on-disk dir because the
+        # registry state is immutable while we hold it.
+        resolved = resolve_profile_dir(old_name, base)
+        if resolved not in info_cache and not (base / resolved).is_dir():
+            raise BraveBrowserError(
+                f"Profile {old_name!r} not found under {base}. "
+                "No matching directory name or display name in Local State."
+            )
+        old_dir = resolved
 
         with _profile_registry_lock(base):
             ls_path = local_state_path(base)
@@ -124,8 +133,8 @@ class ProfileRenamer(IProfileRenamerProtocol):
 
             profiles_order = profile_block.get("profiles_order")
             if isinstance(profiles_order, list):
-                for idx, entry in enumerate(profiles_order):
-                    if entry == old_dir:
+                for idx, order_entry in enumerate(profiles_order):
+                    if order_entry == old_dir:
                         profiles_order[idx] = safe_new_name
                         break
                 else:
@@ -148,30 +157,14 @@ class ProfileRenamer(IProfileRenamerProtocol):
                 os.rename(old_path, new_path)
             except OSError as exc:
                 if backup_path and backup_path.exists():
-                    logger.warning(
-                        "Restore Local State backup after failed rename",
-                        backup=str(backup_path),
-                    )
+                    with contextlib.suppress(OSError):
+                        shutil.copy2(backup_path, ls_path)
                 raise BraveBrowserError(
                     f"Failed to rename profile directory {old_dir!r} to "
                     f"{safe_new_name!r}: {exc}"
                 ) from exc
 
-            prefs_path = new_path / "Preferences"
-            if prefs_path.is_file():
-                try:
-                    with open(prefs_path, "r", encoding="utf-8") as f:
-                        prefs: dict[str, Any] = json.load(f)
-                except (json.JSONDecodeError, OSError):
-                    prefs = {}
-                pref_profile = prefs.get("profile")
-                if not isinstance(pref_profile, dict):
-                    pref_profile = {}
-                    prefs["profile"] = pref_profile
-                pref_profile["name"] = safe_new_name
-                write_private_text(
-                    prefs_path, json.dumps(prefs, separators=(",", ":"))
-                )
+            _update_profile_preferences(new_path / "Preferences", safe_new_name)
 
         logger.info(
             "Profile renamed",
@@ -187,30 +180,24 @@ class ProfileRenamer(IProfileRenamerProtocol):
             "user_data_dir": str(base),
         }
 
-    # ─── Block 3: Dunder Methods, Factories & Helpers ─────
     def __repr__(self) -> str:
         return "ProfileRenamer()"
 
 
-def _resolve_old_dir(
-    old_name: str,
-    info_cache: dict[str, dict[str, Any]],
-    base: Path,
-) -> str:
-    """Resolve old_name to a directory name; raise if it does not exist."""
-    stripped = old_name.strip()
-    if stripped in info_cache:
-        return stripped
-    for dir_name in info_cache:
-        if dir_name.lower() == stripped.lower():
-            return dir_name
-    d_index = display_name_index(info_cache)
-    resolved = d_index.get(stripped.lower())
-    if resolved is not None:
-        return resolved
-    if (base / stripped).is_dir():
-        return stripped
-    raise BraveBrowserError(
-        f"Profile {old_name!r} not found under {base}. "
-        "No matching directory name or display name in Local State."
+def _update_profile_preferences(prefs_path: Path, new_name: str) -> None:
+    """Update the profile name in Preferences, skipping silently if absent or malformed."""
+    if not prefs_path.is_file():
+        return
+    try:
+        with open(prefs_path, "r", encoding="utf-8") as f:
+            prefs: dict[str, Any] = json.load(f)
+    except (json.JSONDecodeError, OSError):
+        return
+    pref_profile = prefs.get("profile")
+    if not isinstance(pref_profile, dict):
+        pref_profile = {}
+        prefs["profile"] = pref_profile
+    pref_profile["name"] = new_name
+    write_private_text(
+        prefs_path, json.dumps(prefs, separators=(",", ":"))
     )
