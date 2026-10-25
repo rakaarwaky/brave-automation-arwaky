@@ -11,6 +11,8 @@ from modules.profile.src.agent_profile_orchestrator import ProfileOrchestrator
 from modules.profile.src.capabilities_profile_exporter import ProfileExporter
 from modules.profile.src.capabilities_profile_importer import ProfileImporter
 from modules.profile.src.capabilities_profile_lister import ProfileLister
+from modules.profile.src.capabilities_profile_reconciler import ProfileReconciler
+from modules.profile.src.capabilities_profile_renamer import ProfileRenamer
 from modules.profile.src.capabilities_profile_reset import ProfileResetter
 from modules.profile.src.capabilities_profile_sync import ProfileSyncAutomation
 from modules.shared.src.profile.contract_profile_aggregate import IProfileAggregate
@@ -18,6 +20,8 @@ from modules.shared.src.profile.contract_profile_protocol import (
     IProfileExporterProtocol,
     IProfileImporterProtocol,
     IProfileListerProtocol,
+    IProfileReconcilerProtocol,
+    IProfileRenamerProtocol,
     IProfileResetterProtocol,
     IProfileSyncProtocol,
 )
@@ -67,6 +71,20 @@ class TestProfileContract:
         assert callable(syncer.join_sync_chain)
         assert callable(syncer.get_sync_status)
 
+    def test_profile_renamer_implements_protocol(self) -> None:
+        assert issubclass(ProfileRenamer, IProfileRenamerProtocol)
+        renamer = ProfileRenamer()
+        assert isinstance(renamer, IProfileRenamerProtocol)
+        assert hasattr(renamer, "rename_profile")
+        assert callable(renamer.rename_profile)
+
+    def test_profile_reconciler_implements_protocol(self) -> None:
+        assert issubclass(ProfileReconciler, IProfileReconcilerProtocol)
+        reconciler = ProfileReconciler()
+        assert isinstance(reconciler, IProfileReconcilerProtocol)
+        assert hasattr(reconciler, "reconcile_profiles")
+        assert callable(reconciler.reconcile_profiles)
+
     def test_profile_orchestrator_implements_aggregate(self) -> None:
         assert issubclass(ProfileOrchestrator, IProfileAggregate)
         orchestrator = ProfileOrchestrator(
@@ -75,6 +93,8 @@ class TestProfileContract:
             exporter=ProfileExporter(),
             resetter=ProfileResetter(),
             syncer=ProfileSyncAutomation(),
+            renamer=ProfileRenamer(),
+            reconciler=ProfileReconciler(),
         )
         assert isinstance(orchestrator, IProfileAggregate)
         assert hasattr(orchestrator, "execute")
@@ -86,6 +106,8 @@ class TestProfileContract:
         assert not inspect.isabstract(ProfileExporter)
         assert not inspect.isabstract(ProfileResetter)
         assert not inspect.isabstract(ProfileSyncAutomation)
+        assert not inspect.isabstract(ProfileRenamer)
+        assert not inspect.isabstract(ProfileReconciler)
         assert not inspect.isabstract(ProfileOrchestrator)
 
 

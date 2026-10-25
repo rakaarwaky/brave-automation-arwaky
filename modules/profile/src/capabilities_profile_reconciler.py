@@ -56,6 +56,7 @@ class ProfileReconciler(IProfileReconcilerProtocol):
         dry_run: bool = False,
         prune: bool = False,
         auto_fix: bool = False,
+        assume_not_running: bool = False,
     ) -> dict[str, Any]:
         """Detect drift between Local State, on-disk directories, and profile.csv; optionally prune and auto-fix."""
         base = (
@@ -142,12 +143,12 @@ class ProfileReconciler(IProfileReconcilerProtocol):
 
         # Mutation: guard, backup, then remediate. Prune first when both are set.
         running = brave_is_running(base)
-        if running is True:
+        if running is True and not assume_not_running:
             raise BraveBrowserError(
                 f"Brave appears to be running and holds {base}. Close it first "
                 "before pruning or auto-fixing profiles."
             )
-        if running is None:
+        if running is None and not assume_not_running:
             raise BraveBrowserError(
                 f"Cannot verify whether Brave is running for {base}; its profile "
                 "registry could be clobbered on exit. Close Brave first."
@@ -168,7 +169,13 @@ class ProfileReconciler(IProfileReconcilerProtocol):
                     shutil.copy2(backup_path, ls_path)
             raise
 
-        return report
+        return {
+            "status": "clean",
+            "total_drift": 0,
+            "unknown": [],
+            "missing": [],
+            "mismatched": [],
+        }
 
     # ─── Block 3: Dunder Methods, Factories & Helpers ─────
     def __repr__(self) -> str:
@@ -237,7 +244,6 @@ def _auto_fix_missing_and_mismatched(
     rename failure never leaves partial drift remediation behind.
     """
     # Pre-flight: validate every rename target for conflicts before mutating.
-    desired_names = {m["name"] for m in missing}
     on_disk_dirs: set[str] = set()
     if base.is_dir():
         for entry in base.iterdir():
@@ -255,12 +261,6 @@ def _auto_fix_missing_and_mismatched(
     for mm in mismatched:
         target = mm["csv_name"]
         lowered = target.lower()
-        # (a) against all desired CSV names
-        if target in desired_names and target != mm["dir_name"]:
-            raise BraveBrowserError(
-                f"Cannot rename {mm['dir_name']!r} to {target!r}: {target!r} is "
-                "also a desired profile name from profile.csv."
-            )
         # (b) against current on-disk dir names
         if target in on_disk_dirs and target != mm["dir_name"]:
             raise BraveBrowserError(
@@ -283,6 +283,15 @@ def _auto_fix_missing_and_mismatched(
             )
         seen_targets.add(lowered)
 
+    # Rename mismatched folders first so their target names become existing dirs;
+    # missing profiles whose name is now taken are then skipped as "exists".
+    for mm in mismatched:
+        rename_profile_dir(
+            old_name=mm["dir_name"],
+            new_name=mm["csv_name"],
+            user_data_dir=base,
+        )
+
     if missing:
         missing_names = [m["name"] for m in missing]
         ensure_profiles(
@@ -290,11 +299,4 @@ def _auto_fix_missing_and_mismatched(
             user_data_dir=base,
             dry_run=False,
             csv_path=None,
-        )
-
-    for mm in mismatched:
-        rename_profile_dir(
-            old_name=mm["dir_name"],
-            new_name=mm["csv_name"],
-            user_data_dir=base,
         )

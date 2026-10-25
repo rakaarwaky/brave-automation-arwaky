@@ -374,6 +374,8 @@ def rename_profile_dir(
     safe_new_name = _credential.validate_profile_name(new_name)
     if safe_new_name.lower() == "default":
         raise BraveBrowserError("Profile name 'Default' is reserved.")
+    if old_name.lower() == "default":
+        raise BraveBrowserError("Profile name 'Default' is reserved.")
 
     running = _guard.brave_is_running(base)
     if running and not assume_not_running:
@@ -391,7 +393,10 @@ def rename_profile_dir(
 
     info_cache = _discovery.discover_profiles(base)
     lowered_new = safe_new_name.lower()
+    old_dir = _discovery.resolve_profile_dir(old_name, base)
     for dir_name, attrs in info_cache.items():
+        if dir_name == old_dir:
+            continue
         if dir_name.lower() == lowered_new:
             raise BraveBrowserError(
                 f"Profile name {safe_new_name!r} already exists as a profile "
@@ -403,22 +408,17 @@ def rename_profile_dir(
                 f"Profile name {safe_new_name!r} is already the display name "
                 f"of profile directory {dir_name!r}. Choose a different name."
             )
-    if (base / safe_new_name).is_dir():
+    if (base / safe_new_name).is_dir() and old_dir != safe_new_name:
         raise BraveBrowserError(
             f"Profile name {safe_new_name!r} already exists as a directory "
             f"under {base}. Choose a different name."
         )
 
-    # Fast-fail before the advisory lock: reject a duplicate new name without
-    # holding it. Under the lock we only re-check the on-disk dir because the
-    # registry state is immutable while we hold it.
-    resolved = _discovery.resolve_profile_dir(old_name, base)
-    if resolved not in info_cache and not (base / resolved).is_dir():
+    if old_dir not in info_cache and not (base / old_dir).is_dir():
         raise BraveBrowserError(
             f"Profile {old_name!r} not found under {base}. "
             "No matching directory name or display name in Local State."
         )
-    old_dir = resolved
 
     with _profile_registry_lock(base):
         ls_path = _discovery.local_state_path(base)
