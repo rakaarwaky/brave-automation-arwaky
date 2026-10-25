@@ -132,6 +132,21 @@ def build_cli_parser(version: str = "0.3.0") -> argparse.ArgumentParser:
         action="store_true",
         help="Proceed without safety prompt even if Brave appears to be running",
     )
+    import_cmd.add_argument(
+        "--strict",
+        action="store_true",
+        help="Run reconcile pre-flight before importing; fail on drift unless --prune/--auto-fix also given",
+    )
+    import_cmd.add_argument(
+        "--prune",
+        action="store_true",
+        help="With --strict: remove unknown profiles before importing missing ones",
+    )
+    import_cmd.add_argument(
+        "--auto-fix",
+        action="store_true",
+        help="With --strict: create missing profiles and rename mismatched folders before importing",
+    )
 
     export_cmd = prof_sub.add_parser(
         "export", help="Export browser profiles into profile.csv"
