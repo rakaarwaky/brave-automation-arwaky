@@ -1,7 +1,8 @@
 """Profile Domain Orchestrator Agent.
 
 Orchestration only: dispatches the single profile aggregate entry point to the
-injected lister, importer, exporter, resetter, and syncer capability protocols.
+injected lister, importer, exporter, resetter, syncer, renamer, and reconciler
+capability protocols.
 """
 
 from __future__ import annotations
@@ -17,6 +18,8 @@ from modules.shared.src.profile.contract_profile_protocol import (
     IProfileExporterProtocol,
     IProfileImporterProtocol,
     IProfileListerProtocol,
+    IProfileReconcilerProtocol,
+    IProfileRenamerProtocol,
     IProfileResetterProtocol,
     IProfileSyncProtocol,
 )
@@ -33,7 +36,7 @@ from modules.shared.src.utility_profile_discovery import resolve_profile_dir
 
 
 class ProfileOrchestrator(IProfileAggregate):
-    """Orchestrator coordinating profile listing, importing, exporting, resetting, and syncing."""
+    """Orchestrator coordinating profile listing, importing, exporting, resetting, syncing, renaming, and reconciling."""
 
     def __init__(
         self,
@@ -42,6 +45,8 @@ class ProfileOrchestrator(IProfileAggregate):
         exporter: IProfileExporterProtocol,
         resetter: IProfileResetterProtocol,
         syncer: IProfileSyncProtocol | None = None,
+        renamer: IProfileRenamerProtocol | None = None,
+        reconciler: IProfileReconcilerProtocol | None = None,
         browser_aggregate: IBrowserAggregate | None = None,
     ) -> None:
         self._lister = lister
@@ -49,6 +54,8 @@ class ProfileOrchestrator(IProfileAggregate):
         self._exporter = exporter
         self._resetter = resetter
         self._syncer = syncer
+        self._renamer = renamer
+        self._reconciler = reconciler
         self._browser = browser_aggregate
 
     # ─── Block 2: Aggregate Method Implementation ────────
@@ -91,6 +98,44 @@ class ProfileOrchestrator(IProfileAggregate):
                     assume_not_running=request.force,
                 )
                 return ProfileResponse(op="reset_profiles", ok=True, payload=payload)
+            if request.op == "rename_profiles":
+                if (
+                    request.names is None
+                    or len(request.names) != 2
+                    or not request.names[0]
+                    or not request.names[1]
+                ):
+                    return ProfileResponse(
+                        op="rename_profiles",
+                        ok=False,
+                        payload=None,
+                        error="rename_profiles requires names=[old_name, new_name]",
+                    )
+                if self._renamer is None:
+                    raise ConfigurationError(
+                        "Profile renamer capability not configured on ProfileOrchestrator."
+                    )
+                payload = self._renamer.rename_profile(
+                    old_name=request.names[0],
+                    new_name=request.names[1],
+                    user_data_dir=request.user_data_dir,
+                    assume_not_running=request.force,
+                )
+                return ProfileResponse(op="rename_profiles", ok=True, payload=payload)
+            if request.op == "reconcile_profiles":
+                if self._reconciler is None:
+                    raise ConfigurationError(
+                        "Profile reconciler capability not configured on ProfileOrchestrator."
+                    )
+                payload = self._reconciler.reconcile_profiles(
+                    csv_path=request.csv_path,
+                    user_data_dir=request.user_data_dir,
+                    browser_type=request.browser_type,
+                    dry_run=request.dry_run,
+                    prune=request.prune,
+                    auto_fix=request.auto_fix,
+                )
+                return ProfileResponse(op="reconcile_profiles", ok=True, payload=payload)
             if request.op == "get_sync_code":
                 payload = self._run_blocking(self._get_sync_code(request))
                 return ProfileResponse(op="get_sync_code", ok=True, payload=payload)
