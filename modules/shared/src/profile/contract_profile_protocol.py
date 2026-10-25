@@ -117,3 +117,36 @@ class IProfileSyncProtocol(ABC):
     def count_joined_profiles(self, outcomes: list[dict[str, Any]]) -> ProfileCount:
         """Count how many profile sync outcomes report a joined status."""
         ...
+
+
+class IProfileRenamerProtocol(ABC):
+    """Protocol contract for renaming existing browser profiles."""
+
+    @abstractmethod
+    def rename_profile(
+        self,
+        old_name: str,
+        new_name: str,
+        user_data_dir: Path | None = None,
+        browser_type: str = "brave",
+        assume_not_running: bool = False,
+    ) -> dict[str, Any]:
+        """Rename a profile directory and atomically update Local State info_cache and profiles_order."""
+        ...
+
+
+class IProfileReconcilerProtocol(ABC):
+    """Protocol contract for reconciling on-disk profiles against profile.csv."""
+
+    @abstractmethod
+    def reconcile_profiles(
+        self,
+        csv_path: Path | str | None = None,
+        user_data_dir: Path | None = None,
+        browser_type: str = "brave",
+        dry_run: bool = False,
+        prune: bool = False,
+        auto_fix: bool = False,
+    ) -> dict[str, Any]:
+        """Detect drift between Local State, on-disk directories, and profile.csv; optionally prune and auto-fix."""
+        ...
