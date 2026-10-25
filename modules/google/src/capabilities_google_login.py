@@ -257,19 +257,24 @@ async def login_google(
 
     if pass_input:
         logger.info("Filling Google password", username=username)
-        await pass_input.fill("")
-        await pass_input.type(password, delay=30)
-        await page.wait_for_timeout(500)
+        # Re-query for a fresh, attached handle: Google may re-render the
+        # password field after a CAPTCHA/verification wait, detaching the
+        # previously queried element handle from the DOM.
+        fresh_pass = await page.wait_for_selector(password_selector, timeout=8000)
+        if fresh_pass:
+            await fresh_pass.fill("")
+            await fresh_pass.type(password, delay=30)
+            await page.wait_for_timeout(500)
 
-        next_button = await page.query_selector(
-            "#passwordNext button, button#passwordNext, button:has-text('Next'), button:has-text('Berikutnya')"
-        )
-        if next_button:
-            await next_button.click()
-        else:
-            await pass_input.press("Enter")
+            next_button = await page.query_selector(
+                "#passwordNext button, button#passwordNext, button:has-text('Next'), button:has-text('Berikutnya')"
+            )
+            if next_button:
+                await next_button.click()
+            else:
+                await fresh_pass.press("Enter")
 
-        await page.wait_for_timeout(4000)
+            await page.wait_for_timeout(4000)
     else:
         content = await page.content()
         if any(
