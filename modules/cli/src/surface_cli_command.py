@@ -34,7 +34,6 @@ from modules.shared.src.taxonomy_common_vo import (
 from modules.shared.src.utility_common_logger import logger
 from modules.shared.src.utility_profile_credential import (
     load_profile_credentials_from_csv,
-    validate_profile_name,
 )
 from modules.shared.src.utility_profile_discovery import (
     browser_user_data_dir,
@@ -94,44 +93,68 @@ class CliCommandSurface:
         base = browser_user_data_dir(browser)
         logger.info(f"{browser.title()} user data directory", path=str(base))
         info = discover_profiles(base)
-        for folder in sorted(info):
-            display = info[folder].get("name", folder)
-            logger.info("Mapping", folder=folder, display_name=display)
+        folder_by_name = {
+            str(attrs.get("name", "")).strip().lower(): folder
+            for folder, attrs in info.items()
+        }
+        folder_by_key = {f.lower(): f for f in info}
 
         csv_path = getattr(args, "csv", None)
         csv_file = Path(csv_path).expanduser() if csv_path else Path("profile.csv")
-        if not csv_file.is_file():
-            logger.info("No profile variables defined in CSV.", path=str(csv_file))
-            return
+        wanted: dict[str, Any] = {}
+        if csv_file.is_file():
+            wanted = load_profile_credentials_from_csv(csv_file)
 
-        wanted = load_profile_credentials_from_csv(csv_file)
-        if not wanted:
-            logger.info("No profile variables defined in CSV.", path=str(csv_file))
-            return
+        rows: list[dict[str, str]] = []
+        seen_names: set[str] = set()
 
-        known = {f.lower() for f in info} | {
-            str(a.get("name", "")).strip().lower() for a in info.values()
-        }
-        missing = [
-            name for name in wanted if validate_profile_name(name).lower() not in known
-        ]
-        for name in wanted:
-            hit = (
-                name
-                if name.lower() in {f.lower() for f in info}
-                else next(
-                    (
-                        f
-                        for f, a in info.items()
-                        if str(a.get("name", "")).strip().lower() == name.lower()
-                    ),
-                    "MISSING",
-                )
+        for folder in sorted(info):
+            display = str(info[folder].get("name", folder))
+            state = "disk"
+            if wanted and (
+                display.lower() in folder_by_name
+                or folder.lower() in {n.lower() for n in wanted}
+            ):
+                state = "configured"
+                seen_names.add(display.lower())
+                seen_names.add(folder.lower())
+            rows.append(
+                {"name": display, "folder": folder, "state": state}
             )
-            logger.info("Configured profile", name=name, brave_profile=hit)
+
+        for name in wanted:
+            key = name.lower()
+            if key in seen_names:
+                continue
+            hit = name if key in folder_by_key else next(
+                (
+                    f
+                    for f, a in info.items()
+                    if str(a.get("name", "")).strip().lower() == key
+                ),
+                "MISSING",
+            )
+            if hit == "MISSING":
+                state = "missing"
+            elif wanted.get(name):
+                state = "configured"
+            else:
+                state = "disk"
+            rows.append({"name": name, "folder": hit, "state": state})
+
+        header = f"{'name':<12} {'folder':<10} state"
+        logger.info(f"{browser.title()} profiles")
+        logger.info(header.rstrip())
+        for row in rows:
+            logger.info(
+                f"{row['name']:<12} {row['folder']:<10} {row['state']}"
+            )
+
+        missing = [r for r in rows if r["state"] == "missing"]
         if missing:
             logger.warning(
-                f"{len(missing)} profile(s) not created yet: {', '.join(missing)}"
+                f"{len(missing)} profile(s) not created yet: "
+                f"{', '.join(r['name'] for r in missing)}"
             )
             logger.info(f"Run: baa profile ensure --csv {csv_path or 'profile.csv'}")
 
