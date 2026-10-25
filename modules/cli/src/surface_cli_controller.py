@@ -269,13 +269,13 @@ class CliInteractiveWizard:
                     "Headless mode (without browser GUI)?", False
                 )
                 delay = self._prompt_float("Delay between profiles in seconds", 2.0)
-                no_session = self._prompt_bool("Do not save session cookies?", False)
+                save_session = self._prompt_bool("Save session cookies?", True)
                 args = argparse.Namespace(
                     csv=csv_path,
                     profile_name=prof_name or None,
                     headless=headless,
                     delay=delay,
-                    no_session=no_session,
+                    no_session=not save_session,
                 )
                 self._run_action(partial(self._surface.cmd_google_login, args))
             elif choice == "2":

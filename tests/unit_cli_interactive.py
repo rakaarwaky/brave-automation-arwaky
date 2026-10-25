@@ -345,8 +345,7 @@ class TestCliInteractiveWizardMenus:
         assert args.profile_name == "prof1"
         assert args.headless is True
         assert args.delay == 3.5
-        assert args.no_session is True
-
+        assert args.no_session is False
     def test_interactive_google_menu_logout(self) -> None:
         surface = MagicMock()
         wizard = CliInteractiveWizard(surface)
