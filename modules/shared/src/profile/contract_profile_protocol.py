@@ -127,8 +127,7 @@ class IProfileRenamerProtocol(ABC):
         self,
         old_name: str,
         new_name: str,
-        user_data_dir: Path | None = None,
-        browser_type: str = "brave",
+        user_data_dir: Path | str | None = None,
         assume_not_running: bool = False,
     ) -> dict[str, Any]:
         """Rename a profile directory and atomically update Local State info_cache and profiles_order."""
@@ -142,7 +141,7 @@ class IProfileReconcilerProtocol(ABC):
     def reconcile_profiles(
         self,
         csv_path: Path | str | None = None,
-        user_data_dir: Path | None = None,
+        user_data_dir: Path | str | None = None,
         browser_type: str = "brave",
         dry_run: bool = False,
         prune: bool = False,
