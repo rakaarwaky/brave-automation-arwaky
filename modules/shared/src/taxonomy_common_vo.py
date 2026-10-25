@@ -146,6 +146,8 @@ ProfileRequestOp = Literal[
     "reset_profiles",
     "sync_profiles",
     "get_sync_code",
+    "rename_profiles",
+    "reconcile_profiles",
 ]
 
 
@@ -169,6 +171,8 @@ class ProfileRequest:
     sync_everything: bool = True
     custom_categories: Mapping[str, bool] | None = None
     environ: Mapping[str, str] | None = None
+    prune: bool = False
+    auto_fix: bool = False
 
 
 @dataclass(frozen=True)
