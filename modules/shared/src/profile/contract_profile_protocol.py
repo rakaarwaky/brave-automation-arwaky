@@ -135,7 +135,7 @@ class IProfileRenamerProtocol(ABC):
 
 
 class IProfileReconcilerProtocol(ABC):
-    """Protocol contract for reconciling on-disk profiles against profile.csv."""
+    """Protocol contract for detecting and optionally remediating drift between Local State, on-disk profile directories, and profile.csv."""
 
     @abstractmethod
     def reconcile_profiles(
