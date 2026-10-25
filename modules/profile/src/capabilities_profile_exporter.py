@@ -28,6 +28,52 @@ from modules.shared.src.utility_profile_discovery import (
 )
 
 
+def _load_profile_credentials_lenient(
+    target_path: Path,
+) -> dict[str, Any]:
+    """Best-effort per-row load of profile credentials without failing entirely.
+
+    Skips rows that fail strict validation (empty/missing fields or duplicate
+    names) instead of discarding every existing credential, so valid accounts
+    keep their usernames and passwords during export.
+    """
+    import csv as _csv
+
+    creds: dict[str, Any] = {}
+    try:
+        with open(target_path, "r", encoding="utf-8-sig") as f:
+            reader = _csv.DictReader(f)
+            field_map = {
+                name.strip().lower(): name for name in (reader.fieldnames or []) if name
+            }
+            prof_col = field_map.get("profile")
+            user_col = field_map.get("username")
+            pass_col = field_map.get("password")
+            if not prof_col or not user_col or not pass_col:
+                return creds
+            seen: set[str] = set()
+            for row in reader:
+                raw_prof = (row.get(prof_col) or "").strip()
+                username = (row.get(user_col) or "").strip()
+                password = row.get(pass_col) or ""
+                if not raw_prof or not username or not password:
+                    continue
+                try:
+                    safe_name = validate_profile_name(raw_prof)
+                except ConfigurationError:
+                    continue
+                if safe_name in seen:
+                    continue
+                seen.add(safe_name)
+                creds[safe_name] = {
+                    "username": username,
+                    "password": password,
+                }
+    except OSError:
+        pass
+    return creds
+
+
 # ─── Block 1: Class Definition & Constructor ──────────────
 class ProfileExporter(IProfileExporterProtocol):
     """Capability implementing browser profile export to profile.csv."""
@@ -56,8 +102,19 @@ class ProfileExporter(IProfileExporterProtocol):
         if target_path.is_file():
             try:
                 existing_creds = load_profile_credentials_from_csv(target_path)
-            except ConfigurationError:
-                existing_creds = {}
+            except ConfigurationError as exc:
+                # A malformed or duplicate row must not wipe all existing
+                # credentials — that overwrites profile.csv with blank
+                # username/password and loses accounts not yet registered in
+                # Brave's Local State. Fall back to a lenient per-row load
+                # so valid accounts keep their credentials instead.
+                logger.warning(
+                    "Strict profile CSV parse failed; falling back to lenient "
+                    "row-by-row load to preserve existing credentials",
+                    target=str(target_path),
+                    error=str(exc),
+                )
+                existing_creds = _load_profile_credentials_lenient(target_path)
 
         discovered = discover_profiles(base)
         profile_folders = get_existing_brave_profiles(base, browser_type)

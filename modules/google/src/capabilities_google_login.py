@@ -208,28 +208,6 @@ async def login_google(
 
         await page.wait_for_timeout(2500)
 
-    error_el = await page.query_selector("div[aria-live='assertive'], div.o6cuAn")
-    if error_el:
-        err_text = (await error_el.text_content() or "").strip()
-        if err_text:
-            logger.warning(
-                "Google account error detected", error=err_text, username=username
-            )
-            logger.info(
-                ">>> Menunggu 60 detik untuk selesaikan CAPTCHA/verifikasi di layar. <<<"
-            )
-            for _ in range(30):
-                await page.wait_for_timeout(2000)
-                new_error = await page.query_selector(
-                    "div[aria-live='assertive'], div.o6cuAn"
-                )
-                new_text = (
-                    (await new_error.text_content() or "").strip() if new_error else ""
-                )
-                if not new_text or new_text != err_text:
-                    logger.info("CAPTCHA/verifikasi selesai, melanjutkan login...")
-                    break
-
     password_selector = (
         "input[type='password'], input[name='Passwd'], input[name='password']"
     )
@@ -239,10 +217,38 @@ async def login_google(
         pass_input = None
 
     if not pass_input:
+        # No password field means Google presented a verification challenge or
+        # error instead of the password prompt. Wait for it to clear.
         logger.info(
             "Password input not immediately visible; waiting up to 45s for CAPTCHA or prompt resolution...",
             username=username,
         )
+        error_el = await page.query_selector(
+            "div[aria-live='assertive'], div.o6cuAn"
+        )
+        if error_el:
+            err_text = (await error_el.text_content() or "").strip()
+            if err_text:
+                logger.warning(
+                    "Google account error detected", error=err_text, username=username
+                )
+                logger.info(
+                    ">>> Menunggu 60 detik untuk selesaikan CAPTCHA/verifikasi di layar. <<<"
+                )
+                for _ in range(30):
+                    await page.wait_for_timeout(2000)
+                    new_error = await page.query_selector(
+                        "div[aria-live='assertive'], div.o6cuAn"
+                    )
+                    new_text = (
+                        (await new_error.text_content() or "").strip()
+                        if new_error
+                        else ""
+                    )
+                    if not new_text or new_text != err_text:
+                        logger.info("CAPTCHA/verifikasi selesai, melanjutkan login...")
+                        break
+
         for _ in range(22):
             await page.wait_for_timeout(2000)
             pass_input = await page.query_selector(password_selector)
@@ -309,7 +315,7 @@ async def login_google(
                 "message": "Incorrect password.",
             }
 
-        if any(
+        is_challenge_or_error = any(
             phrase in body_text
             for phrase in (
                 "2-Step Verification",
@@ -323,7 +329,22 @@ async def login_google(
                 "Verify it's you",
                 "Konfirmasi bahwa ini memang Anda",
             )
-        ):
+        )
+
+        # Optional post-login pages (e.g. home address / phone number) are skippable:
+        # they keep the URL on accounts.google.com without any error or challenge
+        # phrase. Treat them as logged-in rather than stuck or failed.
+        if "accounts.google.com" in curr_url and not is_challenge_or_error:
+            logger.info(
+                "Google login successful (optional post-login page skipped)",
+                username=username,
+            )
+            return {
+                "status": "success",
+                "message": "Successfully authenticated to Google Account.",
+            }
+
+        if is_challenge_or_error:
             totp_secret = creds.get("totp_secret")
             if totp_secret:
                 logger.info(

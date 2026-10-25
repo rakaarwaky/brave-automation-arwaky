@@ -14,6 +14,7 @@ import pytest
 
 from modules.profile import (
     USER_DATA_DIR_ENV,
+    ProfileExporter,
     brave_is_running,
     brave_user_data_dir,
     browser_user_data_dir,
@@ -475,5 +476,75 @@ class TestSortingUtilities:
         }
         sorted_creds = sort_credentials_by_site(creds)
         assert list(sorted_creds.keys()) == ["p2", "p3", "p1"]
+
+
+class TestProfileExporterPreservesCredentials:
+    """Regression: a malformed profile.csv must not wipe existing credentials.
+
+    Covers the reported bug where adding a new account and running login/export
+    overwrote profile.csv back to blank username/password for all 10 accounts,
+    because a strict CSV parse failure (e.g. a duplicate name) silently reset
+    existing_creds to {}.
+    """
+
+    def test_export_preserves_credentials_when_csv_has_duplicate_name(
+        self, tmp_path: Path
+    ) -> None:
+        user_data = tmp_path / "user_data"
+        user_data.mkdir()
+        ls_path = user_data / "Local State"
+        ls_data = {
+            "profile": {
+                "info_cache": {
+                    "arwaky001": {"name": "arwaky001"},
+                }
+            }
+        }
+        (user_data / "arwaky001").mkdir()
+        ls_path.write_text(json.dumps(ls_data), encoding="utf-8")
+
+        # CSV has a duplicate profile name → strict parse raises ConfigurationError.
+        bad_csv = tmp_path / "profile.csv"
+        bad_csv.write_text(
+            "no,profile,username,password\n"
+            "1,arwaky001,arwaky001@gmail.com,RakaArwaky1005\n"
+            "2,arwaky001,arwaky001@gmail.com,RakaArwaky1005\n",
+            encoding="utf-8",
+        )
+
+        exporter = ProfileExporter()
+        res = exporter.export_profiles(output_path=bad_csv, user_data_dir=user_data)
+        assert res["status"] == "success"
+
+        content = bad_csv.read_text(encoding="utf-8")
+        # arwaky001 (valid row) must keep its username/password — not wiped to blank.
+        assert "arwaky001,arwaky001@gmail.com,RakaArwaky1005" in content
+
+    def test_export_preserves_csv_only_account_when_strict_parse_fails(
+        self, tmp_path: Path
+    ) -> None:
+        user_data = tmp_path / "user_data"
+        user_data.mkdir()
+        ls_path = user_data / "Local State"
+        ls_path.write_text(
+            json.dumps({"profile": {"info_cache": {}}}), encoding="utf-8"
+        )
+
+        # zbrandNEW is in profile.csv but NOT registered in Brave yet.
+        bad_csv = tmp_path / "profile.csv"
+        bad_csv.write_text(
+            "no,profile,username,password\n"
+            "1,zbrandNEW,zbrand@gmail.com,Secret123\n"
+            "2,zbrandNEW,zbrand@gmail.com,Secret123\n",  # duplicate → strict fail
+            encoding="utf-8",
+        )
+
+        exporter = ProfileExporter()
+        res = exporter.export_profiles(output_path=bad_csv, user_data_dir=user_data)
+        assert res["status"] == "success"
+
+        content = bad_csv.read_text(encoding="utf-8")
+        # csv-only account must be preserved with its credentials.
+        assert "zbrandNEW,zbrand@gmail.com,Secret123" in content
 
 

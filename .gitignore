@@ -20,3 +20,4 @@ profile.csv
 .venv
 password_manager/
 profile_passwords/
+.qwen-web-arwaky/

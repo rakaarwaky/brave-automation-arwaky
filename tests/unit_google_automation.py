@@ -160,6 +160,144 @@ class TestLoginGoogle:
 
         asyncio.run(run())
 
+    def test_password_present_does_not_wait_for_captcha(self) -> None:
+        """Regression: when the password input is already available, login must type
+        the password immediately instead of entering a CAPTCHA wait loop.
+
+        Reproduces the reported symptom: browser stuck "menunggu CAPTCHA" even
+        though the password field is present and focused (no CAPTCHA on screen).
+        """
+        async def run() -> None:
+            mock_page = AsyncMock()
+            mock_page.url = "https://accounts.google.com/signin/v2"
+
+            mock_email = AsyncMock()
+            mock_pass = AsyncMock()
+            mock_button = AsyncMock()
+            mock_error = AsyncMock()
+            mock_error.text_content = AsyncMock(return_value="some benign aria text")
+
+            captcha_wait_calls: list[int] = []
+
+            async def wait_selector_side_effect(selector: str, timeout: int = 0):
+                if "email" in selector or "identifier" in selector:
+                    return mock_email
+                if "password" in selector or "Passwd" in selector:
+                    return mock_pass
+                return None
+
+            async def query_selector_side_effect(selector: str):
+                # benign ARIA live element present on the password page (no CAPTCHA)
+                if "aria-live" in selector or "o6cuAn" in selector:
+                    return mock_error
+                if "identifierNext" in selector or "passwordNext" in selector or "Next" in selector:
+                    return mock_button
+                return None
+
+            async def wait_for_timeout_side_effect(ms: int) -> None:
+                captcha_wait_calls.append(ms)
+
+            mock_page.wait_for_selector.side_effect = wait_selector_side_effect
+            mock_page.query_selector.side_effect = query_selector_side_effect
+            mock_page.wait_for_timeout.side_effect = wait_for_timeout_side_effect
+
+            call_count = 0
+
+            def url_property():
+                nonlocal call_count
+                call_count += 1
+                if call_count > 3:
+                    return "https://myaccount.google.com"
+                return "https://accounts.google.com/signin"
+
+            type(mock_page).url = property(lambda self: url_property())
+
+            res = await login_google(
+                mock_page,
+                {"username": "test@gmail.com", "password": "pass"},
+            )
+            assert res["status"] == "success"
+            assert mock_pass.fill.called or mock_pass.type.called
+
+            # The password field is available here (wait_selector returned it), so
+            # login_google must fill it directly. The real CAPTCHA/verification wait
+            # loop polls every 2000ms and would produce a burst of consecutive
+            # 2000ms waits. A single 2000ms wait (post-goto settle) is legitimate;
+            # a burst means the password page was misclassified as CAPTCHA.
+            consecutive_2000 = 0
+            max_consecutive_2000 = 0
+            for ms in captcha_wait_calls:
+                if ms == 2000:
+                    consecutive_2000 += 1
+                    max_consecutive_2000 = max(max_consecutive_2000, consecutive_2000)
+                else:
+                    consecutive_2000 = 0
+            assert max_consecutive_2000 < 2, (
+                f"CAPTCHA poll loop ran despite password field being present: "
+                f"max consecutive 2000ms waits={max_consecutive_2000}, "
+                f"all waits={captcha_wait_calls}"
+            )
+
+        asyncio.run(run())
+
+    def test_optional_address_page_after_login_returns_success(self) -> None:
+        """Regression: optional home-address/phone page after login must be skippable
+        and return success, not get stuck returning "failed".
+
+        Reproduces the reported symptom: after password submit, Google shows an
+        optional address/phone page ("Tetapkan alamat rumah", "home", "cancel").
+        The URL stays on accounts.google.com and none of the error/2FA phrases match,
+        so the old success loop burned all 6 iterations and returned "failed" while
+        the browser sat on the skippable page.
+        """
+        async def run() -> None:
+            mock_page = AsyncMock()
+
+            mock_email = AsyncMock()
+            mock_pass = AsyncMock()
+            mock_button = AsyncMock()
+
+            async def wait_selector_side_effect(selector: str, timeout: int = 0):
+                if "email" in selector or "identifier" in selector:
+                    return mock_email
+                if "password" in selector or "Passwd" in selector:
+                    return mock_pass
+                return None
+
+            async def query_selector_side_effect(selector: str):
+                if (
+                    "identifierNext" in selector
+                    or "passwordNext" in selector
+                    or "Next" in selector
+                ):
+                    return mock_button
+                return None
+
+            mock_page.wait_for_selector.side_effect = wait_selector_side_effect
+            mock_page.query_selector.side_effect = query_selector_side_effect
+
+            # URL stays on accounts.google.com (optional address page), never
+            # myaccount.google.com — this is what made the old loop stuck.
+            type(mock_page).url = property(
+                lambda self: "https://accounts.google.com/signin/o/identifier"
+            )
+
+            mock_page.inner_text.return_value = (
+                "Tetapkan alamat rumah Alamat rumah dan kantor Anda digunakan untuk "
+                "mempersonalisasi pengalaman Anda di berbagai produk Google, dan untuk "
+                "tujuan iklan sebagaimana dijelaskan dalam Kebijakan Privasi Google. "
+                "arwaky002@gmail.com Alamat rumah home cancel"
+            )
+
+            res = await login_google(
+                mock_page,
+                {"username": "test@gmail.com", "password": "pass"},
+            )
+            assert res["status"] == "success"
+            assert mock_pass.fill.called or mock_pass.type.called
+
+        asyncio.run(run())
+
     def test_login_2fa_challenge(self) -> None:
         async def run() -> None:
             mock_page = AsyncMock()
