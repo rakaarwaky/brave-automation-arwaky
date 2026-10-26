@@ -85,6 +85,21 @@ def build_cli_parser(version: str = "0.3.0") -> argparse.ArgumentParser:
         action="store_true",
         help="Proceed without safety prompt even if Brave appears to be running",
     )
+    ensure_cmd.add_argument(
+        "--strict",
+        action="store_true",
+        help="Fail the run if reconcile detects drift between Local State/disk and profile.csv",
+    )
+    ensure_cmd.add_argument(
+        "--prune",
+        action="store_true",
+        help="With --strict: remove unknown profiles before ensuring missing ones",
+    )
+    ensure_cmd.add_argument(
+        "--auto-fix",
+        action="store_true",
+        help="With --strict: create missing profiles and rename mismatched folders before ensuring",
+    )
 
     import_cmd = prof_sub.add_parser(
         "import", help="Import profiles from profile.csv into browser"
@@ -155,6 +170,64 @@ def build_cli_parser(version: str = "0.3.0") -> argparse.ArgumentParser:
         "--yes",
         action="store_true",
         help="Proceed without interactive confirmation",
+    )
+
+    rename_cmd = prof_sub.add_parser(
+        "rename", help="Rename a profile folder and update Local State"
+    )
+    rename_cmd.add_argument(
+        "old_name", help="Current profile name or folder name to rename"
+    )
+    rename_cmd.add_argument(
+        "new_name", help="New profile name / folder name to use"
+    )
+    rename_cmd.add_argument(
+        "-y",
+        "--yes",
+        action="store_true",
+        help="Proceed without safety prompt even if Brave appears to be running",
+    )
+    rename_cmd.add_argument(
+        "--browser",
+        choices=SUPPORTED_BROWSERS,
+        default="brave",
+        help=f"Target browser (default: brave; choices: {', '.join(SUPPORTED_BROWSERS)})",
+    )
+
+    reconcile_cmd = prof_sub.add_parser(
+        "reconcile", help="Detect and optionally remediate profile drift vs. profile.csv"
+    )
+    reconcile_cmd.add_argument(
+        "--csv",
+        default=None,
+        help="Path to profile.csv (default: profile.csv)",
+    )
+    reconcile_cmd.add_argument(
+        "--prune",
+        action="store_true",
+        help="Remove profiles not listed in profile.csv (Default is never pruned)",
+    )
+    reconcile_cmd.add_argument(
+        "--auto-fix",
+        action="store_true",
+        help="Create missing profiles and rename mismatched folders",
+    )
+    reconcile_cmd.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Report drift without mutating Local State or disk",
+    )
+    reconcile_cmd.add_argument(
+        "-y",
+        "--yes",
+        action="store_true",
+        help="Proceed without safety prompt even if Brave appears to be running",
+    )
+    reconcile_cmd.add_argument(
+        "--browser",
+        choices=SUPPORTED_BROWSERS,
+        default="brave",
+        help=f"Target browser (default: brave; choices: {', '.join(SUPPORTED_BROWSERS)})",
     )
 
     sync_cmd = prof_sub.add_parser(
@@ -271,6 +344,21 @@ def build_cli_parser(version: str = "0.3.0") -> argparse.ArgumentParser:
     )
     g_login.add_argument(
         "--no-session", action="store_true", help="Do not save session cookies"
+    )
+    g_login.add_argument(
+        "--strict",
+        action="store_true",
+        help="Fail the run if reconcile detects drift between Local State/disk and profile.csv",
+    )
+    g_login.add_argument(
+        "--prune",
+        action="store_true",
+        help="With --strict: remove unknown profiles before login",
+    )
+    g_login.add_argument(
+        "--auto-fix",
+        action="store_true",
+        help="With --strict: create missing profiles and rename mismatched folders before login",
     )
 
     g_logout = google_sub.add_parser(

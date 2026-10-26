@@ -177,14 +177,66 @@ class CliCommandSurface:
             )
         logger.info(
             f"Ensuring {browser.title()} profiles",
-            user_data_dir=base,
+            user_data_dir=str(base),
             requested=len(names),
         )
+
+        # --strict: run reconcile as a pre-flight before ensuring.
+        strict = getattr(args, "strict", False)
+        prune = getattr(args, "prune", False)
+        auto_fix = getattr(args, "auto_fix", False)
+        if strict:
+            res = self._profile.execute(
+                ProfileRequest(
+                    op="reconcile_profiles",
+                    csv_path=csv_path,
+                    user_data_dir=str(base),
+                    browser_type=browser,
+                    dry_run=True,
+                    prune=False,
+                    auto_fix=False,
+                    force=False,
+                )
+            ).payload
+            drift = res["total_drift"]
+            if drift:
+                logger.warning(
+                    f"Drift detected ({drift} profile(s)): "
+                    f"unknown={len(res['unknown'])} "
+                    f"missing={len(res['missing'])} "
+                    f"mismatched={len(res['mismatched'])}"
+                )
+                if prune or auto_fix:
+                    logger.info("Remediating drift before ensure")
+                    remediation = self._profile.execute(
+                        ProfileRequest(
+                            op="reconcile_profiles",
+                            csv_path=csv_path,
+                            user_data_dir=str(base),
+                            browser_type=browser,
+                            dry_run=False,
+                            prune=prune,
+                            auto_fix=auto_fix,
+                            force=args.yes,
+                        )
+                    ).payload
+                    logger.info(
+                        "Remediation complete",
+                        status=remediation["status"],
+                        total_drift=remediation["total_drift"],
+                    )
+                else:
+                    raise ConfigurationError(
+                        "Drift detected and --strict is set. "
+                        "Run 'baa profile reconcile --prune --auto-fix' to remediate, "
+                        "or re-run with --strict --prune/--auto-fix."
+                    )
+
         outcomes = self._profile.execute(
             ProfileRequest(
                 op="ensure_profiles",
                 names=tuple(names) if names is not None else None,
-                user_data_dir=base,
+                user_data_dir=str(base),
                 dry_run=args.dry_run,
                 force=args.yes,
                 csv_path=csv_path,
@@ -223,6 +275,86 @@ class CliCommandSurface:
             "Profile export complete",
             target=res["target_file"],
             total_profiles=res["total_profiles"],
+        )
+
+    def cmd_profile_reconcile(self, args: argparse.Namespace) -> None:
+        """Detect and optionally remediate profile drift vs. profile.csv."""
+        browser = getattr(args, "browser", "brave")
+        base = browser_user_data_dir(browser)
+        csv_path = getattr(args, "csv", None)
+        prune = getattr(args, "prune", False)
+        auto_fix = getattr(args, "auto_fix", False)
+        dry_run = getattr(args, "dry_run", False)
+        yes = getattr(args, "yes", False)
+
+        res = self._profile.execute(
+            ProfileRequest(
+                op="reconcile_profiles",
+                csv_path=csv_path,
+                user_data_dir=str(base),
+                browser_type=browser,
+                dry_run=dry_run,
+                prune=prune,
+                auto_fix=auto_fix,
+                force=yes,
+            )
+        ).payload
+        status = res["status"]
+        total = res["total_drift"]
+        logger.info(
+            "Profile reconcile complete",
+            status=status,
+            total_drift=total,
+            unknown=len(res["unknown"]),
+            missing=len(res["missing"]),
+            mismatched=len(res["mismatched"]),
+        )
+        if total:
+            for u in res["unknown"]:
+                logger.warning("Unknown profile", dir=u["dir_name"])
+            for m in res["missing"]:
+                logger.warning("Missing profile", name=m["name"])
+            for mm in res["mismatched"]:
+                logger.warning(
+                    "Mismatched profile",
+                    dir=mm["dir_name"],
+                    csv_name=mm["csv_name"],
+                )
+        if not dry_run and total:
+            logger.info(
+                "Remediation applied: prune=%s auto_fix=%s dry_run=%s",
+                prune,
+                auto_fix,
+                dry_run,
+            )
+
+    def cmd_profile_rename(self, args: argparse.Namespace) -> None:
+        """Rename a profile folder and atomically update Local State."""
+        browser = getattr(args, "browser", "brave")
+        base = browser_user_data_dir(browser)
+        old_name = getattr(args, "old_name", "")
+        new_name = getattr(args, "new_name", "")
+        yes = getattr(args, "yes", False)
+
+        if not old_name or not new_name:
+            raise ConfigurationError(
+                "rename requires OLD_NAME NEW_NAME: baa profile rename OLD NEW"
+            )
+
+        res = self._profile.execute(
+            ProfileRequest(
+                op="rename_profiles",
+                names=(old_name, new_name),
+                user_data_dir=str(base),
+                browser_type=browser,
+                force=yes,
+            )
+        ).payload
+        logger.info(
+            "Profile rename complete",
+            old=res["old"],
+            new=res["new"],
+            user_data_dir=res["user_data_dir"],
         )
 
     def cmd_profile_reset(self, args: argparse.Namespace) -> None:
@@ -424,6 +556,54 @@ class CliCommandSurface:
             filter=profiles_filter,
         )
 
+        # --strict: run reconcile as a pre-flight before login.
+        browser = getattr(args, "browser", "brave")
+        base = browser_user_data_dir(browser)
+        strict = getattr(args, "strict", False)
+        prune = getattr(args, "prune", False)
+        auto_fix = getattr(args, "auto_fix", False)
+        if strict:
+            res = self._profile.execute(
+                ProfileRequest(
+                    op="reconcile_profiles",
+                    csv_path=str(csv_file),
+                    user_data_dir=str(base),
+                    browser_type=browser,
+                    dry_run=True,
+                    prune=False,
+                    auto_fix=False,
+                    force=False,
+                )
+            ).payload
+            drift = res["total_drift"]
+            if drift:
+                logger.warning(
+                    f"Drift detected ({drift} profile(s)): "
+                    f"unknown={len(res['unknown'])} "
+                    f"missing={len(res['missing'])} "
+                    f"mismatched={len(res['mismatched'])}"
+                )
+                if prune or auto_fix:
+                    logger.info("Remediating drift before login")
+                    self._profile.execute(
+                        ProfileRequest(
+                            op="reconcile_profiles",
+                            csv_path=str(csv_file),
+                            user_data_dir=str(base),
+                            browser_type=browser,
+                            dry_run=False,
+                            prune=prune,
+                            auto_fix=auto_fix,
+                            force=args.yes,
+                        )
+                    )
+                else:
+                    raise ConfigurationError(
+                        "Drift detected and --strict is set. "
+                        "Run 'baa profile reconcile --prune --auto-fix' to remediate, "
+                        "or re-run with --strict --prune/--auto-fix."
+                    )
+
         response = self._google.execute(
             GoogleRequest(
                 op="login",
@@ -613,6 +793,10 @@ def main(
                 active_surface.cmd_profile_reset(args)
             elif args.profile_action == "sync":
                 active_surface.cmd_profile_sync(args)
+            elif args.profile_action == "rename":
+                active_surface.cmd_profile_rename(args)
+            elif args.profile_action == "reconcile":
+                active_surface.cmd_profile_reconcile(args)
             else:
                 parser.print_help()
 

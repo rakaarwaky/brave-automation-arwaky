@@ -240,6 +240,8 @@ def ensure_profiles(
     if is_running is None:
         is_running = _guard.brave_is_running
 
+    user_data_dir = Path(user_data_dir) if user_data_dir else None
+
     if names is None:
         target_csv = csv_path or "profile.csv"
         csv_file = Path(target_csv).expanduser()
