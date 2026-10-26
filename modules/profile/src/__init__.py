@@ -5,7 +5,10 @@ from modules.shared.src.taxonomy_common_constant import (
     SUPPORTED_BROWSERS,
     USER_DATA_DIR_ENV,
 )
-from modules.shared.src.utility_profile_credential import parse_profile_credentials
+from modules.shared.src.utility_profile_credential import (
+    parse_profile_credentials,
+    validate_profile_name,
+)
 from modules.shared.src.utility_profile_discovery import (
     brave_user_data_dir,
     browser_user_data_dir,
@@ -23,7 +26,6 @@ from .capabilities_profile_exporter import ProfileExporter
 from .capabilities_profile_importer import (
     ProfileImporter,
     ensure_profiles,
-    validate_profile_name,
 )
 from .capabilities_profile_lister import ProfileLister
 from .capabilities_profile_reset import ProfileResetter
