@@ -186,6 +186,78 @@ metadata into Chromium's `Local State` JSON, creation of profile `Preferences`,
 | Success Rate | 99.9% |
 | p95 Latency | < 2s |
 
+### FR-PROFILE-006: Rename existing browser profiles
+
+**Description:** This capability provides rename existing browser profiles for the brave profile management feature.
+
+#### Business Logic
+- The capability executes its core rename existing browser profiles logic.
+- Inputs are validated before processing; invalid inputs raise the documented error type.
+- All external dependencies (browser, filesystem, network) are accessed through the shared contracts.
+
+#### Edge Cases
+- When the underlying resource is unavailable, the capability raises the documented error and logs a warning.
+- When an input exceeds its documented bound, the capability rejects it and raises `ConfigurationError` or the feature-specific error.
+- When a dependency times out, the capability propagates the timeout error to the caller.
+
+#### Technical Specification
+| Aspect | Detail |
+|--------|--------|
+| **Input** | old_name, new_name, user_data_dir, assume_not_running |
+| **Output** | dict[str, Any] |
+| **Protocol** | IProfileRenamerProtocol.rename_profile |
+| **Method** | rename_profile(old_name: str, new_name: str) -> dict[str, Any] |
+| **Event** | profile.rename.completed |
+| **Error** | Profile rename error when the source profile is missing or the browser is running and assume_not_running is false |
+
+#### Test
+| Context | When Action | Then Observable Result |
+|---------|-------------|------------------------|
+| Capability is initialized | The caller invokes the primary method | The expected output type is returned and the domain event is logged |
+| An error condition is triggered | The caller invokes the method with invalid input | The documented error type is raised |
+
+#### Metric
+| Target Metric | Value |
+|---------------|-------|
+| Success Rate | 99.9% |
+| p95 Latency | < 2s |
+
+### FR-PROFILE-007: Reconcile profile drift across Local State, directories, and profile.csv
+
+**Description:** This capability provides reconcile profile drift across Local State, directories, and profile.csv for the brave profile management feature.
+
+#### Business Logic
+- The capability executes its core reconcile profile drift across Local State, directories, and profile.csv logic.
+- Inputs are validated before processing; invalid inputs raise the documented error type.
+- All external dependencies (browser, filesystem, network) are accessed through the shared contracts.
+
+#### Edge Cases
+- When the underlying resource is unavailable, the capability raises the documented error and logs a warning.
+- When an input exceeds its documented bound, the capability rejects it and raises `ConfigurationError` or the feature-specific error.
+- When a dependency times out, the capability propagates the timeout error to the caller.
+
+#### Technical Specification
+| Aspect | Detail |
+|--------|--------|
+| **Input** | csv_path, user_data_dir, browser_type, dry_run, prune, auto_fix, assume_not_running |
+| **Output** | dict[str, Any] |
+| **Protocol** | IProfileReconcilerProtocol.reconcile_profiles |
+| **Method** | reconcile_profiles(csv_path: Path \| str, prune: bool, auto_fix: bool) -> dict[str, Any] |
+| **Event** | profile.reconcile.completed |
+| **Error** | Profile reconcile error when a drifted entry cannot be resolved or the browser is running and assume_not_running is false |
+
+#### Test
+| Context | When Action | Then Observable Result |
+|---------|-------------|------------------------|
+| Capability is initialized | The caller invokes the primary method | The expected output type is returned and the domain event is logged |
+| An error condition is triggered | The caller invokes the method with invalid input | The documented error type is raised |
+
+#### Metric
+| Target Metric | Value |
+|---------------|-------|
+| Success Rate | 99.9% |
+| p95 Latency | < 2s |
+
 ## Public Interface
 
 | Aspect | Detail |

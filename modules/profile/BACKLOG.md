@@ -56,6 +56,26 @@ Done: the profile feature exposes discovery, provisioning, export, reset, and sy
 | Risk | None |
 | Updated | 2026-11-04 |
 
+### FR-PROFILE-006: Rename existing browser profiles
+
+| Aspect | Detail |
+|--------|--------|
+| State | New |
+| Done | — |
+| In Progress | None |
+| Risk | None |
+| Updated | 2026-11-04 |
+
+### FR-PROFILE-007: Reconcile profile drift across Local State, directories, and profile.csv
+
+| Aspect | Detail |
+|--------|--------|
+| State | New |
+| Done | — |
+| In Progress | None |
+| Risk | None |
+| Updated | 2026-11-04 |
+
 ## Reference
 
 | Artifact | Purpose | Link |
