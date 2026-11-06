@@ -4,8 +4,8 @@ __pycache__/
 venv/
 .venv/
 *.pyc
-.bwc/
-.bwc
+.baa/
+.baa
 .mypy_cache/
 .pytest_cache/
 .ruff_cache/
@@ -17,3 +17,7 @@ passwords.csv
 profile.csv
 .qwen-web/
 .agents/plan/
+.venv
+password_manager/
+profile_passwords/
+.qwen-web-arwaky/

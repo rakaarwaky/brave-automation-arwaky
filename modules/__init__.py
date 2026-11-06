@@ -10,6 +10,7 @@ Architecture:
 - modules/shared: Constants, errors, fsutil, logger, types
 - modules/workspace: Workspace provisioning and XDG symlinks
 """
+
 from . import browser, cli, google, profile, shared, workspace
 from .password import src
 

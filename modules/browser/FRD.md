@@ -1,164 +1,280 @@
-# FRD — Browser Automation & CDP Module (`modules/browser`)
-
-## System Overview
-
-The Browser module controls the lifecycle of Chromium-based browser binaries (Brave, Chrome, Chromium, Edge), allocates dynamic Chrome DevTools Protocol (CDP) debugging ports, spawns isolated browser subprocesses, and manages Playwright CDP connections for automated profile operations.
-
-The module follows the **1 FR = 1 Capability** design, where each Functional Requirement declares what a specific capability can do:
-
-```text
-┌────────────────────────────────────────────────────────────────────────┐
-│                          modules/browser                               │
-├────────────────────────────────────────────────────────────────────────┤
-│  Agent Orchestrator: agent_browser_orchestrator.py                     │
-│  DI Container:       root_browser_container.py                         │
-├────────────────────────────────────────────────────────────────────────┤
-│  FR-001: Browser Executable Resolution Capability                      │
-│          (capabilities_browser_resolver.py)                            │
-├────────────────────────────────────────────────────────────────────────┤
-│  FR-002: Dynamic Port Allocation Capability                            │
-│          (capabilities_browser_selector.py)                            │
-├────────────────────────────────────────────────────────────────────────┤
-│  FR-003: Subprocess Process Lifecycle Execution Capability             │
-│          (capabilities_browser_executor.py)                            │
-├────────────────────────────────────────────────────────────────────────┤
-│  FR-004: Playwright CDP Connection Management Capability               │
-│          (capabilities_browser_connector.py)                           │
-└────────────────────────────────────────────────────────────────────────┘
-```
+# FRD — Browser Automation & CDP
+## Feature Overview
+The Browser module controls the lifecycle of Chromium-based browser binaries
+(Brave, Chrome, Chromium, Edge), allocates dynamic Chrome DevTools Protocol
+(CDP) debugging ports, spawns isolated browser subprocesses, and manages CDP
+connections through Playwright.
 
 ## Functional Requirements
 
-### FR-001: Browser Executable Resolution
+### FR-BROWSER-001: Browser Executable Resolution
 
-- **Description**: Probes and resolves the browser binary executable path and prefix arguments across native system packaging formats (APT, DNF, Pacman), Snap, and Flatpak.
-- **Input**:
-  - `browser_type`: Browser variant identifier (`BrowserKind` or `str`, default: `"brave"`, supports `"brave"`, `"chrome"`, `"chromium"`, `"edge"`).
-- **Output**:
-  - Tuple of `(command, prefix_args)`: e.g. `("brave-browser", [])` or `("flatpak", ["run", "com.brave.Browser"])`.
-- **Business Rules**:
-  - Checks for native binaries in `$PATH` in prioritized order (`brave-browser`, `brave`, `google-chrome`, `chromium`, `microsoft-edge`).
-  - Probes Snap package locations (`/snap/bin/<browser>`).
-  - Probes Flatpak app IDs via `flatpak info <app_id>`.
-  - Supports custom path overrides through environment variables.
-- **Edge Cases**:
-  - When Flatpak is detected, arguments must be prefixed with `["run", "<app_id>"]`.
-  - Unrecognized browser names default to resolving `"brave"`.
-- **Error Handling**:
-  - Raises `ConfigurationError` when no valid executable or package is found on the host system.
+**Description:** This capability provides browser executable resolution for the browser automation & cdp feature.
 
-### FR-002: Dynamic Remote Debugging Port Allocation
+#### Business Logic
+- The capability executes its core browser executable resolution logic.
+- Inputs are validated before processing; invalid inputs raise the documented error type.
+- All external dependencies (browser, filesystem, network) are accessed through the shared contracts.
 
-- **Description**: Scans localhost TCP ports to identify an unbound, available port starting from a designated base port, and constructs the corresponding CDP debugging endpoint URL.
-- **Input**:
-  - `start_port`: Initial port number to probe (`PortNumber` or `int`, default: `9222`).
-  - `host`: Target interface address (`str`, default: `"127.0.0.1"`).
-- **Output**:
-  - `select_free_port`: Allocated `PortNumber` (e.g. `9222`, `9223`).
-  - `build_debugging_url`: Debugging URL string (e.g. `"http://127.0.0.1:9222"`).
-- **Business Rules**:
-  - Probes ports sequentially from `start_port` up to `start_port + 100` using non-blocking socket bind checks (`SO_REUSEADDR`).
-  - Avoids collisions between concurrent automation runs and existing browser sessions.
-  - Returns the first verified open port.
-- **Edge Cases**:
-  - Passing port 0 triggers operating system ephemeral port assignment.
-- **Error Handling**:
-  - Raises `ConfigurationError` if no available port is found within the scan range (`start` to `start + 100`).
+#### Edge Cases
+- When the underlying resource is unavailable, the capability raises the documented error and logs a warning.
+- When an input exceeds its documented bound, the capability rejects it and raises `ConfigurationError` or the feature-specific error.
+- When a dependency times out, the capability propagates the timeout error to the caller.
 
-### FR-003: Subprocess Process Lifecycle Execution
+#### Technical Specification
+| Aspect | Detail |
+|--------|--------|
+| **Input** | browser_type: BrowserKind |
+| **Output** | tuple[str, list[str]] |
+| **Protocol** | IBrowserDriverProtocol.resolve_binary |
+| **Method** | resolve_binary(browser_type: BrowserKind | str = "brave") -> tuple[str, list[str]] |
+| **Event** | Resolved browser executable |
+| **Error** | BraveBrowserError when no executable or package is found |
 
-- **Description**: Spawns browser subprocesses with isolated Chromium flags, monitors PID liveness, polls HTTP readiness endpoint (`/json/version`), and ensures clean process termination.
-- **Input**:
-  - `bin_path`: Executable command string (`str`).
-  - `prefix_args`: Command prefix arguments (`list[str]`).
-  - `profile`: Profile directory name (`ProfileName | str | None`).
-  - `port`: Allocated CDP port (`PortNumber | int`).
-  - `headless`: Flag to run without GUI window (`bool`).
-- **Output**:
-  - `spawn_browser_process`: Active `subprocess.Popen[bytes]` handle.
-  - `is_process_running`: `bool` indicating whether the process is currently alive.
-- **Business Rules**:
-  - Spawns browser with isolation flags: `--remote-debugging-port=<port>`, `--profile-directory=<profile>`, `--no-first-run`, `--no-default-browser-check`, `--disable-blink-features=AutomationControlled`.
-  - Polls `http://127.0.0.1:<port>/json/version` every 200ms up to 60s for HTTP readiness.
-  - Terminates gracefully via `SIGTERM` (5s timeout) before falling back to `SIGKILL` to prevent lingering zombie processes.
-- **Edge Cases**:
-  - Rapid process exit before readiness check completes detects early crash and captures stderr.
-- **Error Handling**:
-  - Raises `RuntimeError` or `TimeoutError` if the browser fails to expose its debugging endpoint within the timeout window.
+#### Test
+| Context | When Action | Then Observable Result |
+|---------|-------------|------------------------|
+| Capability is initialized | The caller invokes the primary method | The expected output type is returned and the domain event is logged |
+| An error condition is triggered | The caller invokes the method with invalid input | The documented error type is raised |
 
-### FR-004: Playwright CDP Connection Management
+#### Metric
+| Target Metric | Value |
+|---------------|-------|
+| Success Rate | 99.9% |
+| p95 Latency | < 2s |
 
-- **Description**: Establishes, maintains, and cleanly releases remote Playwright CDP connections to active browser debugging ports.
-- **Input**:
-  - `port`: Debugging port number (`PortNumber` or `int`).
-  - `timeout_ms`: Connection timeout in milliseconds (`int`, default: `30000`).
-- **Output**:
-  - Async context manager yielding a connected Playwright `Page` instance.
-- **Business Rules**:
-  - Connects over CDP via `playwright.chromium.connect_over_cdp("http://127.0.0.1:<port>")`.
-  - Configures standard automation viewport (1280x800).
-  - Guarantees Playwright driver context and browser connection disconnect cleanly upon context manager exit or error.
-- **Edge Cases**:
-  - Re-uses default page if already opened by Chromium on startup, otherwise creates a new page.
-- **Error Handling**:
-  - Catches connection refused or timeout errors and re-raises structured browser connection exceptions.
+### FR-BROWSER-002: Dynamic Remote Debugging Port Allocation
 
-## API Contract
+**Description:** This capability provides dynamic remote debugging port allocation for the browser automation & cdp feature.
 
-| Operation | Input | Output | Description |
-|-----------|-------|--------|-------------|
-| `resolve_binary(browser_type)` | `BrowserKind \| str` | `tuple[str, list[str]]` | Detect browser executable command and prefix arguments |
-| `select_free_port(start_port, host)` | `PortNumber \| int`, `str` | `PortNumber` | Scan and allocate an unbound TCP port for CDP |
-| `build_debugging_url(port, host)` | `PortNumber \| int`, `str` | `str` | Format remote debugging endpoint URL string |
-| `spawn_browser_process(...)` | `str`, `list[str]`, `str \| None`, `int`, `bool` | `subprocess.Popen` | Spawn isolated browser subprocess with automation flags |
-| `wait_for_readiness(port, timeout_s)` | `PortNumber \| int`, `float` | `bool` | Poll `/json/version` until browser CDP endpoint is ready |
-| `terminate_process(proc, timeout_s)` | `subprocess.Popen`, `float` | `None` | Terminate browser subprocess cleanly (SIGTERM -> SIGKILL) |
-| `is_process_running(proc)` | `subprocess.Popen` | `bool` | Check if browser subprocess PID is actively running |
-| `connect_cdp(port, timeout_ms)` | `PortNumber \| int`, `int` | `AsyncContextManager[Page]` | Establish Playwright CDP connection context |
-| `open_session(profile, headless, ...)` | `str \| None`, `bool`, `str` | `AsyncContextManager[Page]` | High-level orchestrated browser lifecycle and CDP session |
+#### Business Logic
+- The capability executes its core dynamic remote debugging port allocation logic.
+- Inputs are validated before processing; invalid inputs raise the documented error type.
+- All external dependencies (browser, filesystem, network) are accessed through the shared contracts.
 
-## Integration Points
+#### Edge Cases
+- When the underlying resource is unavailable, the capability raises the documented error and logs a warning.
+- When an input exceeds its documented bound, the capability rejects it and raises `ConfigurationError` or the feature-specific error.
+- When a dependency times out, the capability propagates the timeout error to the caller.
 
-- **Internal**:
-  - `modules/shared`: Uses `taxonomy_common_vo` for domain Value Objects (`BrowserKind`, `PortNumber`, `ProfileName`), and `taxonomy_common_error` for exceptions.
-  - `modules/google`: Consumes `BrowserOrchestrator` / `BraveProcessManager` to execute authenticated page workflows.
-- **3rd Party**:
-  - Playwright (`playwright.async_api.chromium.connect_over_cdp`).
-  - Operating System process manager (`subprocess.Popen`, `signal`).
+#### Technical Specification
+| Aspect | Detail |
+|--------|--------|
+| **Input** | base_port: PortNumber |
+| **Output** | PortNumber |
+| **Protocol** | IBrowserDriverProtocol.select_free_port |
+| **Method** | select_free_port(base_port: PortNumber | None = None) -> PortNumber |
+| **Event** | Allocated remote debugging port |
+| **Error** | BraveBrowserError when the port range is exhausted |
 
-## Non-functional Requirements (Detailed)
+#### Test
+| Context | When Action | Then Observable Result |
+|---------|-------------|------------------------|
+| Capability is initialized | The caller invokes the primary method | The expected output type is returned and the domain event is logged |
+| An error condition is triggered | The caller invokes the method with invalid input | The documented error type is raised |
 
-- **Performance**:
-  - Binary resolution completes in `< 30ms`.
-  - Port scanning completes in `< 50ms`.
-  - Browser process reaches ready state in `< 3s` on warm cache.
-- **Reliability & Cleanup**:
-  - Guaranteed process and socket cleanup prevents leaked headless browser instances.
-  - Double termination mechanism (SIGTERM with 5s timeout followed by SIGKILL).
-- **Stealth**:
-  - Uses `--disable-blink-features=AutomationControlled` to minimize anti-bot fingerprinting.
+#### Metric
+| Target Metric | Value |
+|---------------|-------|
+| Success Rate | 99.9% |
+| p95 Latency | < 2s |
 
-## Test Scenarios / QA Checklist
+### FR-BROWSER-003: Subprocess Process Lifecycle Execution
 
-- [x] Resolves native, Snap, and Flatpak binaries correctly across Linux environments.
-- [x] Finds an available port starting from 9222 and constructs valid URL.
-- [x] Spawns browser subprocess with required flags and verifies PID liveness.
-- [x] Waits for `/json/version` readiness before returning.
-- [x] Connects Playwright over CDP and yields valid `Page` object.
-- [x] Terminates browser cleanly without leaving orphaned subprocesses.
+**Description:** This capability provides subprocess process lifecycle execution for the browser automation & cdp feature.
 
-## Assumptions & Constraints
+#### Business Logic
+- The capability executes its core subprocess process lifecycle execution logic.
+- Inputs are validated before processing; invalid inputs raise the documented error type.
+- All external dependencies (browser, filesystem, network) are accessed through the shared contracts.
 
-- Requires at least one Chromium-based browser installed (Brave, Chrome, Chromium, or Edge).
-- Playwright Python package must be installed in the runtime environment.
-- TCP loopback (`127.0.0.1`) must be available for socket binding.
+#### Edge Cases
+- When the underlying resource is unavailable, the capability raises the documented error and logs a warning.
+- When an input exceeds its documented bound, the capability rejects it and raises `ConfigurationError` or the feature-specific error.
+- When a dependency times out, the capability propagates the timeout error to the caller.
 
-## Glossary
+#### Technical Specification
+| Aspect | Detail |
+|--------|--------|
+| **Input** | binary, args, port, profile, headless |
+| **Output** | process handle |
+| **Protocol** | IBrowserDriverProtocol.execute_process / terminate_process / is_process_running |
+| **Method** | execute_process(binary, args, port, profile, headless) -> process handle |
+| **Event** | Browser process launched, Browser process terminated gracefully |
+| **Error** | BraveBrowserError on spawn failure or readiness timeout |
 
-- **CDP**: Chrome DevTools Protocol, the debugging interface used to inspect and automate Chromium browsers.
-- **Flatpak App ID**: Reverse-DNS identifier (e.g. `com.brave.Browser`) used to invoke sandboxed Flatpak applications.
-- **Readiness Polling**: Querying the `/json/version` HTTP endpoint to ensure the browser CDP service is operational.
+#### Test
+| Context | When Action | Then Observable Result |
+|---------|-------------|------------------------|
+| Capability is initialized | The caller invokes the primary method | The expected output type is returned and the domain event is logged |
+| An error condition is triggered | The caller invokes the method with invalid input | The documented error type is raised |
+
+#### Metric
+| Target Metric | Value |
+|---------------|-------|
+| Success Rate | 99.9% |
+| p95 Latency | < 2s |
+
+### FR-BROWSER-004: Playwright CDP Connection Management
+
+**Description:** This capability provides playwright cdp connection management for the browser automation & cdp feature.
+
+#### Business Logic
+- The capability executes its core playwright cdp connection management logic.
+- Inputs are validated before processing; invalid inputs raise the documented error type.
+- All external dependencies (browser, filesystem, network) are accessed through the shared contracts.
+
+#### Edge Cases
+- When the underlying resource is unavailable, the capability raises the documented error and logs a warning.
+- When an input exceeds its documented bound, the capability rejects it and raises `ConfigurationError` or the feature-specific error.
+- When a dependency times out, the capability propagates the timeout error to the caller.
+
+#### Technical Specification
+| Aspect | Detail |
+|--------|--------|
+| **Input** | port: PortNumber |
+| **Output** | async context manager yielding Page |
+| **Protocol** | IBrowserDriverProtocol.connect_cdp |
+| **Method** | connect_cdp(port: PortNumber) -> async context manager yielding Page |
+| **Event** | Browser CDP connection established |
+| **Error** | BraveBrowserError when the endpoint is unreachable |
+
+#### Test
+| Context | When Action | Then Observable Result |
+|---------|-------------|------------------------|
+| Capability is initialized | The caller invokes the primary method | The expected output type is returned and the domain event is logged |
+| An error condition is triggered | The caller invokes the method with invalid input | The documented error type is raised |
+
+#### Metric
+| Target Metric | Value |
+|---------------|-------|
+| Success Rate | 99.9% |
+| p95 Latency | < 2s |
+
+### FR-BROWSER-005: Composite Browser Driver Facade
+
+**Description:** The composite browser driver facade is the single entry point over the browser feature. It wires the resolver, port selector, process executor, and CDP connector behind one aggregate `execute` call, so callers can launch a fully connected Chromium/Brave debugging session and tear it down cleanly without touching the individual seams.
+
+#### Business Logic
+- The facade resolves the browser binary and prefix arguments for the target browser kind.
+- It allocates a free remote debugging port from the base port window.
+- It spawns the browser subprocess with the resolved binary and allocated port.
+- It opens the Playwright CDP connection against the spawned process.
+- It yields the live CDP `Page` handle to the caller.
+- It tears down the CDP connection and terminates the subprocess on scope exit.
+
+#### Edge Cases
+- When the browser binary is unresolvable, the facade raises `BraveBrowserError` and logs a warning.
+- When no free port is available in the base port window, the facade raises `BraveBrowserError` after the retry budget is exhausted.
+- When the CDP endpoint does not respond within the connection window, the facade raises `BraveBrowserError` and tears down the subprocess.
+
+#### Technical Specification
+| Aspect | Detail |
+|--------|--------|
+| **Input** | profile, headless |
+| **Output** | process handle / None / async context manager |
+| **Protocol** | IBrowserDriverProtocol |
+| **Method** | start(profile, headless) -> process handle; stop() -> None; connect() -> async context manager |
+| **Event** | Browser process launched, Browser process terminated |
+| **Error** | BraveBrowserError from underlying process and CDP capabilities |
+
+#### Test
+| Context | When Action | Then Observable Result |
+|---------|-------------|------------------------|
+| Capability is initialized | The caller invokes the primary method | The expected output type is returned and the domain event is logged |
+| An error condition is triggered | The caller invokes the method with invalid input | The documented error type is raised |
+
+#### Metric
+| Target Metric | Value |
+|---------------|-------|
+| Success Rate | 99.9% |
+| p95 Latency | < 2s |
+
+### FR-BROWSER-006: CDP Session Cookie Flushing
+
+**Description:** After a CDP session closes, the orchestrator holds the teardown for a bounded window so Chromium can flush injected session cookies into the profile's SQLite storage before the process is terminated.
+
+#### Business Logic
+- On CDP disconnect, the orchestrator waits a fixed flush window before terminating the browser process.
+- The wait is bounded so a hung process cannot stall teardown indefinitely.
+- After the window elapses, the process is force-terminated and the session is closed.
+
+#### Edge Cases
+- When the CDP endpoint is already disconnected, the orchestrator still applies the bounded flush window before termination.
+- When the browser process is unresponsive during teardown, the orchestrator force-kills it after the window and logs a warning.
+
+#### Technical Specification
+| Aspect | Detail |
+|--------|--------|
+| **Input** | closed CDP session |
+| **Output** | terminated browser process |
+| **Protocol** | IBrowserSessionFlushProtocol.flush_cookies |
+| **Method** | flush_cookies(proc: Any) -> None |
+| **Event** | Browser process terminated |
+| **Error** | BraveBrowserError when teardown fails |
+
+#### Test
+| Context | When Action | Then Observable Result |
+|---------|-------------|------------------------|
+| CDP session disconnects | The orchestrator exits the session context | The browser process is terminated after the bounded flush window |
+| The process is unresponsive | The orchestrator reaches the flush budget | The process is force-killed and a warning is logged |
+
+#### Metric
+| Target Metric | Value |
+|---------------|-------|
+| Teardown Success Rate | 99.9% |
+| p95 Teardown Latency | < 3s |
+
+### FR-BROWSER-007: Browser Kind Selection
+
+**Description:** The orchestrator accepts a browser kind and resolves the matching executable and prefix arguments so callers can drive Chromium-based browsers (Brave, Chrome, Chromium, Edge) through the same CDP session interface.
+
+#### Business Logic
+- The browser kind is validated against the known Chromium-based set before resolution.
+- The resolver returns the binary path and launcher prefix arguments for the selected kind.
+- Unknown kinds raise the documented error without spawning a process.
+
+#### Edge Cases
+- When the selected browser kind has no installed binary, the orchestrator raises `BraveBrowserError` and logs a warning.
+- When a custom binary path is supplied and missing, the orchestrator rejects it with the documented error.
+
+#### Technical Specification
+| Aspect | Detail |
+|--------|--------|
+| **Input** | browser_type: BrowserKind |
+| **Output** | tuple[str, list[str]] |
+| **Protocol** | IBrowserKindSelectorProtocol.select_browser_kind |
+| **Method** | select_browser_kind(browser_type: BrowserKind | str) -> BrowserKind |
+| **Event** | Browser executable resolved |
+| **Error** | BraveBrowserError when no executable or package is found |
+
+#### Test
+| Context | When Action | Then Observable Result |
+|---------|-------------|------------------------|
+| A known browser kind is selected | The caller invokes resolve_binary | The binary path and prefix arguments are returned |
+| No binary is installed for the kind | The caller invokes resolve_binary | The documented error type is raised |
+
+#### Metric
+| Target Metric | Value |
+|---------------|-------|
+| Success Rate | 99.9% |
+| p95 Latency | < 2s |
+
+## Public Interface
+
+| Aspect | Detail |
+|--------|--------|
+| Agent | BrowserAutomation&CDPOrchestrator |
+| Aggregate | IBrowserAutomation&CDPAggregate.execute |
+| Method | execute |
+| Request | BrowserAutomation&CDPRequest |
+| Response | BrowserAutomation&CDPResponse |
 
 ## Reference
 
-- PRD: [PRD.md](../PRD.md)
+| Artifact | Purpose | Link |
+|----------|---------|------|
+| PRD | Business goals, user stories, and scope | [PRD.md](../../PRD.md) |
+| Backlog | Task tracking for the browser automation & cdp feature | [BACKLOG.md](BACKLOG.md) |
+| Roadmap | Timeline, phasing, and dependencies | [ROADMAP.md](../../ROADMAP.md) |
+| Architecture | System boundaries, tech stack, and infra | [ARCHITECTURE.md](../../ARCHITECTURE.md) |

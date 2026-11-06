@@ -1,4 +1,5 @@
 """Google Login Automation Capability for Brave Profiles."""
+
 from __future__ import annotations
 
 import asyncio
@@ -10,49 +11,57 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final
 
 if TYPE_CHECKING:
+    from playwright.async_api import Error as PlaywrightError
     from playwright.async_api import Page
     from playwright.async_api import TimeoutError as PlaywrightTimeoutError
 else:
     try:
+        from playwright.async_api import Error as PlaywrightError
         from playwright.async_api import Page
         from playwright.async_api import TimeoutError as PlaywrightTimeoutError
     except ImportError:
         Page = object
+        PlaywrightError = Exception
         PlaywrightTimeoutError = Exception
 
-from modules.shared.src.contract_google_protocol import IGoogleLoginProtocol
-from modules.shared.src.taxonomy_common_error import ConfigurationError
+from modules.shared.src.google.contract_google_protocol import IGoogleLoginProtocol
+from modules.shared.src.taxonomy_common_error import (
+    BraveAutomationError,
+    ConfigurationError,
+)
 from modules.shared.src.utility_common_logger import logger
 from modules.shared.src.utility_common_totp import generate_totp
 from modules.shared.src.utility_profile_credential import validate_profile_name
-from modules.shared.src.utility_profile_discovery import (
-    brave_user_data_dir,
-    discover_profiles,
-    display_name_index,
-)
+from modules.shared.src.utility_profile_discovery import resolve_profile_dir
 
 GOOGLE_SIGNIN_URL: Final[str] = "https://accounts.google.com"
 
 
-def resolve_profile_dir(profile_name: str, user_data_dir: Path | None = None) -> str:
-    """Map a profile name to its actual Chromium profile directory name."""
-    base = Path(user_data_dir) if user_data_dir else brave_user_data_dir()
-    info_cache = discover_profiles(base)
+# ─── Block 1: Class Definition & Constructor ──────────────
+class GoogleLoginAutomation(IGoogleLoginProtocol):
+    """Capability implementing Google login automation."""
 
-    if profile_name in info_cache:
-        return profile_name
+    def __init__(self) -> None:
+        pass
 
-    lowered = profile_name.lower()
-    for dir_name in info_cache:
-        if dir_name.lower() == lowered:
-            return dir_name
+    # ─── Block 2: Public Contract (domain protocol ONLY) ──
+    async def login_google(
+        self,
+        page: Any,
+        creds: Mapping[str, str],
+        timeout_ms: int = 30000,
+    ) -> dict[str, Any]:
+        return await login_google(page=page, creds=creds, timeout_ms=timeout_ms)
 
-    d_index = display_name_index(info_cache)
-    if lowered in d_index:
-        return d_index[lowered]
+    def load_profiles_from_csv(
+        self,
+        csv_path: Path | str,
+    ) -> list[dict[str, str]]:
+        return load_profiles_from_csv(csv_path)
 
-    return profile_name
-
+    # ─── Block 3: Dunder Methods, Factories & Helpers ─────
+    def __repr__(self) -> str:
+        return "GoogleLoginAutomation()"
 
 
 def load_profiles_from_csv(csv_path: Path | str) -> list[dict[str, str]]:
@@ -68,7 +77,11 @@ def load_profiles_from_csv(csv_path: Path | str) -> list[dict[str, str]]:
             raise ConfigurationError(f"Empty or headerless CSV file: {path}")
 
         field_map = {name.strip().lower(): name for name in reader.fieldnames if name}
-        if "profile" not in field_map or "username" not in field_map or "password" not in field_map:
+        if (
+            "profile" not in field_map
+            or "username" not in field_map
+            or "password" not in field_map
+        ):
             raise ConfigurationError(
                 f"CSV must contain 'profile', 'username', and 'password' columns: {path}"
             )
@@ -127,19 +140,30 @@ async def login_google(
 
     logger.info("Starting Google login automation", username=username)
 
-    await page.goto(GOOGLE_SIGNIN_URL, wait_until="domcontentloaded", timeout=timeout_ms)
+    await page.goto(
+        GOOGLE_SIGNIN_URL, wait_until="domcontentloaded", timeout=timeout_ms
+    )
     await page.wait_for_timeout(2000)
 
     current_url = page.url
-    if "myaccount.google.com" in current_url or "google.com/search" in current_url:
+    if "myaccount.google.com" in current_url:
         logger.info("Already authenticated to Google", username=username)
         return {
             "status": "already_logged_in",
             "message": "Account is already logged in.",
         }
 
-    signed_in_selector = "a[href*='SignOutOptions'], a[aria-label*='Google Account'], img.gb_k"
-    if await page.query_selector(signed_in_selector):
+    email_selector = "input[type='email'], #identifierId, input[name='identifier']"
+    email_input_probe = await page.query_selector(email_selector)
+
+    signed_in_selector = (
+        "a[href*='SignOutOptions'], "
+        "a[aria-label*='Google Account: '], "
+        "a[aria-label*='Akun Google: '], "
+        "a[aria-label*='Google Account ('], "
+        "a[aria-label*='Akun Google (']"
+    )
+    if not email_input_probe and await page.query_selector(signed_in_selector):
         logger.info("Detected active Google session", username=username)
         return {
             "status": "already_logged_in",
@@ -184,37 +208,73 @@ async def login_google(
 
         await page.wait_for_timeout(2500)
 
-    error_el = await page.query_selector("div[aria-live='assertive'], div.o6cuAn")
-    if error_el:
-        err_text = (await error_el.text_content() or "").strip()
-        if err_text:
-            logger.warning("Google account error detected", error=err_text, username=username)
-            return {
-                "status": "failed",
-                "message": f"Account error: {err_text}",
-            }
-
-    password_selector = "input[type='password'], input[name='Passwd'], input[name='password']"
+    password_selector = (  # nosec B105
+        "input[type='password'], input[name='Passwd'], input[name='password']"
+    )
     try:
-        pass_input = await page.wait_for_selector(password_selector, timeout=12000)
+        pass_input = await page.wait_for_selector(password_selector, timeout=8000)
     except PlaywrightTimeoutError:
         pass_input = None
 
+    if not pass_input:
+        # No password field means Google presented a verification challenge or
+        # error instead of the password prompt. Wait for it to clear.
+        logger.info(
+            "Password input not immediately visible; waiting up to 45s for CAPTCHA or prompt resolution...",
+            username=username,
+        )
+        error_el = await page.query_selector(
+            "div[aria-live='assertive'], div.o6cuAn"
+        )
+        if error_el:
+            err_text = (await error_el.text_content() or "").strip()
+            if err_text:
+                logger.warning(
+                    "Google account error detected", error=err_text, username=username
+                )
+                logger.info(
+                    ">>> Menunggu 60 detik untuk selesaikan CAPTCHA/verifikasi di layar. <<<"
+                )
+                for _ in range(30):
+                    await page.wait_for_timeout(2000)
+                    new_error = await page.query_selector(
+                        "div[aria-live='assertive'], div.o6cuAn"
+                    )
+                    new_text = (
+                        (await new_error.text_content() or "").strip()
+                        if new_error
+                        else ""
+                    )
+                    if not new_text or new_text != err_text:
+                        logger.info("CAPTCHA/verifikasi selesai, melanjutkan login...")
+                        break
+
+        for _ in range(22):
+            await page.wait_for_timeout(2000)
+            pass_input = await page.query_selector(password_selector)
+            if pass_input:
+                break
+
     if pass_input:
         logger.info("Filling Google password", username=username)
-        await pass_input.fill("")
-        await pass_input.type(password, delay=30)
-        await page.wait_for_timeout(500)
+        # Re-query for a fresh, attached handle: Google may re-render the
+        # password field after a CAPTCHA/verification wait, detaching the
+        # previously queried element handle from the DOM.
+        fresh_pass = await page.wait_for_selector(password_selector, timeout=8000)
+        if fresh_pass:
+            await fresh_pass.fill("")
+            await fresh_pass.type(password, delay=30)
+            await page.wait_for_timeout(500)
 
-        next_button = await page.query_selector(
-            "#passwordNext button, button#passwordNext, button:has-text('Next'), button:has-text('Berikutnya')"
-        )
-        if next_button:
-            await next_button.click()
-        else:
-            await pass_input.press("Enter")
+            next_button = await page.query_selector(
+                "#passwordNext button, button#passwordNext, button:has-text('Next'), button:has-text('Berikutnya')"
+            )
+            if next_button:
+                await next_button.click()
+            else:
+                await fresh_pass.press("Enter")
 
-        await page.wait_for_timeout(4000)
+            await page.wait_for_timeout(4000)
     else:
         content = await page.content()
         if any(
@@ -224,8 +284,14 @@ async def login_google(
                 "Verifikasi 2 Langkah",
                 "Verify it's you",
                 "Konfirmasi bahwa ini memang Anda",
+                "This browser or app may not be secure",
+                "Couldn't sign you in",
             )
         ):
+            logger.info(
+                ">>> Browser tetap terbuka. Silakan selesaikan CAPTCHA/verifikasi di layar. <<<"
+            )
+            await page.wait_for_timeout(120000)
             return {
                 "status": "challenge_required",
                 "message": "Security verification challenge required before password.",
@@ -244,7 +310,7 @@ async def login_google(
 
         try:
             body_text = await page.inner_text("body")
-        except Exception:
+        except (PlaywrightError, PlaywrightTimeoutError, RuntimeError, AttributeError):
             body_text = ""
 
         if "Wrong password" in body_text or "Sandi salah" in body_text:
@@ -254,7 +320,7 @@ async def login_google(
                 "message": "Incorrect password.",
             }
 
-        if any(
+        is_challenge_or_error = any(
             phrase in body_text
             for phrase in (
                 "2-Step Verification",
@@ -268,10 +334,28 @@ async def login_google(
                 "Verify it's you",
                 "Konfirmasi bahwa ini memang Anda",
             )
-        ):
+        )
+
+        # Optional post-login pages (e.g. home address / phone number) are skippable:
+        # they keep the URL on accounts.google.com without any error or challenge
+        # phrase. Treat them as logged-in rather than stuck or failed.
+        if "accounts.google.com" in curr_url and not is_challenge_or_error:
+            logger.info(
+                "Google login successful (optional post-login page skipped)",
+                username=username,
+            )
+            return {
+                "status": "success",
+                "message": "Successfully authenticated to Google Account.",
+            }
+
+        if is_challenge_or_error:
             totp_secret = creds.get("totp_secret")
             if totp_secret:
-                logger.info("2FA detected; attempting RFC 6238 TOTP automation", username=username)
+                logger.info(
+                    "2FA detected; attempting RFC 6238 TOTP automation",
+                    username=username,
+                )
                 totp_selector = (
                     "input[name='totpPin'], #totpPin, input[type='tel'], "
                     "input[name='idvPin'], input[id='idvPin'], input[name='Pin']"
@@ -305,13 +389,37 @@ async def login_google(
 
                     await page.wait_for_timeout(4000)
                     if "myaccount.google.com" in page.url or (
-                        "accounts.google.com" not in page.url and "google.com" in page.url
+                        "accounts.google.com" not in page.url
+                        and "google.com" in page.url
                     ):
-                        logger.info("Google 2FA authentication succeeded via TOTP", username=username)
+                        logger.info(
+                            "Google 2FA authentication succeeded via TOTP",
+                            username=username,
+                        )
                         return {
                             "status": "success",
                             "message": "Successfully authenticated to Google Account using 2FA/TOTP.",
                         }
+
+            # Allow user time to tap Yes on phone or resolve interactive prompt
+            logger.info(
+                "Phone prompt / 2FA challenge active. Waiting up to 45s for phone approval or challenge completion...",
+                username=username,
+            )
+            for _ in range(22):
+                await page.wait_for_timeout(2000)
+                curr_url = page.url
+                if "myaccount.google.com" in curr_url or (
+                    "accounts.google.com" not in curr_url and "google.com" in curr_url
+                ):
+                    logger.info(
+                        "Google 2FA / challenge approved successfully",
+                        username=username,
+                    )
+                    return {
+                        "status": "success",
+                        "message": "Successfully authenticated to Google Account after verification.",
+                    }
 
             logger.warning("2FA or security challenge required", username=username)
             return {
@@ -322,40 +430,15 @@ async def login_google(
         await page.wait_for_timeout(1500)
 
     if "myaccount.google.com" in page.url:
-        return {"status": "success", "message": "Successfully authenticated to Google Account."}
+        return {
+            "status": "success",
+            "message": "Successfully authenticated to Google Account.",
+        }
 
     return {
-        "status": "challenge_required" if "challenge" in page.url else "unknown",
+        "status": "challenge_required" if "challenge" in page.url else "failed",
         "message": f"Login navigation ended at URL: {page.url}",
     }
-
-
-# ─── Block 1: Class Definition & Constructor ──────────────
-class GoogleLoginAutomation(IGoogleLoginProtocol):
-    """Capability implementing Google login automation."""
-
-    def __init__(self) -> None:
-        pass
-
-    # ─── Block 2: Public Contract (domain protocol ONLY) ──
-    async def login_google(
-        self,
-        page: Any,
-        creds: Mapping[str, str],
-        timeout_ms: int = 30000,
-    ) -> dict[str, Any]:
-        return await login_google(page=page, creds=creds, timeout_ms=timeout_ms)
-
-    def load_profiles_from_csv(
-        self,
-        csv_path: Path | str,
-    ) -> list[dict[str, str]]:
-        return load_profiles_from_csv(csv_path)
-
-    # ─── Block 3: Dunder Methods, Factories & Helpers ─────
-    def __repr__(self) -> str:
-        return "GoogleLoginAutomation()"
-
 
 
 async def login_profile_async(
@@ -371,17 +454,25 @@ async def login_profile_async(
 ) -> dict[str, Any]:
     """Launch Brave for a single profile, execute Google sign-in, and close cleanly."""
     prof_dir = resolve_profile_dir(profile_name, user_data_dir=user_data_dir)
-    logger.info("Connecting to Brave for profile login", profile=profile_name, profile_dir=prof_dir)
+    logger.info(
+        "Connecting to Brave for profile login",
+        profile=profile_name,
+        profile_dir=prof_dir,
+    )
 
     browser_mod = importlib.import_module("modules.browser")
-    session_mod = importlib.import_module("modules.google.src.capabilities_google_session")
+    session_mod = importlib.import_module(
+        "modules.google.src.capabilities_google_session"
+    )
 
     bpm = browser_mod.BraveProcessManager(port=0)
     try:
         bpm.start(profile=prof_dir, headless=headless)
         async with bpm.connect() as page:
             if persist_session:
-                await session_mod.load_session_cookies(page, profile_name, session_dir=session_dir)
+                await session_mod.load_session_cookies(
+                    page, profile_name, session_dir=session_dir
+                )
 
             creds_map: dict[str, str] = {"username": username, "password": password}
             if totp_secret:
@@ -396,12 +487,29 @@ async def login_profile_async(
             result["dir_name"] = prof_dir
             result["username"] = username
 
-            if persist_session and result.get("status") in ("success", "already_logged_in"):
-                await session_mod.save_session_cookies(page, profile_name, session_dir=session_dir)
+            if persist_session and result.get("status") in (
+                "success",
+                "already_logged_in",
+            ):
+                await session_mod.save_session_cookies(
+                    page, profile_name, session_dir=session_dir
+                )
 
             return result
-    except Exception as exc:
-        logger.error("Error during profile Google login", profile=profile_name, error=str(exc))
+    except (
+        BraveAutomationError,
+        PlaywrightError,
+        PlaywrightTimeoutError,
+        OSError,
+        RuntimeError,
+        TimeoutError,
+        KeyError,
+        ValueError,
+        TypeError,
+    ) as exc:
+        logger.error(
+            "Error during profile Google login", profile=profile_name, error=str(exc)
+        )
         return {
             "profile": profile_name,
             "dir_name": prof_dir,
@@ -425,19 +533,26 @@ def login_profile(
     persist_session: bool = True,
 ) -> dict[str, Any]:
     """Synchronous entry point for single profile Google login."""
-    return asyncio.run(
-        login_profile_async(
-            profile_name=profile_name,
-            username=username,
-            password=password,
-            headless=headless,
-            timeout_ms=timeout_ms,
-            user_data_dir=user_data_dir,
-            totp_secret=totp_secret,
-            session_dir=session_dir,
-            persist_session=persist_session,
-        )
+    coro = login_profile_async(
+        profile_name=profile_name,
+        username=username,
+        password=password,
+        headless=headless,
+        timeout_ms=timeout_ms,
+        user_data_dir=user_data_dir,
+        totp_secret=totp_secret,
+        session_dir=session_dir,
+        persist_session=persist_session,
     )
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        return asyncio.run(coro)
+
+    import concurrent.futures
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+        return pool.submit(asyncio.run, coro).result()
 
 
 def login_all_profiles_from_csv(
@@ -471,6 +586,12 @@ def login_all_profiles_from_csv(
         pwd = p["password"]
         totp = p.get("totp_secret")
 
+        logger.info(
+            "Processing profile",
+            progress=f"[{idx}/{total}]",
+            profile=prof,
+            username=user,
+        )
         outcome = login_profile(
             profile_name=prof,
             username=user,
@@ -486,7 +607,13 @@ def login_all_profiles_from_csv(
 
         status = outcome.get("status", "unknown")
         msg = outcome.get("message", "")
-        logger.info("Result for profile", profile=prof, status=status, message=msg)
+        logger.info(
+            "Result for profile",
+            progress=f"[{idx}/{total}]",
+            profile=prof,
+            status=status,
+            message=msg,
+        )
 
         if idx < total and delay_between > 0:
             time.sleep(delay_between)

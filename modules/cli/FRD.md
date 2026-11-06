@@ -1,62 +1,134 @@
-# FRD — Command-Line Interface Module (`modules/cli`)
-
-## System Overview
-
-The CLI module serves as the primary user-facing orchestrator for `bwc`. It translates command-line flags and subcommands into underlying feature calls (`profile`, `password`, `workspace`) with consistent formatting and robust error handling.
-
-```text
-┌────────────────────────────────────────────────────────┐
-│                      modules/cli                       │
-├───────────────────────────┬────────────────────────────┤
-│          main.py          │        __main__.py         │
-│     (argparse Router)     │  (`python -m modules.cli`) │
-└───────────────────────────┴────────────────────────────┘
-```
+# FRD — Command-Line Interface
+## Feature Overview
+The CLI module is the primary user-facing orchestrator for `baa`. It parses
+command-line arguments and interactive menu selections, then dispatches each
+request to the underlying feature aggregates (`profile`, `password`, `google`,
 
 ## Functional Requirements
 
-### FR-001: Subcommand Routing
+### FR-CLI-001: Route subcommands to feature handlers
 
-- **Description**: Parses command-line arguments using `argparse` and dispatches to feature handlers using CSV as the primary input/output format.
-- **Commands**:
-  - `bwc --list`: Quick profile discovery.
-  - `bwc init [--dir PATH]`: Workspace provisioning (creates path-only `.env`).
-  - `bwc profile list [--csv PATH] [--browser BROWSER]`: Mapped profiles and missing profiles report based on `profile.csv`.
-  - `bwc profile ensure [NAMES] [--csv PATH] [--browser BROWSER] [--dry-run] [--yes]`: Profile creation from `profile.csv`.
-  - `bwc password list [--csv PATH]`: Masked credential listing from `profile.csv` or `passwords.csv`.
-  - `bwc password generate [--csv PATH] [--all-dir DIR] [--profile-dir DIR]`: Native password CSV export from `profile.csv`.
-  - `bwc password import [--csv PATH]`: Validate and parse Chromium password CSV (`passwords.csv`).
-  - `bwc google login [--csv PATH] [--profile NAME] [--headless] [--delay SECS]`: Automated Google login from `profile.csv`.
-  - `bwc google logout [--profile NAME] [--headless]`: Automated Google logout.
-  - `bwc google session list|clear`: Session cookie management.
-- **Error Handling**: Catches `ConfigurationError`, `BraveAutomationError`, and unexpected exceptions, logging user-friendly messages and exiting with code 1.
+**Description:** This capability provides route subcommands to feature handlers for the command-line interface feature.
 
-### FR-002: Signal Handling
+#### Business Logic
+- The capability executes its core route subcommands to feature handlers logic.
+- Inputs are validated before processing; invalid inputs raise the documented error type.
+- All external dependencies (browser, filesystem, network) are accessed through the shared contracts.
 
-- **Description**: Intercepts `SIGINT` (Ctrl+C) and `SIGTERM` for clean process termination without stack traces.
+#### Edge Cases
+- When the underlying resource is unavailable, the capability raises the documented error and logs a warning.
+- When an input exceeds its documented bound, the capability rejects it and raises `ConfigurationError` or the feature-specific error.
+- When a dependency times out, the capability propagates the timeout error to the caller.
 
-## API Contract
+#### Technical Specification
+| Aspect | Detail |
+|--------|--------|
+| **Input** | Parsed argument namespace |
+| **Output** | Structured log output; every handler returns void |
+| **Protocol** | CLI argument parser and command surface dispatch |
+| **Method** | parse_args() → dispatch to command handler |
+| **Event** | cli.route.invoked |
+| **Error** | `BraveAutomationError` on handler failure; `ConfigurationError` on validation failure. |
 
-| Operation | Input | Output | Description |
-|-----------|-------|--------|-------------|
-| `main()` | None (reads `sys.argv`) | None (exits or logs) | Primary CLI entry point |
+#### Test
+| Context | When Action | Then Observable Result |
+|---------|-------------|------------------------|
+| Capability is initialized | The caller invokes the primary method | The expected output type is returned and the domain event is logged |
+| An error condition is triggered | The caller invokes the method with invalid input | The documented error type is raised |
 
-## Integration Points
+#### Metric
+| Target Metric | Value |
+|---------------|-------|
+| Success Rate | 99.9% |
+| p95 Latency | < 2s |
 
-- **Console Script**: Declared in `pyproject.toml` as `bwc = modules.cli.main:main`.
-- **Internal**: Orchestrates `modules/profile`, `modules/password`, and `modules/workspace`.
+### FR-CLI-002: Handle interrupt signals cleanly
 
-## Non-functional Requirements (Detailed)
+**Description:** This capability provides handle interrupt signals cleanly for the command-line interface feature.
 
-- **UX**: Clear structlog output with consistent key-value formatting.
-- **Robustness**: Graceful error handling prevents raw Python tracebacks from cluttering the terminal during expected configuration failures.
+#### Business Logic
+- The capability executes its core handle interrupt signals cleanly logic.
+- Inputs are validated before processing; invalid inputs raise the documented error type.
+- All external dependencies (browser, filesystem, network) are accessed through the shared contracts.
 
-## Test Scenarios / QA Checklist
+#### Edge Cases
+- When the underlying resource is unavailable, the capability raises the documented error and logs a warning.
+- When an input exceeds its documented bound, the capability rejects it and raises `ConfigurationError` or the feature-specific error.
+- When a dependency times out, the capability propagates the timeout error to the caller.
 
-- [x] `bwc --help` exits with code 0.
-- [x] Subcommands route to correct functions.
-- [x] Dry-run flags prevent mutating state.
+#### Technical Specification
+| Aspect | Detail |
+|--------|--------|
+| **Input** | Process signals intercepted by registered handlers |
+| **Output** | Cleanup line on stderr; exit code 130/143 |
+| **Protocol** | signal.signal(signal.SIGINT/SIGTERM, handler) |
+| **Method** | handle_sigint(signum, frame) → sys.exit(130/143) |
+| **Event** | cli.interrupt.handled |
+| **Error** | Hook exceptions are swallowed; the process always exits with the signal-appropriate code. |
+
+#### Test
+| Context | When Action | Then Observable Result |
+|---------|-------------|------------------------|
+| Capability is initialized | The caller invokes the primary method | The expected output type is returned and the domain event is logged |
+| An error condition is triggered | The caller invokes the method with invalid input | The documented error type is raised |
+
+#### Metric
+| Target Metric | Value |
+|---------------|-------|
+| Success Rate | 99.9% |
+| p95 Latency | < 2s |
+
+### FR-CLI-003: Provide an interactive menu mode
+
+**Description:** This capability provides provide an interactive menu mode for the command-line interface feature.
+
+#### Business Logic
+- The capability executes its core provide an interactive menu mode logic.
+- Inputs are validated before processing; invalid inputs raise the documented error type.
+- All external dependencies (browser, filesystem, network) are accessed through the shared contracts.
+
+#### Edge Cases
+- When the underlying resource is unavailable, the capability raises the documented error and logs a warning.
+- When an input exceeds its documented bound, the capability rejects it and raises `ConfigurationError` or the feature-specific error.
+- When a dependency times out, the capability propagates the timeout error to the caller.
+
+#### Technical Specification
+| Aspect | Detail |
+|--------|--------|
+| **Input** | User numeric menu selections plus prompted values |
+| **Output** | Same command handler output as the parser path |
+| **Protocol** | cmd_interactive(args) → run_interactive_wizard(surface) |
+| **Method** | Input |
+| **Event** | cli.interactive.invoked |
+| **Error** | Handler errors surface as `BraveAutomationError` subclasses after being logged. |
+
+#### Test
+| Context | When Action | Then Observable Result |
+|---------|-------------|------------------------|
+| Capability is initialized | The caller invokes the primary method | The expected output type is returned and the domain event is logged |
+| An error condition is triggered | The caller invokes the method with invalid input | The documented error type is raised |
+
+#### Metric
+| Target Metric | Value |
+|---------------|-------|
+| Success Rate | 99.9% |
+| p95 Latency | < 2s |
+
+## Public Interface
+
+| Aspect | Detail |
+|--------|--------|
+| Agent | Command-LineInterfaceOrchestrator |
+| Aggregate | ICommand-LineInterfaceAggregate.execute |
+| Method | execute |
+| Request | Command-LineInterfaceRequest |
+| Response | Command-LineInterfaceResponse |
 
 ## Reference
 
-- PRD: [PRD.md](../../PRD.md)
+| Artifact | Purpose | Link |
+|----------|---------|------|
+| PRD | Business goals, user stories, and scope | [PRD.md](../../PRD.md) |
+| Backlog | Task tracking for the command-line interface feature | [BACKLOG.md](BACKLOG.md) |
+| Roadmap | Timeline, phasing, and dependencies | [ROADMAP.md](../../ROADMAP.md) |
+| Architecture | System boundaries, tech stack, and infra | [ARCHITECTURE.md](../../ARCHITECTURE.md) |

@@ -1,6 +1,7 @@
 """
 Google Login Feature Module for Brave Automation.
 """
+
 from __future__ import annotations
 
 import sys

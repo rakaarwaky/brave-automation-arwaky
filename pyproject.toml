@@ -3,24 +3,25 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "brave-automation"
-version = "0.2.0"
-description = "Brave Profile Provisioning & Native Password Manager Automation"
+name = "brave-automation-arwaky"
+version = "0.3.0"
+description = "Brave Profile Provisioning & Native Password Manager Automation (baa)"
 requires-python = ">=3.10"
 dependencies = [
-    "python-dotenv>=1.0.0",
     "structlog>=26.1.0",
     "pydantic>=2.0.0",
+    "playwright>=1.40.0",
+    "cryptography>=3.0",
 ]
 
 [project.optional-dependencies]
 dev = [
-    "pytest>=8.0.0",
+    "pytest>=9.1.1",
 ]
 
 [project.scripts]
-bwc = "modules.cli:main"
-brave-automation = "modules.cli:main"
+baa = "modules.root_baa_entry:main"
+brave-automation-arwaky = "modules.root_baa_entry:main"
 
 [tool.setuptools.packages.find]
 where = ["."]
@@ -28,6 +29,18 @@ include = ["modules*"]
 
 [tool.mypy]
 python_version = "3.10"
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
+pythonpath = ["."]
 testpaths = ["tests"]
+python_files = [
+    "test_*.py",
+    "*_test.py",
+    "contract_*.py",
+    "unit_*.py",
+    "integration_*.py",
+    "smoke_*.py",
+    "e2e_*.py",
+    "acceptance_*.py",
+]

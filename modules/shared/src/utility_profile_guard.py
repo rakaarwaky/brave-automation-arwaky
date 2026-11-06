@@ -2,12 +2,18 @@
 
 Stateless standalone functions only.
 """
+
 from __future__ import annotations
 
 import errno
 import os
 import socket
 from pathlib import Path
+
+from modules.shared.src.taxonomy_common_constant import (
+    BRAVE_DEFAULT_USER_DATA_DIR_CANDIDATES,
+    BRAVE_USER_DATA_DIR_ENV,
+)
 
 
 def socket_live(path: Path) -> bool | None:
@@ -21,7 +27,13 @@ def socket_live(path: Path) -> bool | None:
         return False
     except ConnectionRefusedError:
         return False
-    except (TimeoutError, BlockingIOError, InterruptedError, PermissionError, OSError) as exc:
+    except (
+        TimeoutError,
+        BlockingIOError,
+        InterruptedError,
+        PermissionError,
+        OSError,
+    ) as exc:
         if getattr(exc, "errno", None) == errno.ENOENT:
             return False
         if getattr(exc, "errno", None) == errno.ECONNREFUSED:
@@ -48,15 +60,21 @@ def pid_alive(pid_text: str) -> bool | None:
     return True
 
 
+def _default_brave_user_data_dir() -> Path:
+    override = os.environ.get(BRAVE_USER_DATA_DIR_ENV, "").strip()
+    if override:
+        return Path(override).expanduser()
+    for candidate in BRAVE_DEFAULT_USER_DATA_DIR_CANDIDATES:
+        p = Path(candidate).expanduser()
+        if (p / "Local State").exists():
+            return p
+    return Path(BRAVE_DEFAULT_USER_DATA_DIR_CANDIDATES[0]).expanduser()
+
+
 def brave_is_running(user_data_dir: Path | str | None = None) -> bool | None:
     """Return True if any browser process is currently holding user_data_dir."""
     if user_data_dir is None:
-        raw_env = os.environ.get("BWC_BRAVE_USER_DATA_DIR", "").strip()
-        if raw_env:
-            target_dir = Path(raw_env).expanduser()
-        else:
-            config_root = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
-            target_dir = config_root / "BraveSoftware" / "Brave-Browser"
+        target_dir = _default_brave_user_data_dir()
     else:
         target_dir = Path(user_data_dir)
 
@@ -96,3 +114,33 @@ def brave_is_running(user_data_dir: Path | str | None = None) -> bool | None:
         return pid_state
 
     return None
+
+
+def close_running_brave() -> bool:
+    """Terminate any active Brave browser instances across Native, Snap, and Flatpak."""
+    import shutil
+    import subprocess  # nosec B404
+    import time
+
+    if shutil.which("flatpak"):
+        subprocess.run(  # nosec
+            ["flatpak", "kill", "com.brave.Browser"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=False,
+        )
+
+    subprocess.run(  # nosec
+        ["pkill", "-f", "/app/brave/brave"],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        check=False,
+    )
+    subprocess.run(  # nosec
+        ["pkill", "-f", "brave-browser"],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        check=False,
+    )
+    time.sleep(0.5)
+    return True

@@ -2,56 +2,63 @@
 
 Coordinates user-facing commands by delegating to domain aggregate contracts.
 """
+
 from __future__ import annotations
 
 import argparse
+import contextlib
 import importlib
+import os
 import signal
 import sys
 import traceback
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from dotenv import load_dotenv
-
-from modules.shared.src.contract_google_aggregate import IGoogleAggregate
-from modules.shared.src.contract_password_aggregate import IPasswordAggregate
-from modules.shared.src.contract_profile_aggregate import IProfileAggregate
-from modules.shared.src.contract_workspace_aggregate import IWorkspaceAggregate
-from modules.shared.src.taxonomy_common_constant import (
-    DEFAULT_CONFIG,
-    SUPPORTED_BROWSERS,
-)
+from modules.cli.src.surface_cli_controller import run_interactive_wizard
+from modules.cli.src.surface_cli_router import build_cli_parser
+from modules.shared.src.google.contract_google_aggregate import IGoogleAggregate
+from modules.shared.src.password.contract_password_aggregate import IPasswordAggregate
+from modules.shared.src.profile.contract_profile_aggregate import IProfileAggregate
 from modules.shared.src.taxonomy_common_error import (
     BraveAutomationError,
     ConfigurationError,
 )
-from modules.shared.src.taxonomy_common_vo import ProfileName
+from modules.shared.src.taxonomy_common_vo import (
+    GoogleRequest,
+    PasswordRequest,
+    ProfileName,
+    ProfileRequest,
+)
 from modules.shared.src.utility_common_logger import logger
 from modules.shared.src.utility_profile_credential import (
     load_profile_credentials_from_csv,
-    parse_profile_credentials,
-    validate_profile_name,
 )
 from modules.shared.src.utility_profile_discovery import (
     browser_user_data_dir,
     discover_profiles,
     get_existing_brave_profiles,
 )
+from modules.shared.src.workspace.contract_workspace_aggregate import (
+    IWorkspaceAggregate,
+)
 
-if (DEFAULT_CONFIG / ".env").exists():
-    load_dotenv(DEFAULT_CONFIG / ".env")
-load_dotenv()
+_shutdown_hooks: list[Callable[[], None]] = []
+
+
+def register_shutdown_hook(cb: Callable[[], None]) -> None:
+    """Register a teardown callback executed on SIGINT/SIGTERM before exit."""
+    _shutdown_hooks.append(cb)
 
 
 def handle_sigint(signum: Any, frame: Any) -> None:
     """Gracefully handle OS interrupt signals."""
-    logger.warning("Interrupt received. Exiting...")
-    sys.exit(1)
-
-
-signal.signal(signal.SIGINT, handle_sigint)
-signal.signal(signal.SIGTERM, handle_sigint)
+    print("\nInterrupted. Cleaning up managed resources...", file=sys.stderr)
+    for cb in reversed(_shutdown_hooks):
+        with contextlib.suppress(Exception):
+            cb()
+    sys.exit(130 if signum == signal.SIGINT else 143)
 
 
 class CliCommandSurface:
@@ -86,59 +93,155 @@ class CliCommandSurface:
         base = browser_user_data_dir(browser)
         logger.info(f"{browser.title()} user data directory", path=str(base))
         info = discover_profiles(base)
-        for folder in sorted(info):
-            display = info[folder].get("name", folder)
-            logger.info("Mapping", folder=folder, display_name=display)
+        folder_by_name = {
+            str(attrs.get("name", "")).strip().lower(): folder
+            for folder, attrs in info.items()
+        }
+        folder_by_key = {f.lower(): f for f in info}
 
-        csv_path = getattr(args, "csv", "profile.csv")
+        csv_path = getattr(args, "csv", None)
         csv_file = Path(csv_path).expanduser() if csv_path else Path("profile.csv")
+        wanted: dict[str, Any] = {}
         if csv_file.is_file():
             wanted = load_profile_credentials_from_csv(csv_file)
-        else:
-            wanted = parse_profile_credentials()
 
-        if not wanted:
-            logger.info("No profile variables defined in CSV or environment.")
-            return
+        rows: list[dict[str, str]] = []
+        seen_names: set[str] = set()
 
-        known = {f.lower() for f in info} | {
-            str(a.get("name", "")).strip().lower() for a in info.values()
-        }
-        missing = [name for name in wanted if validate_profile_name(name).lower() not in known]
+        for folder in sorted(info):
+            display = str(info[folder].get("name", folder))
+            state = "disk"
+            if wanted and (
+                display.lower() in folder_by_name
+                or folder.lower() in {n.lower() for n in wanted}
+            ):
+                state = "configured"
+                seen_names.add(display.lower())
+                seen_names.add(folder.lower())
+            rows.append(
+                {"name": display, "folder": folder, "state": state}
+            )
+
         for name in wanted:
-            hit = name if name.lower() in {f.lower() for f in info} else next(
-                (f for f, a in info.items() if str(a.get("name", "")).strip().lower() == name.lower()),
+            key = name.lower()
+            if key in seen_names:
+                continue
+            hit = name if key in folder_by_key else next(
+                (
+                    f
+                    for f, a in info.items()
+                    if str(a.get("name", "")).strip().lower() == key
+                ),
                 "MISSING",
             )
-            logger.info("Configured profile", name=name, brave_profile=hit)
+            if hit == "MISSING":
+                state = "missing"
+            elif wanted.get(name):
+                state = "configured"
+            else:
+                state = "disk"
+            rows.append({"name": name, "folder": hit, "state": state})
+
+        header = f"{'name':<12} {'folder':<10} state"
+        logger.info(f"{browser.title()} profiles")
+        logger.info(header.rstrip())
+        for row in rows:
+            logger.info(
+                f"{row['name']:<12} {row['folder']:<10} {row['state']}"
+            )
+
+        missing = [r for r in rows if r["state"] == "missing"]
         if missing:
-            logger.warning(f"{len(missing)} profile(s) not created yet: {', '.join(missing)}")
-            logger.info(f"Run: bwc profile ensure --csv {csv_file}")
+            logger.warning(
+                f"{len(missing)} profile(s) not created yet: "
+                f"{', '.join(r['name'] for r in missing)}"
+            )
+            logger.info(f"Run: baa profile ensure --csv {csv_path or 'profile.csv'}")
 
     def cmd_profile_ensure(self, args: argparse.Namespace) -> None:
         """Create any Brave profile that profile.csv lacks."""
         browser = getattr(args, "browser", "brave")
         base = browser_user_data_dir(browser)
         names = list(args.names) if args.names else None
-        csv_path = getattr(args, "csv", "profile.csv")
+        csv_path = getattr(args, "csv", None)
         if names is None:
             csv_file = Path(csv_path).expanduser() if csv_path else Path("profile.csv")
-            if csv_file.is_file():
-                names = list(load_profile_credentials_from_csv(csv_file).keys())
-            else:
-                names = list(parse_profile_credentials().keys())
+            if not csv_file.is_file():
+                raise ConfigurationError(
+                    f"No profile entries found. File {csv_file} does not exist."
+                )
+            names = list(load_profile_credentials_from_csv(csv_file).keys())
         if not names:
             raise ConfigurationError(
-                f"No profile entries found. Provide {csv_path} or pass names explicitly."
+                f"No profile entries found. Provide {csv_path or 'profile.csv'} or pass names explicitly."
             )
-        logger.info(f"Ensuring {browser.title()} profiles", user_data_dir=str(base), requested=len(names))
-        outcomes = self._profile.ensure_profiles(
-            names=names,
-            user_data_dir=base,
-            dry_run=args.dry_run,
-            force=args.yes,
-            csv_path=csv_path,
+        logger.info(
+            f"Ensuring {browser.title()} profiles",
+            user_data_dir=str(base),
+            requested=len(names),
         )
+
+        # --strict: run reconcile as a pre-flight before ensuring.
+        strict = getattr(args, "strict", False)
+        prune = getattr(args, "prune", False)
+        auto_fix = getattr(args, "auto_fix", False)
+        if strict:
+            res = self._profile.execute(
+                ProfileRequest(
+                    op="reconcile_profiles",
+                    csv_path=csv_path,
+                    user_data_dir=str(base),
+                    browser_type=browser,
+                    dry_run=True,
+                    prune=False,
+                    auto_fix=False,
+                    force=False,
+                )
+            ).payload
+            drift = res["total_drift"]
+            if drift:
+                logger.warning(
+                    f"Drift detected ({drift} profile(s)): "
+                    f"unknown={len(res['unknown'])} "
+                    f"missing={len(res['missing'])} "
+                    f"mismatched={len(res['mismatched'])}"
+                )
+                if prune or auto_fix:
+                    logger.info("Remediating drift before ensure")
+                    remediation = self._profile.execute(
+                        ProfileRequest(
+                            op="reconcile_profiles",
+                            csv_path=csv_path,
+                            user_data_dir=str(base),
+                            browser_type=browser,
+                            dry_run=False,
+                            prune=prune,
+                            auto_fix=auto_fix,
+                            force=args.yes,
+                        )
+                    ).payload
+                    logger.info(
+                        "Remediation complete",
+                        status=remediation["status"],
+                        total_drift=remediation["total_drift"],
+                    )
+                else:
+                    raise ConfigurationError(
+                        "Drift detected and --strict is set. "
+                        "Run 'baa profile reconcile --prune --auto-fix' to remediate, "
+                        "or re-run with --strict --prune/--auto-fix."
+                    )
+
+        outcomes = self._profile.execute(
+            ProfileRequest(
+                op="ensure_profiles",
+                names=tuple(names) if names is not None else None,
+                user_data_dir=str(base),
+                dry_run=args.dry_run,
+                force=args.yes,
+                csv_path=csv_path,
+            )
+        ).payload
         created = [o["dir_name"] for o in outcomes if o["status"] == "created"]
         would = [o["dir_name"] for o in outcomes if o["status"] == "would-create"]
         existing = [o["dir_name"] for o in outcomes if o["status"] == "exists"]
@@ -151,39 +254,282 @@ class CliCommandSurface:
         if created:
             logger.info("New profiles created: " + ", ".join(created))
 
-    def cmd_password_generate(self, args: argparse.Namespace) -> None:
-        """Generate CSV files for Brave Password Manager from profile.csv."""
-        csv_path = getattr(args, "csv", "profile.csv")
-        res = self._password.export_passwords(
-            csv_path=csv_path,
-            output_all_dir=args.all_dir,
-            output_profile_dir=args.profile_dir,
+    def cmd_profile_import(self, args: argparse.Namespace) -> None:
+        """Import/ensure browser profiles from profile.csv."""
+        self.cmd_profile_ensure(args)
+
+    def cmd_profile_export(self, args: argparse.Namespace) -> None:
+        """Export browser profiles into profile.csv."""
+        csv_path = getattr(args, "csv", None)
+        browser = getattr(args, "browser", "brave")
+        base = browser_user_data_dir(browser)
+        res = self._profile.execute(
+            ProfileRequest(
+                op="export_profiles",
+                output_path=csv_path,
+                user_data_dir=base,
+                browser_type=browser,
+            )
+        ).payload
+        logger.info(
+            "Profile export complete",
+            target=res["target_file"],
+            total_profiles=res["total_profiles"],
         )
-        logger.info("Password CSV generation successful!")
-        logger.info(f"Consolidated CSV: {res['consolidated_csv']}")
-        logger.info(f"Per-profile directory: {args.profile_dir} ({len(res['profile_csvs'])} files)")
+
+    def cmd_profile_reconcile(self, args: argparse.Namespace) -> None:
+        """Detect and optionally remediate profile drift vs. profile.csv."""
+        browser = getattr(args, "browser", "brave")
+        base = browser_user_data_dir(browser)
+        csv_path = getattr(args, "csv", None)
+        prune = getattr(args, "prune", False)
+        auto_fix = getattr(args, "auto_fix", False)
+        dry_run = getattr(args, "dry_run", False)
+        yes = getattr(args, "yes", False)
+
+        res = self._profile.execute(
+            ProfileRequest(
+                op="reconcile_profiles",
+                csv_path=csv_path,
+                user_data_dir=str(base),
+                browser_type=browser,
+                dry_run=dry_run,
+                prune=prune,
+                auto_fix=auto_fix,
+                force=yes,
+            )
+        ).payload
+        status = res["status"]
+        total = res["total_drift"]
+        logger.info(
+            "Profile reconcile complete",
+            status=status,
+            total_drift=total,
+            unknown=len(res["unknown"]),
+            missing=len(res["missing"]),
+            mismatched=len(res["mismatched"]),
+        )
+        if total:
+            for u in res["unknown"]:
+                logger.warning("Unknown profile", dir=u["dir_name"])
+            for m in res["missing"]:
+                logger.warning("Missing profile", name=m["name"])
+            for mm in res["mismatched"]:
+                logger.warning(
+                    "Mismatched profile",
+                    dir=mm["dir_name"],
+                    csv_name=mm["csv_name"],
+                )
+        if not dry_run and total:
+            logger.info(
+                "Remediation applied: prune=%s auto_fix=%s dry_run=%s",
+                prune,
+                auto_fix,
+                dry_run,
+            )
+
+    def cmd_profile_rename(self, args: argparse.Namespace) -> None:
+        """Rename a profile folder and atomically update Local State."""
+        browser = getattr(args, "browser", "brave")
+        base = browser_user_data_dir(browser)
+        old_name = getattr(args, "old_name", "")
+        new_name = getattr(args, "new_name", "")
+        yes = getattr(args, "yes", False)
+
+        if not old_name or not new_name:
+            raise ConfigurationError(
+                "rename requires OLD_NAME NEW_NAME: baa profile rename OLD NEW"
+            )
+
+        res = self._profile.execute(
+            ProfileRequest(
+                op="rename_profiles",
+                names=(old_name, new_name),
+                user_data_dir=str(base),
+                browser_type=browser,
+                force=yes,
+            )
+        ).payload
+        logger.info(
+            "Profile rename complete",
+            old=res["old"],
+            new=res["new"],
+            user_data_dir=res["user_data_dir"],
+        )
+
+    def cmd_profile_reset(self, args: argparse.Namespace) -> None:
+        """Wipe non-default browser profiles from Local State and disk."""
+        yes = getattr(args, "yes", False)
+        browser = getattr(args, "browser", "brave")
+        base = browser_user_data_dir(browser)
+        names = list(getattr(args, "names", []))
+
+        if not yes:
+            if sys.stdin.isatty():
+                prompt_msg = (
+                    f"⚠️  Are you sure you want to delete profile(s) {names}? [y/N]: "
+                    if names
+                    else "⚠️  Are you sure you want to delete ALL non-Default profiles from Brave? [y/N]: "
+                )
+                ans = input(prompt_msg).strip().lower()
+                if ans not in {"y", "yes"}:
+                    logger.info("Profile reset cancelled.")
+                    return
+            else:
+                raise ConfigurationError(
+                    "Profile reset requires --yes confirmation in non-interactive mode."
+                )
+
+        res = self._profile.execute(
+            ProfileRequest(
+                op="reset_profiles",
+                names=tuple(names) if names else None,
+                user_data_dir=base,
+                browser_type=browser,
+                force=yes,
+            )
+        ).payload
+        logger.info(
+            "Profile reset complete",
+            total_deleted=res["total_deleted"],
+            deleted_profiles=res["deleted_profiles"],
+        )
+
+    def cmd_profile_sync(self, args: argparse.Namespace) -> None:
+        """Synchronize Brave profiles to a shared Brave Sync Chain."""
+        source = getattr(args, "source", "Default")
+        targets = list(getattr(args, "names", [])) or None
+        code = getattr(args, "code", None)
+        browser = getattr(args, "browser", "brave")
+        headless = getattr(args, "headless", False)
+
+        logger.info(
+            "Starting Brave Profile Sync Chain",
+            source=source,
+            targets=targets or "all",
+            browser=browser,
+            headless=headless,
+        )
+
+        res = self._profile.execute(
+            ProfileRequest(
+                op="sync_profiles",
+                source_profile=source,
+                target_profiles=tuple(targets) if targets else None,
+                sync_code=code,
+                headless=headless,
+                browser_type=browser,
+            )
+        ).payload
+
+        logger.info(
+            "Sync Chain completed",
+            source=res.get("source_profile"),
+            sync_code=res.get("sync_code"),
+            joined=res.get("joined_count"),
+            total=res.get("total_targets"),
+        )
+        for outcome in res.get("outcomes", []):
+            logger.info(
+                "Profile sync status",
+                profile=outcome.get("profile"),
+                status=outcome.get("status"),
+                error=outcome.get("error"),
+            )
+
+    def cmd_password_generate(self, args: argparse.Namespace) -> None:
+        """Generate passwords.csv for Brave Password Manager."""
+        csv_path = getattr(args, "csv", None)
+        output_file = getattr(args, "output_file", None)
+        request = PasswordRequest(
+            op="export_passwords",
+            csv_path=csv_path,
+            output_all_dir=getattr(args, "all_dir", None),
+            output_file=output_file,
+        )
+        response = self._password.execute(request)
+        if not response.ok:
+            raise ConfigurationError(response.error or "Password CSV export failed.")
+        res = response.payload
+        logger.info("Password CSV export successful!")
+        logger.info(f"Passwords CSV: {res['passwords_csv']}")
+        logger.info(f"Total accounts: {res['total_accounts']}")
+
+    def cmd_password_export(self, args: argparse.Namespace) -> None:
+        """Export all Brave and configured passwords into passwords.csv."""
+        self.cmd_password_generate(args)
 
     def cmd_password_list(self, args: argparse.Namespace) -> None:
         """List all configured profile passwords from profile.csv or passwords.csv."""
-        csv_path = getattr(args, "csv", "profile.csv")
-        creds = self._password.list_credentials(csv_path=csv_path)
+        csv_path = getattr(args, "csv", None)
+        creds = self._password.execute(
+            PasswordRequest(
+                op="list_credentials",
+                csv_path=csv_path,
+            )
+        ).payload
         if not creds:
-            logger.info("No profile credentials found in CSV or environment.")
+            logger.info("No profile credentials found in CSV.")
             return
         logger.info(f"Configured Credentials ({len(creds)}):")
         for name, c in creds.items():
-            masked_pwd = c["password"][:2] + "****" if len(c["password"]) > 2 else "****"
-            logger.info("Account", profile=name, username=c["username"], password=masked_pwd, url=c["url"])
+            logger.info(
+                "Account",
+                profile=name,
+                username=c["username"],
+                password="********",  # nosec B106
+                url=c["url"],
+            )
 
     def cmd_password_import(self, args: argparse.Namespace) -> None:
-        """Validate and inspect Chromium password CSV file (e.g. passwords.csv)."""
-        pwd_mod = importlib.import_module("modules.password")
+        """Import Chromium password CSV file into all Brave profiles."""
         csv_file = Path(args.csv).expanduser()
-        creds = pwd_mod.import_password_csv(csv_file)
-        logger.info(f"Successfully validated password CSV: {csv_file} ({len(creds)} entries)")
+        no_sync = getattr(args, "no_sync", False)
+        creds = self._password.execute(
+            PasswordRequest(
+                op="import_password_csv",
+                csv_path=str(csv_file),
+                sync_profiles=not no_sync,
+            )
+        ).payload
+        logger.info(
+            f"Successfully processed password CSV: {csv_file} ({len(creds)} entries)"
+        )
         for name, c in creds.items():
-            masked_pwd = c["password"][:2] + "****" if len(c["password"]) > 2 else "****"
-            logger.info("Account", name=name, username=c["username"], password=masked_pwd, url=c["url"])
+            logger.info(
+                "Account",
+                name=name,
+                username=c["username"],
+                password="********",  # nosec B106
+                sites=c["url"],
+            )
+
+    def cmd_password_reset(self, args: argparse.Namespace) -> None:
+        """Wipe all saved passwords from all Brave profiles."""
+        yes = getattr(args, "yes", False)
+        if not yes:
+            if sys.stdin.isatty():
+                ans = (
+                    input(
+                        "⚠️  Are you sure you want to delete ALL passwords across all Brave profiles? [y/N]: "
+                    )
+                    .strip()
+                    .lower()
+                )
+                if ans not in {"y", "yes"}:
+                    logger.info("Password reset cancelled.")
+                    return
+            else:
+                raise ConfigurationError(
+                    "Password reset requires --yes confirmation in non-interactive mode."
+                )
+
+        res = self._password.execute(PasswordRequest(op="reset_passwords")).payload
+        logger.info(
+            "Password reset complete",
+            profiles_reset=res["profiles_reset"],
+            total_deleted=res["total_deleted"],
+        )
 
     def cmd_init(self, args: argparse.Namespace) -> None:
         """CLI command handler for workspace initialization with XDG symlinks."""
@@ -192,27 +538,83 @@ class CliCommandSurface:
         logger.info("Workspace initialized successfully", target_dir=res["target_dir"])
         logger.info("XDG Locations:", **res["xdg"])
         for name, target in res["symlinks"].items():
-            logger.info(f"  Linked .bwc/{name} -> {target}")
+            if name.startswith("."):
+                logger.info(f"  Linked {name} -> {target}")
+            else:
+                logger.info(f"  Linked .baa/{name} -> {target}")
 
     def cmd_google_login(self, args: argparse.Namespace) -> None:
         """Execute automated Google login using credentials from profile.csv."""
-        google_mod = importlib.import_module("modules.google")
-
         csv_file = Path(args.csv).expanduser()
         if not csv_file.is_file():
             raise ConfigurationError(f"CSV file not found: {csv_file}")
 
         profiles_filter = [args.profile_name] if args.profile_name else None
-        logger.info("Executing Google login automation", csv=str(csv_file), filter=profiles_filter)
-
-        persist = not getattr(args, "no_session", False)
-        outcomes = google_mod.login_all_profiles_from_csv(
-            csv_path=csv_file,
-            profile_filter=profiles_filter,
-            headless=args.headless,
-            delay_between=args.delay,
-            persist_session=persist,
+        logger.info(
+            "Executing Google login automation",
+            csv=str(csv_file),
+            filter=profiles_filter,
         )
+
+        # --strict: run reconcile as a pre-flight before login.
+        browser = getattr(args, "browser", "brave")
+        base = browser_user_data_dir(browser)
+        strict = getattr(args, "strict", False)
+        prune = getattr(args, "prune", False)
+        auto_fix = getattr(args, "auto_fix", False)
+        if strict:
+            res = self._profile.execute(
+                ProfileRequest(
+                    op="reconcile_profiles",
+                    csv_path=str(csv_file),
+                    user_data_dir=str(base),
+                    browser_type=browser,
+                    dry_run=True,
+                    prune=False,
+                    auto_fix=False,
+                    force=False,
+                )
+            ).payload
+            drift = res["total_drift"]
+            if drift:
+                logger.warning(
+                    f"Drift detected ({drift} profile(s)): "
+                    f"unknown={len(res['unknown'])} "
+                    f"missing={len(res['missing'])} "
+                    f"mismatched={len(res['mismatched'])}"
+                )
+                if prune or auto_fix:
+                    logger.info("Remediating drift before login")
+                    self._profile.execute(
+                        ProfileRequest(
+                            op="reconcile_profiles",
+                            csv_path=str(csv_file),
+                            user_data_dir=str(base),
+                            browser_type=browser,
+                            dry_run=False,
+                            prune=prune,
+                            auto_fix=auto_fix,
+                            force=args.yes,
+                        )
+                    )
+                else:
+                    raise ConfigurationError(
+                        "Drift detected and --strict is set. "
+                        "Run 'baa profile reconcile --prune --auto-fix' to remediate, "
+                        "or re-run with --strict --prune/--auto-fix."
+                    )
+
+        response = self._google.execute(
+            GoogleRequest(
+                op="login",
+                csv_path=str(csv_file),
+                profile_name=args.profile_name,
+                headless=args.headless,
+                delay_between=getattr(args, "delay", 2.0),
+                persist_session=not getattr(args, "no_session", False),
+            )
+        )
+        outcomes = response.payload if response.ok else []
 
         logger.info("=" * 40)
         logger.info("Google Login Automation Summary:")
@@ -223,21 +625,33 @@ class CliCommandSurface:
 
     def cmd_google_logout(self, args: argparse.Namespace) -> None:
         """Execute automated Google logout for a specified profile."""
-        google_mod = importlib.import_module("modules.google")
-        prof_name = getattr(args, "profile_name", None) or getattr(args, "profile_name_pos", None)
+        prof_name = getattr(args, "profile_name", None) or getattr(
+            args, "profile_name_pos", None
+        )
         if not prof_name:
-            logger.error("Profile name is required for logout.")
-            return
+            raise ConfigurationError(
+                "Profile name is required for logout. Usage: baa google logout --profile <NAME>"
+            )
 
         logger.info("Executing Google logout", profile=prof_name)
-        res = google_mod.logout_profile(profile_name=prof_name, headless=args.headless)
+        response = self._google.execute(
+            GoogleRequest(
+                op="logout",
+                profile_name=prof_name,
+                headless=args.headless,
+            )
+        )
+        res = (
+            response.payload
+            if response.ok
+            else {"status": "failed", "message": response.error}
+        )
         status = res.get("status", "unknown").upper()
         logger.info(f"Logout result for '{prof_name}': {status} - {res.get('message')}")
 
     def cmd_google_session_list(self, args: argparse.Namespace) -> None:
         """List saved Google session cookies across profiles."""
-        google_mod = importlib.import_module("modules.google")
-        sessions = google_mod.list_saved_sessions()
+        sessions = self._google.execute(GoogleRequest(op="list_sessions")).payload
         if not sessions:
             logger.info("No saved Google session cookies found.")
             return
@@ -253,21 +667,60 @@ class CliCommandSurface:
 
     def cmd_google_session_clear(self, args: argparse.Namespace) -> None:
         """Clear saved Google session cookies."""
-        google_mod = importlib.import_module("modules.google")
-        prof_name = getattr(args, "profile_name", None) or getattr(args, "profile_name_pos", None)
+        prof_name = getattr(args, "profile_name", None) or getattr(
+            args, "profile_name_pos", None
+        )
         if prof_name:
-            cleared = google_mod.clear_session_cookies(prof_name)
+            cleared = self._google.execute(
+                GoogleRequest(
+                    op="clear_session",
+                    profile_name=prof_name,
+                )
+            ).payload
             if cleared:
                 logger.info(f"Cleared session cookies for '{prof_name}'.")
             else:
                 logger.info(f"No saved session cookies found for '{prof_name}'.")
         else:
-            sessions = google_mod.list_saved_sessions()
+            sessions = self._google.execute(GoogleRequest(op="list_sessions")).payload
+            if not sessions:
+                logger.info("No saved Google session cookies found.")
+                return
+
+            assume_yes = getattr(args, "yes", False)
+            if not assume_yes:
+                try:
+                    answer = (
+                        input(f"Clear {len(sessions)} saved session(s)? [y/N] ")
+                        .strip()
+                        .lower()
+                    )
+                except (EOFError, KeyboardInterrupt):
+                    logger.info("Aborted. No sessions were cleared.")
+                    return
+                if answer not in ("y", "yes"):
+                    logger.info("Aborted. No sessions were cleared.")
+                    return
+
             count = 0
             for s in sessions:
-                if google_mod.clear_session_cookies(s["profile"]):
+                if self._google.execute(
+                    GoogleRequest(
+                        op="clear_session",
+                        profile_name=s["profile"],
+                    )
+                ).payload:
                     count += 1
             logger.info(f"Cleared {count} saved session(s).")
+
+    def cmd_interactive(self, args: argparse.Namespace | None = None) -> None:
+        """Launch interactive menu loop for brave-automation-arwaky."""
+        if not sys.stdin.isatty():
+            logger.warning(
+                "Interactive mode requires a TTY. Use 'baa --help' for non-interactive commands."
+            )
+            return
+        run_interactive_wizard(self)
 
 
 _active_surface: CliCommandSurface | None = None
@@ -277,7 +730,7 @@ def get_default_surface() -> CliCommandSurface:
     """Build or retrieve default CliCommandSurface wired with root containers."""
     global _active_surface
     if _active_surface is None:
-        root_mod = importlib.import_module("modules.root_bwc_entry")
+        root_mod = importlib.import_module("modules.root_baa_entry")
         _active_surface = root_mod.create_cli_surface()
     return _active_surface
 
@@ -288,139 +741,108 @@ def set_active_surface(surface: CliCommandSurface) -> None:
     _active_surface = surface
 
 
-def main(argv: list[str] | None = None) -> None:
+def main(
+    argv: list[str] | None = None,
+    surface: CliCommandSurface | None = None,
+) -> None:
     """Main CLI router entry point."""
-    surface = get_default_surface()
+    signal.signal(signal.SIGINT, handle_sigint)
+    signal.signal(signal.SIGTERM, handle_sigint)
 
-    parser = argparse.ArgumentParser(
-        prog="bwc",
-        description="Brave Profile & Native Password Manager Automation",
-    )
-    parser.add_argument("--list", action="store_true", help="List all detected Brave profiles")
-    sub = parser.add_subparsers(dest="command")
+    active_surface = surface or _active_surface
+    if active_surface is None:
+        active_surface = get_default_surface()
 
-    init_cmd = sub.add_parser(
-        "init", help="Initialize workspace (.bwc symlinks to XDG paths, .env, .gitignore)"
-    )
-    init_cmd.add_argument(
-        "--dir", dest="target_dir", default=None, help="Target directory (default: cwd)"
-    )
+    try:
+        from importlib.metadata import PackageNotFoundError
+        from importlib.metadata import version as pkg_version
 
-    prof = sub.add_parser("profile", help="Manage browser profiles")
-    prof_sub = prof.add_subparsers(dest="profile_action")
-    list_cmd = prof_sub.add_parser("list", help="Show browser profiles and which env names are missing")
-    list_cmd.add_argument(
-        "--browser",
-        choices=SUPPORTED_BROWSERS,
-        default="brave",
-        help=f"Target browser (default: brave; choices: {', '.join(SUPPORTED_BROWSERS)})",
-    )
-    ensure_cmd = prof_sub.add_parser("ensure", help="Create missing Brave profiles")
-    ensure_cmd.add_argument(
-        "names",
-        nargs="*",
-        default=[],
-        help="Profile names to ensure (defaults to all BWC_PROFILE_* in .env)",
-    )
-    ensure_cmd.add_argument(
-        "--browser",
-        choices=SUPPORTED_BROWSERS,
-        default="brave",
-        help=f"Target browser (default: brave; choices: {', '.join(SUPPORTED_BROWSERS)})",
-    )
-    ensure_cmd.add_argument(
-        "--dry-run",
-        action="store_true",
-        help="Print what would be created without touching Local State",
-    )
-    ensure_cmd.add_argument(
-        "-y",
-        "--yes",
-        action="store_true",
-        help="Proceed without safety prompt even if Brave appears to be running",
-    )
+        __version__ = pkg_version("brave-automation-arwaky")
+    except PackageNotFoundError:
+        __version__ = "0.3.0"
 
-    pwd = sub.add_parser("password", help="Manage browser passwords")
-    pwd_sub = pwd.add_subparsers(dest="password_action")
-    pwd_sub.add_parser("list", help="List configured profile logins from .env")
-    gen_cmd = pwd_sub.add_parser("generate", help="Export native Chromium password CSV files")
-    gen_cmd.add_argument(
-        "--all-dir",
-        default="password_manager",
-        help="Directory for all_passwords.csv (default: password_manager)",
-    )
-    gen_cmd.add_argument(
-        "--profile-dir",
-        default="profile_passwords",
-        help="Directory for per-profile CSVs (default: profile_passwords)",
-    )
-
-    google_p = sub.add_parser("google", help="Google login & logout automation")
-    google_sub = google_p.add_subparsers(dest="google_action")
-    g_login = google_sub.add_parser("login", help="Automate Google login from profile.csv")
-    g_login.add_argument("--csv", default="profile.csv", help="Path to profile.csv")
-    g_login.add_argument("--profile", dest="profile_name", default=None, help="Target a single profile")
-    g_login.add_argument("--headless", action="store_true", help="Run in headless browser mode")
-    g_login.add_argument("--delay", type=float, default=2.0, help="Delay between profiles in seconds")
-    g_login.add_argument("--no-session", action="store_true", help="Do not save session cookies")
-
-    g_logout = google_sub.add_parser("logout", help="Automate Google logout for a profile")
-    g_logout.add_argument("--profile", dest="profile_name", default=None, help="Profile name to logout")
-    g_logout.add_argument("profile_name_pos", nargs="?", default=None, help="Profile name to logout")
-    g_logout.add_argument("--headless", action="store_true", help="Run in headless browser mode")
-
-    g_sess = google_sub.add_parser("session", help="Manage saved Google session cookies")
-    g_sess_sub = g_sess.add_subparsers(dest="session_action")
-    g_sess_sub.add_parser("list", help="List saved session cookies")
-    g_clear = g_sess_sub.add_parser("clear", help="Clear saved session cookies")
-    g_clear.add_argument("--profile", dest="profile_name", default=None, help="Specific profile session to clear (default: all)")
-    g_clear.add_argument("profile_name_pos", nargs="?", default=None, help="Profile to clear (default: all)")
-
+    parser = build_cli_parser(version=__version__)
     args = parser.parse_args(argv)
 
     if args.list:
-        surface.cmd_list(args)
+        active_surface.cmd_list(args)
+        return
+
+    if getattr(args, "interactive", False) or args.command == "interactive":
+        active_surface.cmd_interactive(args)
         return
 
     if not args.command:
+        if sys.stdin.isatty():
+            active_surface.cmd_interactive(args)
+            return
         parser.print_help()
         return
 
     try:
         if args.command == "init":
-            surface.cmd_init(args)
+            active_surface.cmd_init(args)
         elif args.command == "profile":
             if args.profile_action == "list":
-                surface.cmd_profile_list(args)
-            elif args.profile_action == "ensure":
-                surface.cmd_profile_ensure(args)
+                active_surface.cmd_profile_list(args)
+            elif args.profile_action in {"ensure", "import"}:
+                active_surface.cmd_profile_ensure(args)
+            elif args.profile_action == "export":
+                active_surface.cmd_profile_export(args)
+            elif args.profile_action == "reset":
+                active_surface.cmd_profile_reset(args)
+            elif args.profile_action == "sync":
+                active_surface.cmd_profile_sync(args)
+            elif args.profile_action == "rename":
+                active_surface.cmd_profile_rename(args)
+            elif args.profile_action == "reconcile":
+                active_surface.cmd_profile_reconcile(args)
             else:
-                prof.print_help()
+                parser.print_help()
+
         elif args.command == "password":
-            if args.password_action == "generate":
-                surface.cmd_password_generate(args)
-            elif args.password_action == "list":
-                surface.cmd_password_list(args)
+            if args.password_action in {"generate", "export"}:
+                active_surface.cmd_password_export(args)
+            elif args.password_action == "list":  # nosec B105
+                active_surface.cmd_password_list(args)
+            elif args.password_action == "import":  # nosec B105
+                active_surface.cmd_password_import(args)
+            elif args.password_action == "reset":  # nosec B105
+                active_surface.cmd_password_reset(args)
             else:
-                pwd.print_help()
+                parser.print_help()
         elif args.command == "google":
             if args.google_action == "login":
-                surface.cmd_google_login(args)
+                active_surface.cmd_google_login(args)
             elif args.google_action == "logout":
-                surface.cmd_google_logout(args)
+                active_surface.cmd_google_logout(args)
             elif args.google_action == "session":
                 if args.session_action == "list":
-                    surface.cmd_google_session_list(args)
+                    active_surface.cmd_google_session_list(args)
                 elif args.session_action == "clear":
-                    surface.cmd_google_session_clear(args)
+                    active_surface.cmd_google_session_clear(args)
                 else:
-                    g_sess.print_help()
+                    parser.print_help()
             else:
-                google_p.print_help()
+                parser.print_help()
     except (ConfigurationError, BraveAutomationError) as exc:
-        logger.error(str(exc))
+        code = getattr(exc, "code", None)
+        hint = getattr(exc, "hint", None)
+        logger.error("Command failed", error=str(exc), code=code, hint=hint)
         sys.exit(1)
-    except Exception as exc:
+    except KeyboardInterrupt:
+        sys.exit(130)
+    except (
+        OSError,
+        RuntimeError,
+        ValueError,
+        TypeError,
+        KeyError,
+        AttributeError,
+    ) as exc:
         logger.error(f"Unexpected fatal error: {exc}")
-        traceback.print_exc()
+        if os.environ.get("BAA_LOG_LEVEL", "").upper() == "DEBUG":
+            traceback.print_exc()
+        else:
+            logger.info("Run with BAA_LOG_LEVEL=DEBUG for full traceback.")
         sys.exit(2)

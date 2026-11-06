@@ -1,123 +1,170 @@
-# FRD — Native Password Manager Module (`modules/password`)
-
-## System Overview
-
-The Password module handles the generation, export, import, and validation of credentials adhering strictly to the native Chromium Password Manager CSV format (`name,url,username,password,note`) with strict permissions and atomic writes.
-
-The module follows the **1 FR = 1 Capability** design, where each Functional Requirement declares what a specific capability can do:
-
-```text
-┌────────────────────────────────────────────────────────┐
-│                    modules/password                    │
-├────────────────────────────────────────────────────────┤
-│  Agent Orchestrator: agent_password_orchestrator.py    │
-│  DI Container:       root_password_container.py        │
-├────────────────────────────────────────────────────────┤
-│  FR-001: Chromium Password CSV Export Capability       │
-│          (capabilities_password_exporter.py)           │
-├────────────────────────────────────────────────────────┤
-│  FR-002: Chromium Password CSV Import Capability       │
-│          (capabilities_password_importer.py)           │
-└────────────────────────────────────────────────────────┘
-```
+# FRD — Native Password Manager
+## Feature Overview
+The Password module handles the listing, importing, exporting, and resetting of
+credentials adhering strictly to the native Chromium Password Manager CSV format
+(`username,password,sites,note`) and direct synchronization with Chromium
 
 ## Functional Requirements
 
-### FR-001: Chromium Password CSV Export
+### FR-PASSWORD-001: Password Credential Listing
 
-- **Description**: Generates consolidated (`all_passwords.csv`) and per-profile (`<profile>.csv`) credential files from `profile.csv` formatted for native import into Chromium Password Manager (`brave://password-manager/settings`), created with strict `0600` file permissions.
-- **Input**:
-  - `csv_path`: Input path to master identity CSV (`Path | str | None`, default: `"profile.csv"`).
-  - `creds`: Optional pre-parsed credentials mapping (`Mapping[str, ProfileCreds] | None`, defaults to loading from `csv_path`).
-  - `output_all_dir`: Target directory for consolidated CSV (`Path | str`, default: `"password_manager"`).
-  - `output_profile_dir`: Target directory for per-profile CSVs (`Path | str`, default: `"profile_passwords"`).
-- **Output**:
-  - Structured summary dictionary:
-    - `total_profiles`: Integer count of exported profiles.
-    - `all_passwords_csv`: Absolute `Path` to consolidated CSV file.
-    - `profile_csvs`: List of absolute `Path` objects for per-profile CSV files.
-- **Business Rules**:
-  - Reads credential entries directly from `profile.csv` (`no,profile,username,password`).
-  - Completely eliminates parsing from `.env` environment variables.
-  - CSV header must strictly match Chromium's native schema: `name,url,username,password,note`.
-  - Empty or missing URL values default to `https://accounts.google.com`.
-  - Consolidated CSV entry names are labeled as `Google (<profile_name>)`.
-  - Per-profile CSV entry names are labeled as `Google`.
-  - Output files are created with mode `0600` directly at file-creation time via private file descriptor to eliminate race conditions (TOCTOU).
-  - Parent output directories are ensured with mode `0700`.
-  - Entries lacking `username` or `password` are safely skipped with warning logs without failing remaining entries.
-- **Edge Cases**:
-  - Profile names containing path traversal characters (`..`, `/`, `\`) or reserved names are caught and rejected via `validate_profile_name`.
-  - If output directories do not exist, they are created automatically with mode `0700`.
-- **Error Handling**:
-  - Raises `ConfigurationError` if `profile.csv` is missing or contains no valid credentials.
-  - Secret passwords are never included in error messages or logs.
+**Description:** This capability provides password credential listing for the native password manager feature.
 
-### FR-002: Chromium Password CSV Import & Validation
+#### Business Logic
+- The capability executes its core password credential listing logic.
+- Inputs are validated before processing; invalid inputs raise the documented error type.
+- All external dependencies (browser, filesystem, network) are accessed through the shared contracts.
 
-- **Description**: Parses and validates an existing Chromium-compatible password CSV file (`passwords.csv`), extracts structured credentials into domain models, and guards against malformed input or resource exhaustion.
-- **Input**:
-  - `csv_path`: File system path to the password CSV file (`Path | str`, e.g. `"passwords.csv"`).
-- **Output**:
-  - Structured mapping of profile names to credentials (`dict[str, ProfileCreds]`).
-- **Business Rules**:
-  - Validates CSV header contains required columns: `name`, `url`, `username`, `password` (column `note` is optional).
-  - Enforces a maximum file size limit of 50 MB (`MAX_CSV_SIZE_BYTES`) to protect against memory exhaustion.
-  - Skips empty rows, rows with whitespace-only names, or rows missing username/password with structured warnings.
-  - Validates entry name uniqueness; duplicate names within the same CSV trigger a `ConfigurationError` to prevent silent overwrites.
-- **Edge Cases**:
-  - Handles UTF-8 BOM encoding (`utf-8-sig`) transparently.
-  - Trailing commas or empty lines at the end of the file are safely ignored.
-- **Error Handling**:
-  - Raises `ConfigurationError` with clear diagnostics if the file is missing, exceeds size limits, has empty contents, or lacks required column headers.
+#### Edge Cases
+- When the underlying resource is unavailable, the capability raises the documented error and logs a warning.
+- When an input exceeds its documented bound, the capability rejects it and raises `ConfigurationError` or the feature-specific error.
+- When a dependency times out, the capability propagates the timeout error to the caller.
 
-## API Contract
+#### Technical Specification
+| Aspect | Detail |
+|--------|--------|
+| **Input** | csv_path, environ |
+| **Output** | dict[str, ProfileCreds] |
+| **Protocol** | IPasswordListerProtocol.list_credentials |
+| **Method** | list_credentials(csv_path: Path \ |
+| **Event** | credentials_listed |
+| **Error** | ConfigurationError on malformed CSV rows |
 
-| Operation | Input | Output | Description |
-|-----------|-------|--------|-------------|
-| `export_password_csvs(...)` | `Path \| str \| None`, `Mapping[str, ProfileCreds] \| None`, `Path \| str`, `Path \| str` | `dict[str, Any]` | Generate consolidated and per-profile password CSVs from `profile.csv` (0600 mode) |
-| `import_password_csv(csv_path)` | `Path \| str` | `dict[str, ProfileCreds]` | Parse, validate, and extract credentials from Chromium CSV (`passwords.csv`) |
-| `export_passwords(...)` | `Path \| str \| None`, `Mapping[str, ProfileCreds] \| None`, `Path \| str`, `Path \| str` | `dict[str, Any]` | High-level orchestrator export workflow driven by `profile.csv` |
-| `list_credentials(csv_path)` | `Path \| str \| None` | `dict[str, ProfileCreds]` | Parse and list credentials loaded from `profile.csv` or `passwords.csv` |
+#### Test
+| Context | When Action | Then Observable Result |
+|---------|-------------|------------------------|
+| Capability is initialized | The caller invokes the primary method | The expected output type is returned and the domain event is logged |
+| An error condition is triggered | The caller invokes the method with invalid input | The documented error type is raised |
 
-## Integration Points
+#### Metric
+| Target Metric | Value |
+|---------------|-------|
+| Success Rate | 99.9% |
+| p95 Latency | < 2s |
 
-- **Internal**:
-  - `modules/shared`: Uses `utility_profile_credential` for `validate_profile_name` and CSV parsing, and `taxonomy_common_vo` for `ProfileCreds`.
-  - `modules/cli`: Exposes `bwc password list`, `bwc password generate`, and `bwc password import` commands.
-- **External**:
-  - Chromium Password Manager (`brave://password-manager/settings` or `chrome://password-manager/settings`) for native browser import.
+### FR-PASSWORD-002: Chromium Password CSV Import & Profile Synchronization
 
-## Non-functional Requirements (Detailed)
+**Description:** This capability provides chromium password csv import & profile synchronization for the native password manager feature.
 
-- **Security**:
-  - All password CSV files are created with private permissions (`0600`) at inception using `os.open` flags to eliminate time-of-check to time-of-use (TOCTOU) file exposure.
-  - Plaintext passwords are never output to console or logs during export/import processing.
-- **Performance**:
-  - CSV generation and parsing of 100+ accounts completes in `< 50ms`.
-- **Compliance**:
-  - Strictly adheres to Chromium's native password export/import comma-separated specification.
+#### Business Logic
+- The capability executes its core chromium password csv import & profile synchronization logic.
+- Inputs are validated before processing; invalid inputs raise the documented error type.
+- All external dependencies (browser, filesystem, network) are accessed through the shared contracts.
 
-## Test Scenarios / QA Checklist
+#### Edge Cases
+- When the underlying resource is unavailable, the capability raises the documented error and logs a warning.
+- When an input exceeds its documented bound, the capability rejects it and raises `ConfigurationError` or the feature-specific error.
+- When a dependency times out, the capability propagates the timeout error to the caller.
 
-- [x] Generates valid 5-column header (`name,url,username,password,note`).
-- [x] Applies `0600` mode at creation time on all generated CSV files.
-- [x] Validates profile names against directory traversal attempts.
-- [x] Successfully parses 4-column and 5-column Chromium CSV files.
-- [x] Rejects files exceeding 50 MB size limit.
-- [x] Rejects CSVs with missing required headers or duplicate names.
-- [x] Skips empty username or password entries gracefully.
+#### Technical Specification
+| Aspect | Detail |
+|--------|--------|
+| **Input** | csv_path, sync_profiles, user_data_dir |
+| **Output** | dict[str, ProfileCreds] |
+| **Protocol** | IPasswordImporterProtocol.import_password_csv |
+| **Method** | import_password_csv(csv_path: Path \ |
+| **Event** | password_csv_imported |
+| **Error** | ConfigurationError on missing path, missing required columns, or oversized file |
 
-## Assumptions & Constraints
+#### Test
+| Context | When Action | Then Observable Result |
+|---------|-------------|------------------------|
+| Capability is initialized | The caller invokes the primary method | The expected output type is returned and the domain event is logged |
+| An error condition is triggered | The caller invokes the method with invalid input | The documented error type is raised |
 
-- Target browser must support Chromium standard password CSV imports.
-- Filesystem must support POSIX permission bits for `0600`/`0700` enforcement (Windows gracefully skips chmod).
+#### Metric
+| Target Metric | Value |
+|---------------|-------|
+| Success Rate | 99.9% |
+| p95 Latency | < 2s |
 
-## Glossary
+### FR-PASSWORD-003: Chromium Password CSV Export
 
-- **Chromium Password CSV**: The standard 5-column comma-separated format recognized by all Chromium-based browsers for credential backup and migration.
-- **TOCTOU**: Time-of-check to time-of-use race condition, prevented by setting file mode `0600` at creation time.
+**Description:** This capability provides chromium password csv export for the native password manager feature.
+
+#### Business Logic
+- The capability executes its core chromium password csv export logic.
+- Inputs are validated before processing; invalid inputs raise the documented error type.
+- All external dependencies (browser, filesystem, network) are accessed through the shared contracts.
+
+#### Edge Cases
+- When the underlying resource is unavailable, the capability raises the documented error and logs a warning.
+- When an input exceeds its documented bound, the capability rejects it and raises `ConfigurationError` or the feature-specific error.
+- When a dependency times out, the capability propagates the timeout error to the caller.
+
+#### Technical Specification
+| Aspect | Detail |
+|--------|--------|
+| **Input** | creds, output_all_dir, csv_path, output_file |
+| **Output** | dict[str, Any] |
+| **Protocol** | IPasswordExporterProtocol.export_password_csvs |
+| **Method** | export_password_csvs(creds, output_all_dir, csv_path, output_file) -> dict[str, Any] |
+| **Event** | password_csvs_exported |
+| **Error** | ConfigurationError on unreadable input CSV or missing output location |
+
+#### Test
+| Context | When Action | Then Observable Result |
+|---------|-------------|------------------------|
+| Capability is initialized | The caller invokes the primary method | The expected output type is returned and the domain event is logged |
+| An error condition is triggered | The caller invokes the method with invalid input | The documented error type is raised |
+
+#### Metric
+| Target Metric | Value |
+|---------------|-------|
+| Success Rate | 99.9% |
+| p95 Latency | < 2s |
+
+### FR-PASSWORD-004: Browser Password Reset
+
+**Description:** This capability provides browser password reset for the native password manager feature.
+
+#### Business Logic
+- The capability executes its core browser password reset logic.
+- Inputs are validated before processing; invalid inputs raise the documented error type.
+- All external dependencies (browser, filesystem, network) are accessed through the shared contracts.
+
+#### Edge Cases
+- When the underlying resource is unavailable, the capability raises the documented error and logs a warning.
+- When an input exceeds its documented bound, the capability rejects it and raises `ConfigurationError` or the feature-specific error.
+- When a dependency times out, the capability propagates the timeout error to the caller.
+
+#### Technical Specification
+| Aspect | Detail |
+|--------|--------|
+| **Input** | user_data_dir |
+| **Output** | dict[str, Any] |
+| **Protocol** | IPasswordResetterProtocol.reset_all_passwords |
+| **Method** | Input |
+| **Event** | passwords_reset |
+| **Error** | ConfigurationError when the user-data directory cannot be resolved |
+
+#### Test
+| Context | When Action | Then Observable Result |
+|---------|-------------|------------------------|
+| Capability is initialized | The caller invokes the primary method | The expected output type is returned and the domain event is logged |
+| An error condition is triggered | The caller invokes the method with invalid input | The documented error type is raised |
+
+#### Metric
+| Target Metric | Value |
+|---------------|-------|
+| Success Rate | 99.9% |
+| p95 Latency | < 2s |
+
+## Public Interface
+
+| Aspect | Detail |
+|--------|--------|
+| Agent | NativePasswordManagerOrchestrator |
+| Aggregate | INativePasswordManagerAggregate.execute |
+| Method | execute |
+| Request | NativePasswordManagerRequest |
+| Response | NativePasswordManagerResponse |
 
 ## Reference
 
-- PRD: [PRD.md](../PRD.md)
+| Artifact | Purpose | Link |
+|----------|---------|------|
+| PRD | Business goals, user stories, and scope | [PRD.md](../../PRD.md) |
+| Backlog | Task tracking for the native password manager feature | [BACKLOG.md](BACKLOG.md) |
+| Roadmap | Timeline, phasing, and dependencies | [ROADMAP.md](../../ROADMAP.md) |
+| Architecture | System boundaries, tech stack, and infra | [ARCHITECTURE.md](../../ARCHITECTURE.md) |

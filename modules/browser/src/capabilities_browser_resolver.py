@@ -3,13 +3,16 @@
 Detects browser executable binary paths and prefix arguments across
 native PATH, Snap, and Flatpak packaging.
 """
+
 from __future__ import annotations
 
 import shutil
-import subprocess
+import subprocess  # nosec B404
 from typing import Final
 
-from modules.shared.src.contract_browser_protocol import IBrowserResolverProtocol
+from modules.shared.src.browser.contract_browser_protocol import (
+    IBrowserResolverProtocol,
+)
 from modules.shared.src.taxonomy_common_error import BraveBrowserError
 from modules.shared.src.taxonomy_common_vo import BrowserKind
 from modules.shared.src.utility_common_logger import logger
@@ -36,7 +39,36 @@ _NATIVE_CANDIDATES: Final[dict[str, list[str]]] = {
 }
 
 
-def detect_browser_bin(browser_type: BrowserKind | str = "brave") -> tuple[str, list[str]]:
+# ─── Block 1: Class Definition & Constructor ──────────────
+class BrowserBinaryResolver(IBrowserResolverProtocol):
+    """Capability implementing browser executable resolution."""
+
+    def __init__(self) -> None:
+        pass
+
+    # ─── Block 2: Public Contract (domain protocol ONLY) ──
+    def resolve_binary(
+        self,
+        browser_type: BrowserKind | str = "brave",
+    ) -> tuple[str, list[str]]:
+        """Detect and resolve browser executable binary and prefix arguments."""
+        cmd, args = detect_browser_bin(browser_type)
+        logger.info(
+            "Resolved browser executable",
+            browser=str(browser_type),
+            binary=cmd,
+            prefix=args,
+        )
+        return cmd, args
+
+    # ─── Block 3: Dunder Methods, Factories & Helpers ─────
+    def __repr__(self) -> str:
+        return "BrowserBinaryResolver()"
+
+
+def detect_browser_bin(
+    browser_type: BrowserKind | str = "brave",
+) -> tuple[str, list[str]]:
     """Resolve browser binary and arguments across Native, Snap, and Flatpak."""
     b_key = str(browser_type).lower()
 
@@ -55,7 +87,7 @@ def detect_browser_bin(browser_type: BrowserKind | str = "brave") -> tuple[str, 
     flatpak_bin = shutil.which("flatpak")
     app_id = _FLATPAK_APP_IDS.get(b_key)
     if flatpak_bin and app_id:
-        res = subprocess.run(
+        res = subprocess.run(  # nosec
             [flatpak_bin, "info", app_id],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
@@ -64,26 +96,6 @@ def detect_browser_bin(browser_type: BrowserKind | str = "brave") -> tuple[str, 
         if res.returncode == 0:
             return flatpak_bin, ["run", app_id]
 
-    raise BraveBrowserError(f"No executable found for browser '{browser_type}' across Native, Snap, or Flatpak.")
-
-
-# ─── Block 1: Class Definition & Constructor ──────────────
-class BrowserBinaryResolver(IBrowserResolverProtocol):
-    """Capability implementing browser executable resolution."""
-
-    def __init__(self) -> None:
-        pass
-
-    # ─── Block 2: Public Contract (domain protocol ONLY) ──
-    def resolve_binary(
-        self,
-        browser_type: BrowserKind | str = "brave",
-    ) -> tuple[str, list[str]]:
-        """Detect and resolve browser executable binary and prefix arguments."""
-        cmd, args = detect_browser_bin(browser_type)
-        logger.info("Resolved browser executable", browser=str(browser_type), binary=cmd, prefix=args)
-        return cmd, args
-
-    # ─── Block 3: Dunder Methods, Factories & Helpers ─────
-    def __repr__(self) -> str:
-        return "BrowserBinaryResolver()"
+    raise BraveBrowserError(
+        f"No executable found for browser '{browser_type}' across Native, Snap, or Flatpak."
+    )

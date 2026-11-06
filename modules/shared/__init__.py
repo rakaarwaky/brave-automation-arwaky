@@ -3,6 +3,7 @@ Shared Module for Brave Automation.
 
 Re-exports public API from the internal src/ implementation.
 """
+
 import sys
 
 from .src import (
@@ -10,14 +11,8 @@ from .src import (
     errors,
     fsutil,
     logger_module,
-    taxonomy_common_constant,
-    taxonomy_common_error,
-    taxonomy_common_vo,
     totp,
     types,
-    utility_common_fs,
-    utility_common_logger,
-    utility_common_totp,
 )
 
 # Register submodule aliases in sys.modules so legacy and new import paths work
@@ -42,6 +37,7 @@ from .src import (
     DEFAULT_LOG,
     DEFAULT_OUTPUT,
     DEFAULT_SESSION,
+    DEFAULT_VENV,
     LOG_FILE,
     XDG_CACHE_HOME,
     XDG_CONFIG_HOME,
@@ -63,8 +59,15 @@ from .src import (
     ensure_private_file,
     generate_totp,
     get_logger,
+    load_profile_credentials_from_csv,
+    parse_profile_credentials,
     platform_default,
     resolve_base_dir,
+    sort_credentials_by_site,
+    sort_password_rows,
+    sort_profile_names,
+    sort_profile_records,
+    validate_profile_name,
     validate_totp_secret,
     write_private_text,
 )
@@ -81,6 +84,7 @@ __all__ = [
     "DEFAULT_LOG",
     "DEFAULT_OUTPUT",
     "DEFAULT_SESSION",
+    "DEFAULT_VENV",
     "LOG_FILE",
     "XDG_CACHE_HOME",
     "XDG_CONFIG_HOME",
@@ -105,10 +109,17 @@ __all__ = [
     "fsutil",
     "generate_totp",
     "get_logger",
+    "load_profile_credentials_from_csv",
     "logger",
+    "parse_profile_credentials",
     "platform_default",
     "resolve_base_dir",
+    "sort_credentials_by_site",
+    "sort_password_rows",
+    "sort_profile_names",
+    "sort_profile_records",
     "types",
+    "validate_profile_name",
     "validate_totp_secret",
     "write_private_text",
 ]

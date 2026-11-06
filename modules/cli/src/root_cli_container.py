@@ -2,13 +2,16 @@
 
 Wires feature aggregates to CliCommandSurface.
 """
+
 from __future__ import annotations
 
 from modules.cli.src.surface_cli_command import CliCommandSurface
-from modules.shared.src.contract_google_aggregate import IGoogleAggregate
-from modules.shared.src.contract_password_aggregate import IPasswordAggregate
-from modules.shared.src.contract_profile_aggregate import IProfileAggregate
-from modules.shared.src.contract_workspace_aggregate import IWorkspaceAggregate
+from modules.shared.src.google.contract_google_aggregate import IGoogleAggregate
+from modules.shared.src.password.contract_password_aggregate import IPasswordAggregate
+from modules.shared.src.profile.contract_profile_aggregate import IProfileAggregate
+from modules.shared.src.workspace.contract_workspace_aggregate import (
+    IWorkspaceAggregate,
+)
 
 
 class CliContainer:
@@ -31,4 +34,3 @@ class CliContainer:
     def get_surface(self) -> CliCommandSurface:
         """Return initialized CLI command surface."""
         return self.surface
-

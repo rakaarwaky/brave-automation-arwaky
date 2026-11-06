@@ -9,6 +9,7 @@ The file handler is resolved lazily (at first emitted record) so that
 importing this module never creates or writes to the real XDG state
 directory — this keeps the test suite able to redirect paths first.
 """
+
 from __future__ import annotations
 
 import contextlib
@@ -23,7 +24,23 @@ import structlog
 
 from . import taxonomy_common_constant as constants
 
-_SENSITIVE_KEYS = frozenset({"password", "secret", "token", "key", "authorization", "auth", "passwd"})
+_SENSITIVE_KEYS = frozenset(
+    {
+        "password",
+        "secret",
+        "token",
+        "key",
+        "authorization",
+        "auth",
+        "passwd",
+        "username",
+        "email",
+        "totp_secret",
+        "totp",
+        "2fa",
+        "otp",
+    }
+)
 
 
 def _redact_sensitive_data(
@@ -33,7 +50,10 @@ def _redact_sensitive_data(
 ) -> MutableMapping[str, Any]:
     """Scrub potential sensitive values from the log event dictionary."""
     for k in list(event_dict.keys()):
-        if any(sens in k.lower() for sens in _SENSITIVE_KEYS):
+        k_lower = k.lower()
+        if k_lower in _SENSITIVE_KEYS or any(
+            sens in k_lower for sens in _SENSITIVE_KEYS
+        ):
             event_dict[k] = "[REDACTED]"
     return event_dict
 
@@ -42,6 +62,8 @@ def _create_lazy_file_handler(formatter: logging.Formatter) -> logging.Handler:
     """Create a file handler that opens its target on first emit, resolving path late."""
 
     class LazyFileHandler(logging.Handler):
+        _baa_owned: bool = True
+
         def __init__(self, fmt: logging.Formatter) -> None:
             super().__init__()
             self.setFormatter(fmt)
@@ -49,7 +71,7 @@ def _create_lazy_file_handler(formatter: logging.Formatter) -> logging.Handler:
 
         def _resolve(self) -> logging.Handler:
             if self._inner is None:
-                if os.environ.get("BWC_NO_FILE_LOG"):
+                if os.environ.get("BAA_NO_FILE_LOG"):
                     self._inner = logging.NullHandler()
                 else:
                     try:
@@ -62,7 +84,9 @@ def _create_lazy_file_handler(formatter: logging.Formatter) -> logging.Handler:
                             pass
 
                         if not log_file.exists():
-                            fd = os.open(log_file, os.O_CREAT | os.O_WRONLY | os.O_APPEND, 0o600)
+                            fd = os.open(
+                                log_file, os.O_CREAT | os.O_WRONLY | os.O_APPEND, 0o600
+                            )
                             os.close(fd)
 
                         handler = logging.handlers.RotatingFileHandler(
@@ -95,13 +119,13 @@ def _create_lazy_file_handler(formatter: logging.Formatter) -> logging.Handler:
     return LazyFileHandler(formatter)
 
 
-def setup_logger(name: str = "bwc") -> Any:
+def setup_logger(name: str = "baa") -> Any:
     """
-    Initialize and configure the bwc structlog logger.
+    Initialize and configure the baa structlog logger.
 
     Sets up dual logging output:
     - Console (stdout) with colored rendering (respecting NO_COLOR)
-    - Persistent rotating log file in XDG state path (~/.local/state/bwc/log/app.log)
+    - Persistent rotating log file in XDG state path (~/.local/state/baa/log/app.log)
       created 0700 / 0600, recording browser profile and password management operations.
 
     Args:
@@ -144,26 +168,32 @@ def setup_logger(name: str = "bwc") -> Any:
     )
 
     # Resolve log level from environment
-    env_level = os.environ.get("BWC_LOG_LEVEL", "INFO").upper()
+    env_level = os.environ.get("BAA_LOG_LEVEL", "INFO").upper()
     log_level = getattr(logging, env_level, logging.INFO)
 
     root_logger = logging.getLogger()
     root_logger.setLevel(log_level)
 
-    # Clear pre-existing handlers
+    # Clear pre-existing handlers owned by baa
     for handler in list(root_logger.handlers):
-        root_logger.removeHandler(handler)
+        if getattr(handler, "_baa_owned", False):
+            root_logger.removeHandler(handler)
 
     # Console handler
-    console_handler = logging.StreamHandler(sys.stdout)
+    class _BaaConsoleHandler(logging.StreamHandler):
+        _baa_owned: bool = True
+
+    console_handler = _BaaConsoleHandler(sys.stdout)
     console_handler.setFormatter(console_formatter)
     root_logger.addHandler(console_handler)
 
     # XDG State File handler (opens lazily, owner-only permissions, rotating)
-    root_logger.addHandler(_create_lazy_file_handler(file_formatter))
+    file_handler = _create_lazy_file_handler(file_formatter)
+    root_logger.addHandler(file_handler)
 
     structlog.configure(
-        processors=shared_processors + [structlog.stdlib.ProcessorFormatter.wrap_for_formatter],
+        processors=shared_processors
+        + [structlog.stdlib.ProcessorFormatter.wrap_for_formatter],
         wrapper_class=structlog.stdlib.BoundLogger,
         logger_factory=structlog.stdlib.LoggerFactory(),
         cache_logger_on_first_use=True,
@@ -174,4 +204,3 @@ def setup_logger(name: str = "bwc") -> Any:
 logger = setup_logger()
 configure_logger = setup_logger
 get_logger = structlog.get_logger
-

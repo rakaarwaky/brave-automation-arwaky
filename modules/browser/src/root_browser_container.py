@@ -3,6 +3,7 @@
 Wires browser capabilities (Resolver, Selector, Executor, Connector)
 to BrowserOrchestrator and provides driver access.
 """
+
 from __future__ import annotations
 
 from typing import Any
@@ -10,15 +11,19 @@ from typing import Any
 from modules.browser.src.agent_browser_orchestrator import BrowserOrchestrator
 from modules.browser.src.capabilities_browser_connector import BrowserCdpConnector
 from modules.browser.src.capabilities_browser_executor import BrowserProcessExecutor
+from modules.browser.src.capabilities_browser_kind_selector import BrowserKindSelector
 from modules.browser.src.capabilities_browser_resolver import BrowserBinaryResolver
 from modules.browser.src.capabilities_browser_selector import BrowserPortSelector
-from modules.shared.src.contract_browser_aggregate import IBrowserAggregate
-from modules.shared.src.contract_browser_protocol import (
+from modules.browser.src.capabilities_browser_session_flush import BrowserSessionFlusher
+from modules.shared.src.browser.contract_browser_aggregate import IBrowserAggregate
+from modules.shared.src.browser.contract_browser_protocol import (
     IBrowserConnectorProtocol,
     IBrowserDriverProtocol,
     IBrowserExecutorProtocol,
+    IBrowserKindSelectorProtocol,
     IBrowserResolverProtocol,
     IBrowserSelectorProtocol,
+    IBrowserSessionFlushProtocol,
 )
 from modules.shared.src.taxonomy_common_vo import PortNumber, ProfileName
 
@@ -34,11 +39,15 @@ class BraveProcessManager(IBrowserDriverProtocol):
         self._connector: IBrowserConnectorProtocol = BrowserCdpConnector()
         self.proc: Any = None
 
-    def start(self, profile: ProfileName | str | None = None, headless: bool = False) -> Any:
+    def start(
+        self, profile: ProfileName | str | None = None, headless: bool = False
+    ) -> Any:
         bin_path, args = self._resolver.resolve_binary("brave")
         if self.port <= 0:
             self.port = self._selector.select_free_port()
-        self.proc = self._executor.execute_process(bin_path, args, self.port, profile, headless)
+        self.proc = self._executor.execute_process(
+            bin_path, args, self.port, profile, headless
+        )
         return self.proc
 
     def stop(self) -> None:
@@ -61,11 +70,15 @@ class BrowserContainer:
         self.selector: IBrowserSelectorProtocol = BrowserPortSelector()
         self.executor: IBrowserExecutorProtocol = BrowserProcessExecutor()
         self.connector: IBrowserConnectorProtocol = BrowserCdpConnector()
+        self.session_flusher: IBrowserSessionFlushProtocol = BrowserSessionFlusher()
+        self.kind_selector: IBrowserKindSelectorProtocol = BrowserKindSelector()
         self.orchestrator: IBrowserAggregate = BrowserOrchestrator(
             resolver=self.resolver,
             selector=self.selector,
             executor=self.executor,
             connector=self.connector,
+            session_flusher=self.session_flusher,
+            kind_selector=self.kind_selector,
         )
         self.driver: IBrowserDriverProtocol = BraveProcessManager(port=port)
 
@@ -76,3 +89,11 @@ class BrowserContainer:
     def get_driver(self) -> IBrowserDriverProtocol:
         """Return backward-compatible browser driver."""
         return self.driver
+
+    def get_session_flusher(self) -> IBrowserSessionFlushProtocol:
+        """Return the CDP session cookie flush capability."""
+        return self.session_flusher
+
+    def get_kind_selector(self) -> IBrowserKindSelectorProtocol:
+        """Return the browser kind selection capability."""
+        return self.kind_selector

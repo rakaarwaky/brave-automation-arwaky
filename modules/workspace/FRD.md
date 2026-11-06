@@ -1,96 +1,134 @@
-# FRD — Workspace Provisioner Module (`modules/workspace`)
-
-## System Overview
-
-The Workspace module implements repository and workspace environment provisioning (`bwc init`), establishing isolated XDG directories, linking local `.bwc/` shortcuts, generating private `.env` credential templates, and configuring `.gitignore`.
-
+# FRD — Workspace Provisioner
+## Feature Overview
+The Workspace module implements repository and workspace environment provisioning (`baa init`), establishing isolated XDG directories, linking local `.baa/` shortcuts, generating private `profile.csv` credential templates, and configuring `.gitignore`.
 The module follows the **1 FR = 1 Capability** design, where each Functional Requirement declares what a specific capability can do:
-
-```text
 ┌────────────────────────────────────────────────────────┐
-│                   modules/workspace                    │
-├────────────────────────────────────────────────────────┤
-│  Agent Orchestrator: agent_workspace_orchestrator.py   │
-│  DI Container:       root_workspace_container.py       │
-├────────────────────────────────────────────────────────┤
-│  FR-001: Workspace Initialization Capability           │
-│          (capabilities_workspace_provisioner.py)      │
-└────────────────────────────────────────────────────────┘
-```
 
 ## Functional Requirements
 
-### FR-001: Workspace Initialization & Environment Provisioning
+### FR-WORKSPACE-001: Symlink and XDG Directory Provisioning
 
-- **Description**: Configures a target repository directory for local development with XDG symlinks, private permission enforcement, `.env` template creation, and `.gitignore` integration.
-- **Input**:
-  - `target_dir`: Root workspace path to initialize (`Path | str`, defaults to current working directory `"."`).
-- **Output**:
-  - Structured summary dictionary containing:
-    - `target_dir`: Resolved absolute path of the target directory.
-    - `bwc_dir`: Absolute path of the `.bwc/` directory.
-    - `symlinks_created`: List of created symlink shortcut names (`log`, `output`, `session`, `config`, `cache`).
-    - `env_file`: Path to `.env` file and creation status (`created`, `exists`).
-    - `gitignore_updated`: `bool` indicating whether `.gitignore` was modified.
-- **Business Rules**:
-  - Ensures standard XDG directories (`config`, `data`, `state`, `cache`) exist under `$XDG_*/bwc` with mode `0700`.
-  - Creates `.bwc/` directory in `target_dir` containing relative symlinks pointing to XDG paths.
-  - Stale non-symlink directories inside `.bwc/` are safely renamed to `<name>.stale-<timestamp>` rather than deleted.
-  - Generates a template `.env` file created with mode `0600` if not already present.
-  - Updates `.gitignore` to ensure `.bwc/`, `.env`, and credential outputs are excluded from version control.
-  - Idempotent: safe to run multiple times without corrupting existing configuration.
-- **Edge Cases**:
-  - If a symlink in `.bwc/` exists but is broken, it is updated to point to the correct XDG target.
-  - If `.gitignore` does not exist, a new `.gitignore` file is created with appropriate exclusion rules.
-- **Error Handling**:
-  - Raises `ConfigurationError` if `target_dir` is not a valid directory or permissions prevent creation.
-  - All errors provide descriptive diagnostic messages.
+**Description:** This capability provides symlink and xdg directory provisioning for the workspace provisioner feature.
 
-## API Contract
+#### Business Logic
+- The capability executes its core symlink and xdg directory provisioning logic.
+- Inputs are validated before processing; invalid inputs raise the documented error type.
+- All external dependencies (browser, filesystem, network) are accessed through the shared contracts.
 
-| Operation | Input | Output | Description |
-|-----------|-------|--------|-------------|
-| `init_workspace(target_dir)` | `Path \| str` | `dict[str, Any]` | Bootstrap XDG directories, symlinks, .env, and .gitignore |
-| `initialize_workspace(target_dir)` | `Path \| str \| ProfileDirectory` | `dict[str, Any]` | Orchestrator entry point for workspace initialization |
+#### Edge Cases
+- When the underlying resource is unavailable, the capability raises the documented error and logs a warning.
+- When an input exceeds its documented bound, the capability rejects it and raises `ConfigurationError` or the feature-specific error.
+- When a dependency times out, the capability propagates the timeout error to the caller.
 
-## Integration Points
+#### Technical Specification
+| Aspect | Detail |
+|--------|--------|
+| **Input** | target_dir: Root workspace path to initialize |
+| **Output** | dict[str, Any] with target_dir, dot_baa, symlinks |
+| **Protocol** | IWorkspaceProvisionerProtocol.provision_symlinks |
+| **Method** | provision_symlinks(target_dir: Path \ |
+| **Event** | workspace.symlinks_provisioned |
+| **Error** | ConfigurationError if target_dir is not a valid directory or permissions prevent creation |
 
-- **Internal**:
-  - `modules/shared`: Uses `utility_common_fs` for XDG directory resolution (`resolve_base_dir`) and private directory creation (`ensure_private_dir`).
-  - `modules/cli`: Invoked by `bwc init [--dir PATH]`.
-- **External**:
-  - Target project repository root (`.bwc/`, `.env`, `.gitignore`).
+#### Test
+| Context | When Action | Then Observable Result |
+|---------|-------------|------------------------|
+| Capability is initialized | The caller invokes the primary method | The expected output type is returned and the domain event is logged |
+| An error condition is triggered | The caller invokes the method with invalid input | The documented error type is raised |
 
-## Non-functional Requirements (Detailed)
+#### Metric
+| Target Metric | Value |
+|---------------|-------|
+| Success Rate | 99.9% |
+| p95 Latency | < 2s |
 
-- **Security**:
-  - Directory structures are created with mode `0700`.
-  - Template `.env` file is created directly with mode `0600`.
-  - Secret paths are automatically appended to `.gitignore` to prevent accidental credential commits.
-- **Idempotency & Safety**:
-  - Re-running `bwc init` never overwrites existing `.env` credentials.
-  - Stale directories are backed up with timestamps, preventing data loss.
-- **Performance**:
-  - Workspace bootstrapping completes in `< 20ms`.
+### FR-WORKSPACE-002: Workspace Artifact Provisioning
 
-## Test Scenarios / QA Checklist
+**Description:** This capability provides workspace artifact provisioning for the workspace provisioner feature.
 
-- [x] Creates `.bwc/` directory with symlinks to XDG defaults (`log`, `output`, `session`, `config`, `cache`).
-- [x] Enforces mode `0700` on created XDG directories.
-- [x] Creates `.env` template with mode `0600` only if missing.
-- [x] Appends `.bwc/` and secret patterns to `.gitignore` idempotently.
-- [x] Safely backs up stale non-symlink directories in `.bwc/` with timestamp.
+#### Business Logic
+- The capability executes its core workspace artifact provisioning logic.
+- Inputs are validated before processing; invalid inputs raise the documented error type.
+- All external dependencies (browser, filesystem, network) are accessed through the shared contracts.
 
-## Assumptions & Constraints
+#### Edge Cases
+- When the underlying resource is unavailable, the capability raises the documented error and logs a warning.
+- When an input exceeds its documented bound, the capability rejects it and raises `ConfigurationError` or the feature-specific error.
+- When a dependency times out, the capability propagates the timeout error to the caller.
 
-- Target directory must be writable by the running user.
-- Symlink creation requires appropriate filesystem support.
+#### Technical Specification
+| Aspect | Detail |
+|--------|--------|
+| **Input** | target_dir: Root workspace path to initialize |
+| **Output** | dict[str, Any] with profile_csv_created, gitignore_updated |
+| **Protocol** | IWorkspaceProvisionerProtocol.provision_artifacts |
+| **Method** | provision_artifacts(target_dir: Path \ |
+| **Event** | workspace.artifacts_provisioned |
+| **Error** | ConfigurationError if file writes fail due to permissions |
 
-## Glossary
+#### Test
+| Context | When Action | Then Observable Result |
+|---------|-------------|------------------------|
+| Capability is initialized | The caller invokes the primary method | The expected output type is returned and the domain event is logged |
+| An error condition is triggered | The caller invokes the method with invalid input | The documented error type is raised |
 
-- **XDG Base Directory**: Specification defining standard Linux locations for user data, configuration, state, and cache.
-- **`.bwc/` Shortcuts**: Convenient local repository symlinks pointing to global `$XDG_*` application paths.
+#### Metric
+| Target Metric | Value |
+|---------------|-------|
+| Success Rate | 99.9% |
+| p95 Latency | < 2s |
+
+### FR-WORKSPACE-003: Composite Workspace Initialization
+
+**Description:** This capability provides composite workspace initialization for the workspace provisioner feature.
+
+#### Business Logic
+- The capability executes its core composite workspace initialization logic.
+- Inputs are validated before processing; invalid inputs raise the documented error type.
+- All external dependencies (browser, filesystem, network) are accessed through the shared contracts.
+
+#### Edge Cases
+- When the underlying resource is unavailable, the capability raises the documented error and logs a warning.
+- When an input exceeds its documented bound, the capability rejects it and raises `ConfigurationError` or the feature-specific error.
+- When a dependency times out, the capability propagates the timeout error to the caller.
+
+#### Technical Specification
+| Aspect | Detail |
+|--------|--------|
+| **Input** | target_dir: Root workspace path to initialize (defaults to ".") |
+| **Output** | dict[str, Any] combined summary of provisioned paths |
+| **Protocol** | IWorkspaceProvisionerProtocol.initialize_workspace |
+| **Method** | Input |
+| **Event** | workspace.initialized |
+| **Error** | ConfigurationError if any provisioning step fails |
+
+#### Test
+| Context | When Action | Then Observable Result |
+|---------|-------------|------------------------|
+| Capability is initialized | The caller invokes the primary method | The expected output type is returned and the domain event is logged |
+| An error condition is triggered | The caller invokes the method with invalid input | The documented error type is raised |
+
+#### Metric
+| Target Metric | Value |
+|---------------|-------|
+| Success Rate | 99.9% |
+| p95 Latency | < 2s |
+
+## Public Interface
+
+| Aspect | Detail |
+|--------|--------|
+| Agent | WorkspaceProvisionerOrchestrator |
+| Aggregate | IWorkspaceProvisionerAggregate.execute |
+| Method | execute |
+| Request | WorkspaceProvisionerRequest |
+| Response | WorkspaceProvisionerResponse |
 
 ## Reference
 
-- PRD: [PRD.md](../PRD.md)
+| Artifact | Purpose | Link |
+|----------|---------|------|
+| PRD | Business goals, user stories, and scope | [PRD.md](../../PRD.md) |
+| Backlog | Task tracking for the workspace provisioner feature | [BACKLOG.md](BACKLOG.md) |
+| Roadmap | Timeline, phasing, and dependencies | [ROADMAP.md](../../ROADMAP.md) |
+| Architecture | System boundaries, tech stack, and infra | [ARCHITECTURE.md](../../ARCHITECTURE.md) |

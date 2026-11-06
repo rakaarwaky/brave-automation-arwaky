@@ -2,6 +2,7 @@
 
 Stateless functions only.
 """
+
 from __future__ import annotations
 
 import os

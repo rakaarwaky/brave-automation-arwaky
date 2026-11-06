@@ -1,6 +1,7 @@
 """
 Google Authentication implementation package.
 """
+
 from . import capabilities_google_login as login
 from . import capabilities_google_logout as logout
 from . import capabilities_google_session as session
@@ -35,13 +36,16 @@ __all__ = [
     "list_saved_sessions",
     "load_profiles_from_csv",
     "load_session_cookies",
+    "login",
     "login_all_profiles_from_csv",
     "login_google",
     "login_profile",
     "login_profile_async",
+    "logout",
     "logout_google",
     "logout_profile",
     "logout_profile_async",
     "resolve_profile_dir",
     "save_session_cookies",
+    "session",
 ]

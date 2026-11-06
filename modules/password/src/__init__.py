@@ -1,15 +1,23 @@
 """
 Native Password Manager Package for Brave Browser.
 """
+
 from . import capabilities_password_exporter as exporter
 from . import capabilities_password_importer as importer
-from .capabilities_password_exporter import export_password_csvs, generate_password_csvs
+from . import capabilities_password_lister as lister
+from . import capabilities_password_reset as resetter
+from .capabilities_password_exporter import export_password_csvs
 from .capabilities_password_importer import import_password_csv
+from .capabilities_password_lister import list_credentials
+from .capabilities_password_reset import reset_all_passwords
 
 __all__ = [
     "export_password_csvs",
     "exporter",
-    "generate_password_csvs",
     "import_password_csv",
     "importer",
+    "list_credentials",
+    "lister",
+    "reset_all_passwords",
+    "resetter",
 ]
