@@ -22,8 +22,8 @@ orchestrator agents behind single aggregates, wired in the CLI root container.
 | Artifacts | logs and sessions under `$XDG_STATE_HOME/baa` and `$XDG_DATA_HOME/baa`; build output under `build/`. Never use `/tmp` for output a reviewer must find. |
 | Package Manager | `uv` with committed `uv.lock`; console scripts `baa` and `brave-automation-arwaky` both resolve to `modules.root_baa_entry:main`. |
 | Version Probe | `python --version` and `python3 -c "import playwright; print('playwright ok')"`. |
-| Setup | `uv pip install -e .` then `baa init`. |
-| Activation | console scripts `baa` and `brave-automation-arwaky` resolve to `modules.root_baa_entry:main`. |
+| Setup | `./scripts/install.sh` (creates `.venv`, installs `-e ".[dev]"`, verifies `playwright`). A bare `uv pip install -e .` fails: system Python is PEP 668 externally managed with no `pip`. |
+| Activation | `source .venv/bin/activate`; console scripts `baa` and `brave-automation-arwaky` resolve to `modules.root_baa_entry:main`. |
 
 ## Project Structure
 
