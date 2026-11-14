@@ -14,7 +14,7 @@ from modules.cli.src.surface_cli_controller import (
     _MenuExit,
     run_interactive_wizard,
 )
-from modules.shared.src.taxonomy_common_error import (
+from modules.shared.src.common.taxonomy_common_error import (
     BraveAutomationError,
     ConfigurationError,
 )

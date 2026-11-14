@@ -8,10 +8,10 @@ from typing import Any
 from modules.shared.src.password.contract_password_protocol import (
     IPasswordResetterProtocol,
 )
-from modules.shared.src.taxonomy_common_vo import ProfileDirectory
-from modules.shared.src.utility_common_logger import logger
-from modules.shared.src.utility_password_crypto import reset_profile_logins
-from modules.shared.src.utility_profile_discovery import (
+from modules.shared.src.common.taxonomy_common_vo import ProfileDirectory
+from modules.shared.src.common.utility_common_logger import logger
+from modules.shared.src.common.utility_password_crypto import reset_profile_logins
+from modules.shared.src.common.utility_profile_discovery import (
     brave_user_data_dir,
     get_existing_brave_profiles,
 )

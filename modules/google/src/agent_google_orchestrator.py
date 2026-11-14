@@ -18,13 +18,13 @@ from modules.shared.src.google.contract_google_protocol import (
     IGoogleLogoutProtocol,
     IGoogleSessionProtocol,
 )
-from modules.shared.src.taxonomy_common_error import (
+from modules.shared.src.common.taxonomy_common_error import (
     BraveAutomationError,
     ConfigurationError,
 )
-from modules.shared.src.taxonomy_common_vo import GoogleRequest, GoogleResponse
-from modules.shared.src.utility_common_logger import logger
-from modules.shared.src.utility_profile_discovery import resolve_profile_dir
+from modules.shared.src.common.taxonomy_common_vo import GoogleRequest, GoogleResponse
+from modules.shared.src.common.utility_common_logger import logger
+from modules.shared.src.common.utility_profile_discovery import resolve_profile_dir
 
 
 class GoogleOrchestrator(IGoogleAggregate):

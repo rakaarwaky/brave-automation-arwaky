@@ -19,7 +19,7 @@ from typing import Final
 from cryptography.hazmat.primitives import padding
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 
-from modules.shared.src.taxonomy_common_vo import ProfileCreds
+from modules.shared.src.common.taxonomy_common_vo import ProfileCreds
 
 _log = logging.getLogger(__name__)
 

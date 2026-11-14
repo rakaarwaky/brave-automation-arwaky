@@ -10,7 +10,7 @@ import os
 import socket
 from pathlib import Path
 
-from modules.shared.src.taxonomy_common_constant import (
+from modules.shared.src.common.taxonomy_common_constant import (
     BRAVE_DEFAULT_USER_DATA_DIR_CANDIDATES,
     BRAVE_USER_DATA_DIR_ENV,
 )

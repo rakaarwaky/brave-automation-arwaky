@@ -11,8 +11,8 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any, Final
 
-from modules.shared.src.taxonomy_common_error import ConfigurationError
-from modules.shared.src.taxonomy_common_vo import ProfileCreds
+from modules.shared.src.common.taxonomy_common_error import ConfigurationError
+from modules.shared.src.common.taxonomy_common_vo import ProfileCreds
 
 _CONTROL_CHARS_RE: Final[re.Pattern[str]] = re.compile(r"[\x00-\x1f\x7f]")
 _MAX_PROFILE_NAME_BYTES: Final[int] = 255

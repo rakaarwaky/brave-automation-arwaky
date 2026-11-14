@@ -8,9 +8,9 @@ from typing import Any
 from modules.shared.src.profile.contract_profile_protocol import (
     IProfileImporterProtocol,
 )
-from modules.shared.src.taxonomy_common_vo import ProfileName, ProfileOutcome
-from modules.shared.src.utility_profile_guard import brave_is_running
-from modules.shared.src.utility_profile_mutation import (
+from modules.shared.src.common.taxonomy_common_vo import ProfileName, ProfileOutcome
+from modules.shared.src.common.utility_profile_guard import brave_is_running
+from modules.shared.src.common.utility_profile_mutation import (
     ensure_profiles as _ensure_profiles,
 )
 

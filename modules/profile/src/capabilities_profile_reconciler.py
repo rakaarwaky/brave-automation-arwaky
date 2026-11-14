@@ -14,24 +14,24 @@ from typing import Any
 from modules.shared.src.profile.contract_profile_protocol import (
     IProfileReconcilerProtocol,
 )
-from modules.shared.src.taxonomy_common_error import (
+from modules.shared.src.common.taxonomy_common_error import (
     BraveBrowserError,
     ConfigurationError,
 )
-from modules.shared.src.utility_common_logger import logger
-from modules.shared.src.utility_profile_credential import (
+from modules.shared.src.common.utility_common_logger import logger
+from modules.shared.src.common.utility_profile_credential import (
     load_profile_credentials_from_csv,
     validate_profile_name,
 )
-from modules.shared.src.utility_profile_discovery import (
+from modules.shared.src.common.utility_profile_discovery import (
     browser_user_data_dir,
     discover_profiles,
     display_name_index,
     local_state_path,
     read_local_state,
 )
-from modules.shared.src.utility_profile_guard import brave_is_running
-from modules.shared.src.utility_profile_mutation import (
+from modules.shared.src.common.utility_profile_guard import brave_is_running
+from modules.shared.src.common.utility_profile_mutation import (
     _backup_local_state,
     _profile_registry_lock,
     _write_local_state,

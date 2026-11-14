@@ -1,14 +1,18 @@
 """
 Shared primitives, errors, types, constants, fs utilities, and logging.
+
+The implementation lives in the ``common`` subpackage; this module re-exports
+the public surface so existing ``modules.shared.src.<name>`` imports keep
+working.
 """
 
-from . import taxonomy_common_constant as constants
-from . import taxonomy_common_error as errors
-from . import taxonomy_common_vo as types
-from . import utility_common_fs as fsutil
-from . import utility_common_logger as logger_module
-from . import utility_common_totp as totp
-from .taxonomy_common_constant import (
+from .common import taxonomy_common_constant as constants
+from .common import taxonomy_common_error as errors
+from .common import taxonomy_common_vo as types
+from .common import utility_common_fs as fsutil
+from .common import utility_common_logger as logger_module
+from .common import utility_common_totp as totp
+from .common.taxonomy_common_constant import (
     APP_NAME,
     DEFAULT_CACHE,
     DEFAULT_CONFIG,
@@ -24,31 +28,31 @@ from .taxonomy_common_constant import (
     XDG_DATA_ROOT,
     XDG_STATE_HOME,
 )
-from .taxonomy_common_error import (
+from .common.taxonomy_common_error import (
     BraveAutomationError,
     BraveBrowserError,
     ConfigurationError,
     PasswordManagerError,
     ProfileError,
 )
-from .taxonomy_common_vo import (
+from .common.taxonomy_common_vo import (
     ProfileCreds,
     ProfileOutcome,
     ProfileStatus,
 )
-from .utility_common_fs import (
+from .common.utility_common_fs import (
     copy_private_file,
     ensure_private_dir,
     ensure_private_file,
     write_private_text,
 )
-from .utility_common_logger import configure_logger, get_logger, logger
-from .utility_common_path import (
+from .common.utility_common_logger import configure_logger, get_logger, logger
+from .common.utility_common_path import (
     platform_default,
     resolve_base_dir,
 )
-from .utility_common_totp import generate_totp, validate_totp_secret
-from .utility_profile_credential import (
+from .common.utility_common_totp import generate_totp, validate_totp_secret
+from .common.utility_profile_credential import (
     load_profile_credentials_from_csv,
     parse_profile_credentials,
     sort_credentials_by_site,

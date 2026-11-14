@@ -25,7 +25,7 @@ from modules.shared.src.browser.contract_browser_protocol import (
     IBrowserSelectorProtocol,
     IBrowserSessionFlushProtocol,
 )
-from modules.shared.src.taxonomy_common_vo import PortNumber, ProfileName
+from modules.shared.src.common.taxonomy_common_vo import PortNumber, ProfileName
 
 
 class BraveProcessManager(IBrowserDriverProtocol):

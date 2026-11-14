@@ -9,13 +9,13 @@ from pathlib import Path
 
 import pytest
 
-from modules.shared.src.utility_common_fs import (
+from modules.shared.src.common.utility_common_fs import (
     copy_private_file,
     ensure_private_dir,
     ensure_private_file,
     write_private_text,
 )
-from modules.shared.src.utility_common_path import resolve_base_dir
+from modules.shared.src.common.utility_common_path import resolve_base_dir
 
 
 class TestUnitSharedFs:

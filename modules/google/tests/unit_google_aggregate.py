@@ -8,7 +8,7 @@ launching a browser.
 from __future__ import annotations
 
 from modules.google.src.root_google_container import GoogleContainer
-from modules.shared.src.taxonomy_common_vo import GoogleRequest, GoogleResponse
+from modules.shared.src.common.taxonomy_common_vo import GoogleRequest, GoogleResponse
 
 
 class TestGoogleAggregateDispatch:

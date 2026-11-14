@@ -15,7 +15,7 @@ from modules.cli.src.surface_cli_command import CliCommandSurface
 from modules.shared.src.google.contract_google_aggregate import IGoogleAggregate
 from modules.shared.src.password.contract_password_aggregate import IPasswordAggregate
 from modules.shared.src.profile.contract_profile_aggregate import IProfileAggregate
-from modules.shared.src.taxonomy_common_vo import (
+from modules.shared.src.common.taxonomy_common_vo import (
     GoogleRequest,
     GoogleResponse,
     PasswordRequest,

@@ -17,9 +17,9 @@ from typing import Any, Final
 from modules.shared.src.browser.contract_browser_protocol import (
     IBrowserExecutorProtocol,
 )
-from modules.shared.src.taxonomy_common_error import BraveBrowserError
-from modules.shared.src.taxonomy_common_vo import PortNumber, ProfileName
-from modules.shared.src.utility_common_logger import logger
+from modules.shared.src.common.taxonomy_common_error import BraveBrowserError
+from modules.shared.src.common.taxonomy_common_vo import PortNumber, ProfileName
+from modules.shared.src.common.utility_common_logger import logger
 
 _STANDARD_BROWSER_FLAGS: Final[list[str]] = [
     "--no-first-run",
@@ -64,7 +64,7 @@ class BrowserProcessExecutor(IBrowserExecutorProtocol):
             cmd.append("--headless=new")
         cmd.append("about:blank")
 
-        from modules.shared.src.utility_profile_guard import (
+        from modules.shared.src.common.utility_profile_guard import (
             brave_is_running,
             close_running_brave,
         )

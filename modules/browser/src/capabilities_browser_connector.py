@@ -26,9 +26,9 @@ else:
 from modules.shared.src.browser.contract_browser_protocol import (
     IBrowserConnectorProtocol,
 )
-from modules.shared.src.taxonomy_common_error import BraveBrowserError
-from modules.shared.src.taxonomy_common_vo import PortNumber
-from modules.shared.src.utility_common_logger import logger
+from modules.shared.src.common.taxonomy_common_error import BraveBrowserError
+from modules.shared.src.common.taxonomy_common_vo import PortNumber
+from modules.shared.src.common.utility_common_logger import logger
 
 
 # ─── Block 1: Class Definition & Constructor ──────────────

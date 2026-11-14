@@ -13,12 +13,12 @@ from modules.shared.src.password.contract_password_protocol import (
     IPasswordListerProtocol,
     IPasswordResetterProtocol,
 )
-from modules.shared.src.taxonomy_common_error import (
+from modules.shared.src.common.taxonomy_common_error import (
     BraveAutomationError,
     ConfigurationError,
 )
-from modules.shared.src.taxonomy_common_vo import PasswordRequest, PasswordResponse
-from modules.shared.src.utility_common_logger import logger
+from modules.shared.src.common.taxonomy_common_vo import PasswordRequest, PasswordResponse
+from modules.shared.src.common.utility_common_logger import logger
 
 
 class PasswordOrchestrator(IPasswordAggregate):

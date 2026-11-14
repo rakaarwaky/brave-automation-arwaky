@@ -235,7 +235,7 @@ class TestPasswordCryptoAndSync:
     """Test password encryption, decryption, and cross-profile Login Data sync."""
 
     def test_encrypt_decrypt_roundtrip(self) -> None:
-        from modules.shared.src.utility_password_crypto import (
+        from modules.shared.src.common.utility_password_crypto import (
             decrypt_brave_password,
             encrypt_brave_password,
         )
@@ -252,7 +252,7 @@ class TestPasswordCryptoAndSync:
     def test_sync_credentials_across_multiple_profiles(self, tmp_path: Path) -> None:
         import sqlite3
 
-        from modules.shared.src.utility_password_crypto import (
+        from modules.shared.src.common.utility_password_crypto import (
             decrypt_brave_password,
             sync_credentials_to_profile_logins,
         )
@@ -315,7 +315,7 @@ class TestPasswordReset:
         import sqlite3
 
         from modules.password.src.capabilities_password_reset import reset_all_passwords
-        from modules.shared.src.utility_password_crypto import (
+        from modules.shared.src.common.utility_password_crypto import (
             sync_credentials_to_profile_logins,
         )
 

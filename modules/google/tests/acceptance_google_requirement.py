@@ -9,7 +9,7 @@ from __future__ import annotations
 import pytest
 
 from modules.google.src.capabilities_google_login import GoogleLoginAutomation
-from modules.shared.src.taxonomy_common_error import ConfigurationError
+from modules.shared.src.common.taxonomy_common_error import ConfigurationError
 
 
 class TestGoogleCSVAcceptance:

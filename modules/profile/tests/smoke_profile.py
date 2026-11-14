@@ -12,7 +12,7 @@ from modules.shared.src.profile.contract_profile_protocol import (
     IProfileResetterProtocol,
     IProfileSyncProtocol,
 )
-from modules.shared.src.taxonomy_common_vo import ProfileRequest, ProfileResponse
+from modules.shared.src.common.taxonomy_common_vo import ProfileRequest, ProfileResponse
 
 
 def test_profile_protocols_are_public() -> None:

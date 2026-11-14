@@ -1,15 +1,15 @@
 """Brave Profile Management implementation package."""
 
-from modules.shared.src import utility_profile_discovery as discovery
-from modules.shared.src.taxonomy_common_constant import (
+from modules.shared.src.common import utility_profile_discovery as discovery
+from modules.shared.src.common.taxonomy_common_constant import (
     SUPPORTED_BROWSERS,
     USER_DATA_DIR_ENV,
 )
-from modules.shared.src.utility_profile_credential import (
+from modules.shared.src.common.utility_profile_credential import (
     parse_profile_credentials,
     validate_profile_name,
 )
-from modules.shared.src.utility_profile_discovery import (
+from modules.shared.src.common.utility_profile_discovery import (
     brave_user_data_dir,
     browser_user_data_dir,
     candidate_user_data_dirs,
@@ -20,7 +20,7 @@ from modules.shared.src.utility_profile_discovery import (
     local_state_path,
     read_local_state,
 )
-from modules.shared.src.utility_profile_guard import brave_is_running
+from modules.shared.src.common.utility_profile_guard import brave_is_running
 
 from .capabilities_profile_exporter import ProfileExporter
 from .capabilities_profile_importer import (

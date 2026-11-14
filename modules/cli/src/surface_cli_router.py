@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import argparse
 
-from modules.shared.src.taxonomy_common_constant import SUPPORTED_BROWSERS
+from modules.shared.src.common.taxonomy_common_constant import SUPPORTED_BROWSERS
 
 
 def build_cli_parser(version: str = "0.3.0") -> argparse.ArgumentParser:

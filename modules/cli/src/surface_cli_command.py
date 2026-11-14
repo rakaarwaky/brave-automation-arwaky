@@ -21,21 +21,21 @@ from modules.cli.src.surface_cli_router import build_cli_parser
 from modules.shared.src.google.contract_google_aggregate import IGoogleAggregate
 from modules.shared.src.password.contract_password_aggregate import IPasswordAggregate
 from modules.shared.src.profile.contract_profile_aggregate import IProfileAggregate
-from modules.shared.src.taxonomy_common_error import (
+from modules.shared.src.common.taxonomy_common_error import (
     BraveAutomationError,
     ConfigurationError,
 )
-from modules.shared.src.taxonomy_common_vo import (
+from modules.shared.src.common.taxonomy_common_vo import (
     GoogleRequest,
     PasswordRequest,
     ProfileName,
     ProfileRequest,
 )
-from modules.shared.src.utility_common_logger import logger
-from modules.shared.src.utility_profile_credential import (
+from modules.shared.src.common.utility_common_logger import logger
+from modules.shared.src.common.utility_profile_credential import (
     load_profile_credentials_from_csv,
 )
-from modules.shared.src.utility_profile_discovery import (
+from modules.shared.src.common.utility_profile_discovery import (
     browser_user_data_dir,
     discover_profiles,
     get_existing_brave_profiles,

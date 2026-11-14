@@ -21,7 +21,7 @@ from modules.shared.src.password.contract_password_protocol import (
     IPasswordListerProtocol,
     IPasswordResetterProtocol,
 )
-from modules.shared.src.taxonomy_common_vo import PasswordRequest
+from modules.shared.src.common.taxonomy_common_vo import PasswordRequest
 
 
 class TestPasswordContract:

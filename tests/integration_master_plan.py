@@ -24,13 +24,13 @@ from modules.google.src.capabilities_google_login import GoogleLoginAutomation
 from modules.google.src.capabilities_google_logout import GoogleLogoutAutomation
 from modules.google.src.capabilities_google_session import GoogleSessionStorage
 from modules.profile.src.capabilities_profile_importer import ensure_profiles
-from modules.shared.src.taxonomy_common_error import ConfigurationError
-from modules.shared.src.taxonomy_common_vo import GoogleRequest
-from modules.shared.src.utility_common_logger import (
+from modules.shared.src.common.taxonomy_common_error import ConfigurationError
+from modules.shared.src.common.taxonomy_common_vo import GoogleRequest
+from modules.shared.src.common.utility_common_logger import (
     _SENSITIVE_KEYS,
     _redact_sensitive_data,
 )
-from modules.shared.src.utility_profile_credential import (
+from modules.shared.src.common.utility_profile_credential import (
     load_profile_credentials_from_csv,
 )
 from modules.workspace.src.capabilities_workspace_initializer import (

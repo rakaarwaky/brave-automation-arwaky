@@ -7,7 +7,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-from modules.shared.src.taxonomy_common_vo import ProfileName
+from modules.shared.src.common.taxonomy_common_vo import ProfileName
 
 
 class IGoogleLoginProtocol(ABC):

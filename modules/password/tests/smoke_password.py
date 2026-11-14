@@ -17,7 +17,7 @@ from modules.shared.src.password.contract_password_protocol import (
     IPasswordListerProtocol,
     IPasswordResetterProtocol,
 )
-from modules.shared.src.taxonomy_common_vo import PasswordRequest, PasswordResponse
+from modules.shared.src.common.taxonomy_common_vo import PasswordRequest, PasswordResponse
 
 
 def test_container_returns_password_aggregate() -> None:

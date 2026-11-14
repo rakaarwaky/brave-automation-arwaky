@@ -10,7 +10,7 @@ import pytest
 
 from modules.profile.src.capabilities_profile_reconciler import ProfileReconciler
 from modules.profile.src.capabilities_profile_renamer import ProfileRenamer
-from modules.shared.src.utility_profile_discovery import (
+from modules.shared.src.common.utility_profile_discovery import (
     read_local_state,
 )
 
@@ -200,13 +200,13 @@ class TestProfileReconcilerPrune:
         csv_file = tmp_path / "profile.csv"
         csv_file.write_text("no,profile,username,password\n", encoding="utf-8")
 
-        import modules.shared.src.utility_profile_guard as guard
+        import modules.shared.src.common.utility_profile_guard as guard
 
         # safe_prune_unknown resolves brave_is_running via importlib at call time,
         # so patching the guard module attribute is sufficient.
         monkeypatch.setattr(guard, "brave_is_running", lambda *a, **k: True)
 
-        from modules.shared.src.taxonomy_common_error import BraveBrowserError
+        from modules.shared.src.common.taxonomy_common_error import BraveBrowserError
 
         with pytest.raises(BraveBrowserError, match="running browser"):
             ProfileReconciler().reconcile_profiles(

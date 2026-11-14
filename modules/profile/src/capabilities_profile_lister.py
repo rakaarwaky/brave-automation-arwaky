@@ -9,8 +9,8 @@ from pathlib import Path
 from typing import Any
 
 from modules.shared.src.profile.contract_profile_protocol import IProfileListerProtocol
-from modules.shared.src.taxonomy_common_vo import ProfileName
-from modules.shared.src.utility_profile_discovery import (
+from modules.shared.src.common.taxonomy_common_vo import ProfileName
+from modules.shared.src.common.utility_profile_discovery import (
     discover_profiles,
     get_existing_brave_profiles,
 )

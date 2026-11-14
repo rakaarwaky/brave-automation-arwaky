@@ -9,8 +9,8 @@ from __future__ import annotations
 from modules.shared.src.browser.contract_browser_protocol import (
     IBrowserKindSelectorProtocol,
 )
-from modules.shared.src.taxonomy_common_error import BraveBrowserError
-from modules.shared.src.taxonomy_common_vo import BrowserKind
+from modules.shared.src.common.taxonomy_common_error import BraveBrowserError
+from modules.shared.src.common.taxonomy_common_vo import BrowserKind
 
 # ─── Block 1: Class Definition & Constructor ──────────────
 class BrowserKindSelector(IBrowserKindSelectorProtocol):

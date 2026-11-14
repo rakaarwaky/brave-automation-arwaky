@@ -6,7 +6,7 @@ from abc import ABC, abstractmethod
 from pathlib import Path
 from typing import Any
 
-from modules.shared.src.taxonomy_common_vo import ProfileDirectory
+from modules.shared.src.common.taxonomy_common_vo import ProfileDirectory
 
 
 class IWorkspaceSymlinkProvisionerProtocol(ABC):

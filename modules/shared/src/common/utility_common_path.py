@@ -10,7 +10,7 @@ import warnings
 from collections.abc import Mapping
 from pathlib import Path
 
-from modules.shared.src.taxonomy_common_constant import APP_NAME
+from modules.shared.src.common.taxonomy_common_constant import APP_NAME
 
 
 def get_home_path(*parts: str) -> Path:

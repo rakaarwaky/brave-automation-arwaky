@@ -13,9 +13,9 @@ from typing import Final
 from modules.shared.src.browser.contract_browser_protocol import (
     IBrowserResolverProtocol,
 )
-from modules.shared.src.taxonomy_common_error import BraveBrowserError
-from modules.shared.src.taxonomy_common_vo import BrowserKind
-from modules.shared.src.utility_common_logger import logger
+from modules.shared.src.common.taxonomy_common_error import BraveBrowserError
+from modules.shared.src.common.taxonomy_common_vo import BrowserKind
+from modules.shared.src.common.utility_common_logger import logger
 
 _FLATPAK_APP_IDS: Final[dict[str, str]] = {
     "brave": "com.brave.Browser",
@@ -32,7 +32,7 @@ _SNAP_PATHS: Final[dict[str, list[str]]] = {
 }
 
 _NATIVE_CANDIDATES: Final[dict[str, list[str]]] = {
-    "brave": ["brave-browser", "brave"],
+    "brave": ["brave-browser", "brave", "brave-origin", "brave-origin-stable"],
     "chrome": ["google-chrome-stable", "google-chrome", "chrome"],
     "chromium": ["chromium-browser", "chromium"],
     "edge": ["microsoft-edge-stable", "microsoft-edge"],

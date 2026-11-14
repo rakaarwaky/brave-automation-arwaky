@@ -6,7 +6,7 @@ import secrets
 import time
 from pathlib import Path
 
-from modules.shared.src.taxonomy_common_vo import ProfileDirectory
+from modules.shared.src.common.taxonomy_common_vo import ProfileDirectory
 
 
 def resolve_workspace_path(target_dir: Path | str | ProfileDirectory) -> Path:

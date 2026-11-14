@@ -11,7 +11,7 @@ import os
 from pathlib import Path
 from typing import Any, Final
 
-from modules.shared.src.taxonomy_common_constant import (
+from modules.shared.src.common.taxonomy_common_constant import (
     BRAVE_DEFAULT_USER_DATA_DIR_CANDIDATES,
     BRAVE_USER_DATA_DIR_ENV,
     CHROME_USER_DATA_DIR_CANDIDATES,
@@ -19,8 +19,8 @@ from modules.shared.src.taxonomy_common_constant import (
     EDGE_USER_DATA_DIR_CANDIDATES,
     SUPPORTED_BROWSERS,
 )
-from modules.shared.src.taxonomy_common_error import ConfigurationError
-from modules.shared.src.taxonomy_common_vo import ProfileName
+from modules.shared.src.common.taxonomy_common_error import ConfigurationError
+from modules.shared.src.common.taxonomy_common_vo import ProfileName
 
 _logger = logging.getLogger("baa.profile.discovery")
 

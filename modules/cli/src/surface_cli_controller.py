@@ -11,12 +11,12 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
-from modules.shared.src.taxonomy_common_constant import SUPPORTED_BROWSERS
-from modules.shared.src.taxonomy_common_error import (
+from modules.shared.src.common.taxonomy_common_constant import SUPPORTED_BROWSERS
+from modules.shared.src.common.taxonomy_common_error import (
     BraveAutomationError,
     ConfigurationError,
 )
-from modules.shared.src.utility_common_logger import logger
+from modules.shared.src.common.utility_common_logger import logger
 
 
 class _MenuExit(Exception):

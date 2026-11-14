@@ -16,15 +16,15 @@ from typing import Any
 from modules.shared.src.profile.contract_profile_protocol import (
     IProfileResetterProtocol,
 )
-from modules.shared.src.taxonomy_common_error import BraveBrowserError
-from modules.shared.src.utility_common_fs import write_private_text
-from modules.shared.src.utility_common_logger import logger
-from modules.shared.src.utility_profile_discovery import (
+from modules.shared.src.common.taxonomy_common_error import BraveBrowserError
+from modules.shared.src.common.utility_common_fs import write_private_text
+from modules.shared.src.common.utility_common_logger import logger
+from modules.shared.src.common.utility_profile_discovery import (
     browser_user_data_dir,
     local_state_path,
     read_local_state,
 )
-from modules.shared.src.utility_profile_guard import brave_is_running
+from modules.shared.src.common.utility_profile_guard import brave_is_running
 
 
 # ─── Block 1: Class Definition & Constructor ──────────────

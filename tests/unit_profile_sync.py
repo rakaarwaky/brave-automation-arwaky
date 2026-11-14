@@ -19,10 +19,10 @@ from modules.shared.src.profile.contract_profile_protocol import (
     IProfileResetterProtocol,
     IProfileSyncProtocol,
 )
-from modules.shared.src.taxonomy_common_error import (
+from modules.shared.src.common.taxonomy_common_error import (
     BraveAutomationError,
 )
-from modules.shared.src.taxonomy_common_vo import ProfileRequest
+from modules.shared.src.common.taxonomy_common_vo import ProfileRequest
 
 VALID_24_WORDS = "apple banana cherry date elderberry fig grape honeydew kiwi lemon mango nectarine orange papaya quince raspberry strawberry tangerine uva vanilla watermelon xigua yam zucchini"
 INVALID_CODE = "apple banana cherry"

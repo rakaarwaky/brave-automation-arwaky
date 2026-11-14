@@ -84,7 +84,7 @@ class TestResolveProfileDir:
             "Profile 1": {"name": "arwaky1005"},
             "arwaky001": {"name": "arwaky001"},
         }
-        with patch("modules.shared.src.utility_profile_discovery.discover_profiles", return_value=fake_info):
+        with patch("modules.shared.src.common.utility_profile_discovery.discover_profiles", return_value=fake_info):
             # Exact match
             assert resolve_profile_dir("arwaky001") == "arwaky001"
             # Display name match

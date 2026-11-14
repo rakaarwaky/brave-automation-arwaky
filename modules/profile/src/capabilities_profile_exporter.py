@@ -13,15 +13,15 @@ from typing import Any
 from modules.shared.src.profile.contract_profile_protocol import (
     IProfileExporterProtocol,
 )
-from modules.shared.src.taxonomy_common_error import ConfigurationError
-from modules.shared.src.utility_common_fs import write_private_text
-from modules.shared.src.utility_common_logger import logger
-from modules.shared.src.utility_profile_credential import (
+from modules.shared.src.common.taxonomy_common_error import ConfigurationError
+from modules.shared.src.common.utility_common_fs import write_private_text
+from modules.shared.src.common.utility_common_logger import logger
+from modules.shared.src.common.utility_profile_credential import (
     load_profile_credentials_from_csv,
     sort_profile_records,
     validate_profile_name,
 )
-from modules.shared.src.utility_profile_discovery import (
+from modules.shared.src.common.utility_profile_discovery import (
     browser_user_data_dir,
     discover_profiles,
     get_existing_brave_profiles,

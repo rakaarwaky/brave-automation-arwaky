@@ -20,11 +20,11 @@ import time
 from pathlib import Path
 from typing import Any, Final
 
-from modules.shared.src.taxonomy_common_error import (
+from modules.shared.src.common.taxonomy_common_error import (
     BraveBrowserError,
     ConfigurationError,
 )
-from modules.shared.src.taxonomy_common_vo import ProfileOutcome
+from modules.shared.src.common.taxonomy_common_vo import ProfileOutcome
 
 _logger = logging.getLogger("baa.profile.mutation")
 
@@ -67,7 +67,7 @@ def _backup_local_state(path: Path) -> Path | None:
 
 
 def _write_local_state(path: Path, state: dict[str, Any]) -> None:
-    _fs = importlib.import_module("modules.shared.src.utility_common_fs")
+    _fs = importlib.import_module("modules.shared.src.common.utility_common_fs")
     _fs.write_private_text(path, json.dumps(state, separators=(",", ":")))
 
 
@@ -100,9 +100,9 @@ def _profile_registry_lock(user_data_dir: Path):
 
 def _create_profiles_batch(user_data_dir: Path, names: list[str]) -> None:
     """Register multiple profiles with Brave and seed their Preferences in one batch."""
-    _fs = importlib.import_module("modules.shared.src.utility_common_fs")
+    _fs = importlib.import_module("modules.shared.src.common.utility_common_fs")
     _discovery = importlib.import_module(
-        "modules.shared.src.utility_profile_discovery"
+        "modules.shared.src.common.utility_profile_discovery"
     )
     ensure_private_dir = _fs.ensure_private_dir
     write_private_text = _fs.write_private_text
@@ -230,12 +230,12 @@ def ensure_profiles(
 ) -> list[ProfileOutcome]:
     """Make each profile from profile.csv exist as a Brave profile."""
     _credential = importlib.import_module(
-        "modules.shared.src.utility_profile_credential"
+        "modules.shared.src.common.utility_profile_credential"
     )
     _discovery = importlib.import_module(
-        "modules.shared.src.utility_profile_discovery"
+        "modules.shared.src.common.utility_profile_discovery"
     )
-    _guard = importlib.import_module("modules.shared.src.utility_profile_guard")
+    _guard = importlib.import_module("modules.shared.src.common.utility_profile_guard")
 
     if is_running is None:
         is_running = _guard.brave_is_running
@@ -358,12 +358,12 @@ def rename_profile_dir(
 ) -> dict[str, Any]:
     """Rename a profile directory and update Local State info_cache and profiles_order."""
     _credential = importlib.import_module(
-        "modules.shared.src.utility_profile_credential"
+        "modules.shared.src.common.utility_profile_credential"
     )
     _discovery = importlib.import_module(
-        "modules.shared.src.utility_profile_discovery"
+        "modules.shared.src.common.utility_profile_discovery"
     )
-    _guard = importlib.import_module("modules.shared.src.utility_profile_guard")
+    _guard = importlib.import_module("modules.shared.src.common.utility_profile_guard")
 
     base = (
         Path(user_data_dir)
@@ -549,10 +549,10 @@ def safe_prune_unknown(
     - Cache-only dirs are moved to .baa-pruned-backups/ as well, so that
       the user can recover them if the prune was mistaken.
     """
-    _guard = importlib.import_module("modules.shared.src.utility_profile_guard")
-    _fs = importlib.import_module("modules.shared.src.utility_common_fs")
+    _guard = importlib.import_module("modules.shared.src.common.utility_profile_guard")
+    _fs = importlib.import_module("modules.shared.src.common.utility_common_fs")
     _discovery = importlib.import_module(
-        "modules.shared.src.utility_profile_discovery"
+        "modules.shared.src.common.utility_profile_discovery"
     )
 
     running = _guard.brave_is_running(base)
@@ -628,7 +628,7 @@ def safe_prune_unknown(
 
 def _update_profile_preferences(prefs_path: Path, new_name: str) -> None:
     """Update the profile name in Preferences, skipping silently if absent or malformed."""
-    _fs = importlib.import_module("modules.shared.src.utility_common_fs")
+    _fs = importlib.import_module("modules.shared.src.common.utility_common_fs")
     write_private_text = _fs.write_private_text
 
     if not prefs_path.is_file():

@@ -14,7 +14,7 @@ import hmac
 import struct
 import time
 
-from modules.shared.src.taxonomy_common_error import ConfigurationError
+from modules.shared.src.common.taxonomy_common_error import ConfigurationError
 
 
 def validate_totp_secret(secret: str) -> str:

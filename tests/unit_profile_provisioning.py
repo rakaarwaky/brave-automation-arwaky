@@ -34,7 +34,7 @@ from modules.shared import (
     sort_profile_names,
     sort_profile_records,
 )
-from modules.shared.src.utility_profile_guard import socket_live as _socket_live
+from modules.shared.src.common.utility_profile_guard import socket_live as _socket_live
 
 
 class TestParseProfileCredentials:

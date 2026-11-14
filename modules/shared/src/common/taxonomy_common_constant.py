@@ -63,6 +63,7 @@ BRAVE_USER_DATA_DIR_ENV: str = "BAA_BRAVE_USER_DATA_DIR"
 USER_DATA_DIR_ENV: str = "BAA_BRAVE_USER_DATA_DIR"
 
 BRAVE_DEFAULT_USER_DATA_DIR_CANDIDATES: tuple[str, ...] = (
+    "~/.config/BraveSoftware/Brave-Origin",
     "~/.config/BraveSoftware/Brave-Browser",
     "~/.var/app/com.brave.Browser/config/BraveSoftware/Brave-Browser",
     "~/.var/app/com.brave.Browser/BraveSoftware/Brave-Browser",

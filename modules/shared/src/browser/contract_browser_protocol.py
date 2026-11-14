@@ -6,7 +6,7 @@ from abc import ABC, abstractmethod
 from contextlib import AbstractAsyncContextManager
 from typing import Any
 
-from modules.shared.src.taxonomy_common_vo import BrowserKind, PortNumber, ProfileName
+from modules.shared.src.common.taxonomy_common_vo import BrowserKind, PortNumber, ProfileName
 
 
 class IBrowserResolverProtocol(ABC):
