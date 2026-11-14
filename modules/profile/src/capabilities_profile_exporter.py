@@ -10,9 +10,6 @@ import io
 from pathlib import Path
 from typing import Any
 
-from modules.shared.src.profile.contract_profile_protocol import (
-    IProfileExporterProtocol,
-)
 from modules.shared.src.common.taxonomy_common_error import ConfigurationError
 from modules.shared.src.common.utility_common_fs import write_private_text
 from modules.shared.src.common.utility_common_logger import logger
@@ -25,6 +22,9 @@ from modules.shared.src.common.utility_profile_discovery import (
     browser_user_data_dir,
     discover_profiles,
     get_existing_brave_profiles,
+)
+from modules.shared.src.profile.contract_profile_protocol import (
+    IProfileExporterProtocol,
 )
 
 

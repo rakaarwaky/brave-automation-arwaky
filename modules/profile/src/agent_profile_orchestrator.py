@@ -13,16 +13,6 @@ from collections.abc import Coroutine
 from typing import Any
 
 from modules.shared.src.browser.contract_browser_aggregate import IBrowserAggregate
-from modules.shared.src.profile.contract_profile_aggregate import IProfileAggregate
-from modules.shared.src.profile.contract_profile_protocol import (
-    IProfileExporterProtocol,
-    IProfileImporterProtocol,
-    IProfileListerProtocol,
-    IProfileReconcilerProtocol,
-    IProfileRenamerProtocol,
-    IProfileResetterProtocol,
-    IProfileSyncProtocol,
-)
 from modules.shared.src.common.taxonomy_common_error import (
     BraveAutomationError,
     ConfigurationError,
@@ -33,6 +23,16 @@ from modules.shared.src.common.taxonomy_common_vo import (
 )
 from modules.shared.src.common.utility_common_logger import logger
 from modules.shared.src.common.utility_profile_discovery import resolve_profile_dir
+from modules.shared.src.profile.contract_profile_aggregate import IProfileAggregate
+from modules.shared.src.profile.contract_profile_protocol import (
+    IProfileExporterProtocol,
+    IProfileImporterProtocol,
+    IProfileListerProtocol,
+    IProfileReconcilerProtocol,
+    IProfileRenamerProtocol,
+    IProfileResetterProtocol,
+    IProfileSyncProtocol,
+)
 
 
 class ProfileOrchestrator(IProfileAggregate):

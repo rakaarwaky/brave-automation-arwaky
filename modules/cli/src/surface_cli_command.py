@@ -18,9 +18,6 @@ from typing import Any
 
 from modules.cli.src.surface_cli_controller import run_interactive_wizard
 from modules.cli.src.surface_cli_router import build_cli_parser
-from modules.shared.src.google.contract_google_aggregate import IGoogleAggregate
-from modules.shared.src.password.contract_password_aggregate import IPasswordAggregate
-from modules.shared.src.profile.contract_profile_aggregate import IProfileAggregate
 from modules.shared.src.common.taxonomy_common_error import (
     BraveAutomationError,
     ConfigurationError,
@@ -40,6 +37,9 @@ from modules.shared.src.common.utility_profile_discovery import (
     discover_profiles,
     get_existing_brave_profiles,
 )
+from modules.shared.src.google.contract_google_aggregate import IGoogleAggregate
+from modules.shared.src.password.contract_password_aggregate import IPasswordAggregate
+from modules.shared.src.profile.contract_profile_aggregate import IProfileAggregate
 from modules.shared.src.workspace.contract_workspace_aggregate import (
     IWorkspaceAggregate,
 )

@@ -12,6 +12,7 @@ from modules.shared.src.profile.contract_profile_protocol import (
     IProfileResetterProtocol,
     IProfileSyncProtocol,
 )
+
 from modules.shared.src.common.taxonomy_common_vo import ProfileRequest, ProfileResponse
 
 

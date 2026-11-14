@@ -4,7 +4,10 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 
-from modules.shared.src.common.taxonomy_common_vo import PasswordRequest, PasswordResponse
+from modules.shared.src.common.taxonomy_common_vo import (
+    PasswordRequest,
+    PasswordResponse,
+)
 
 
 class IPasswordAggregate(ABC):

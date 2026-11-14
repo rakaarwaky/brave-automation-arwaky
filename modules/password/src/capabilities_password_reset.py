@@ -5,15 +5,15 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from modules.shared.src.password.contract_password_protocol import (
-    IPasswordResetterProtocol,
-)
 from modules.shared.src.common.taxonomy_common_vo import ProfileDirectory
 from modules.shared.src.common.utility_common_logger import logger
 from modules.shared.src.common.utility_password_crypto import reset_profile_logins
 from modules.shared.src.common.utility_profile_discovery import (
     brave_user_data_dir,
     get_existing_brave_profiles,
+)
+from modules.shared.src.password.contract_password_protocol import (
+    IPasswordResetterProtocol,
 )
 
 

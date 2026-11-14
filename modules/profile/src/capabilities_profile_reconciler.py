@@ -11,9 +11,6 @@ import shutil
 from pathlib import Path
 from typing import Any
 
-from modules.shared.src.profile.contract_profile_protocol import (
-    IProfileReconcilerProtocol,
-)
 from modules.shared.src.common.taxonomy_common_error import (
     BraveBrowserError,
     ConfigurationError,
@@ -38,6 +35,9 @@ from modules.shared.src.common.utility_profile_mutation import (
     ensure_profiles,
     rename_profile_dir,
     safe_prune_unknown,
+)
+from modules.shared.src.profile.contract_profile_protocol import (
+    IProfileReconcilerProtocol,
 )
 
 

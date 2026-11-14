@@ -4,9 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Any, Literal, TypedDict
-
-from typing_extensions import Self
+from typing import Any, Literal, Self, TypedDict
 
 ProfileStatus = Literal["exists", "created", "would-create"]
 BrowserKind = Literal["brave", "chrome", "chromium", "edge"]

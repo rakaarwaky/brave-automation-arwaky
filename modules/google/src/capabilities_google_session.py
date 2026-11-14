@@ -19,7 +19,6 @@ else:
         Page = object
         PlaywrightError = Exception
 
-from modules.shared.src.google.contract_google_protocol import IGoogleSessionProtocol
 from modules.shared.src.common.taxonomy_common_constant import DEFAULT_SESSION
 from modules.shared.src.common.taxonomy_common_vo import ProfileName
 from modules.shared.src.common.utility_common_fs import (
@@ -28,6 +27,7 @@ from modules.shared.src.common.utility_common_fs import (
 )
 from modules.shared.src.common.utility_common_logger import logger
 from modules.shared.src.common.utility_profile_credential import validate_profile_name
+from modules.shared.src.google.contract_google_protocol import IGoogleSessionProtocol
 
 
 # ─── Block 1: Class Definition & Constructor ──────────────

@@ -11,9 +11,6 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-from modules.shared.src.password.contract_password_protocol import (
-    IPasswordExporterProtocol,
-)
 from modules.shared.src.common.taxonomy_common_constant import (
     PASSWORD_CSV_HEADER,
     PASSWORD_DEFAULT_URL,
@@ -34,6 +31,9 @@ from modules.shared.src.common.utility_profile_credential import (
 from modules.shared.src.common.utility_profile_discovery import (
     brave_user_data_dir,
     get_existing_brave_profiles,
+)
+from modules.shared.src.password.contract_password_protocol import (
+    IPasswordExporterProtocol,
 )
 
 

@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
-from modules.shared.src.common.taxonomy_common_vo import ErrorCode, ErrorHint, ErrorMessage
+from modules.shared.src.common.taxonomy_common_vo import (
+    ErrorCode,
+    ErrorHint,
+    ErrorMessage,
+)
 
 
 class BraveAutomationError(Exception):

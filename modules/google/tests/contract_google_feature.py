@@ -21,6 +21,7 @@ from modules.shared.src.google.contract_google_protocol import (
     IGoogleLogoutProtocol,
     IGoogleSessionProtocol,
 )
+
 from modules.shared.src.common.taxonomy_common_vo import GoogleRequest, GoogleResponse
 
 

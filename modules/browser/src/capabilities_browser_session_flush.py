@@ -14,6 +14,7 @@ from modules.shared.src.browser.contract_browser_protocol import (
 )
 from modules.shared.src.common.utility_common_logger import logger
 
+
 # ─── Block 1: Class Definition & Constructor ──────────────
 class BrowserSessionFlusher(IBrowserSessionFlushProtocol):
     """Capability implementing bounded CDP session cookie flushing."""
