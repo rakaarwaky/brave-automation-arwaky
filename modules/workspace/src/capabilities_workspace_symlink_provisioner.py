@@ -90,20 +90,36 @@ class WorkspaceSymlinkProvisioner(IWorkspaceSymlinkProvisionerProtocol):
                 link_path.symlink_to(xdg_target)
                 created_links[link_name] = str(xdg_target)
 
-        # Step 2b: Symlink .venv in target_path to DEFAULT_VENV
+        # Step 2b: Ensure the workspace .venv slot is a usable environment.
+        #
+        # The .venv slot is shared between two writers: `scripts/install.sh`
+        # creates the real environment there, and `baa init` links the slot to
+        # DEFAULT_VENV. Blindly stashing a real virtualenv and replacing it with
+        # a link into an empty XDG directory destroys the installed CLI.
+        #
+        #   - already the XDG link       -> nothing to do
+        #   - a real virtualenv here     -> adopt it in place (uv/venv layout)
+        #   - a real venv symlink        -> adopt it in place
+        #   - any other directory/file   -> stash and link to DEFAULT_VENV
         dot_venv = target_path / ".venv"
-        if dot_venv.resolve() != DEFAULT_VENV.resolve():
+        if dot_venv.resolve() == DEFAULT_VENV.resolve():
+            pass
+        elif self._is_real_virtualenv(dot_venv):
+            logger.info(
+                "Workspace .venv virtualenv adopted in place",
+                path=str(dot_venv),
+            )
+            created_links[".venv"] = str(dot_venv)
+        else:
             if dot_venv.is_symlink() or dot_venv.exists():
-                if dot_venv.is_dir() and not dot_venv.is_symlink():
-                    moved = stash_stale_directory(dot_venv)
-                    logger.warning(
-                        "Stale workspace .venv directory moved aside before linking",
-                        path=str(dot_venv),
-                        moved_to=str(moved),
-                    )
-                else:
-                    dot_venv.unlink(missing_ok=True)
-
+                moved = stash_stale_directory(dot_venv)
+                logger.warning(
+                    "Stale workspace .venv slot moved aside before linking",
+                    path=str(dot_venv),
+                    moved_to=str(moved),
+                )
+            else:
+                dot_venv.unlink(missing_ok=True)
             if not dot_venv.exists() and not dot_venv.is_symlink():
                 dot_venv.symlink_to(DEFAULT_VENV)
                 created_links[".venv"] = str(DEFAULT_VENV)
@@ -115,5 +131,18 @@ class WorkspaceSymlinkProvisioner(IWorkspaceSymlinkProvisionerProtocol):
         }
 
     # ─── Block 3: Dunder Methods, Factories & Helpers ─────
+    @staticmethod
+    def _is_real_virtualenv(slot: Path) -> bool:
+        """Return True when ``slot`` holds a usable virtualenv.
+
+        A real virtualenv is a directory containing ``pyvenv.cfg`` (venv and
+        uv both write it at the venv root). A symlink to such a directory is
+        also adopted in place. Anything else — a plain directory, a stale
+        link, or an empty slot — is not a virtualenv.
+        """
+        if slot.is_symlink() or slot.is_dir():
+            return (slot / "pyvenv.cfg").is_file()
+        return False
+
     def __repr__(self) -> str:
         return "WorkspaceSymlinkProvisioner()"

@@ -161,6 +161,7 @@ class TestWorkspaceProvisioner:
         assert stale_log.resolve() == DEFAULT_LOG.resolve()
 
     def test_init_workspace_replaces_stale_cwd_venv(self, tmp_path: Path) -> None:
+        """A stale non-venv directory in the .venv slot is stashed and linked."""
         stale_venv = tmp_path / ".venv"
         stale_venv.mkdir(parents=True, exist_ok=True)
         (stale_venv / "dummy.txt").write_text("dummy", encoding="utf-8")
@@ -175,3 +176,48 @@ class TestWorkspaceProvisioner:
         stale_dirs = list(tmp_path.glob(".venv.stale-*"))
         assert len(stale_dirs) == 1
         assert (stale_dirs[0] / "dummy.txt").read_text(encoding="utf-8") == "dummy"
+
+    def test_init_workspace_adopts_real_venv_directory(self, tmp_path: Path) -> None:
+        """An existing virtualenv in the .venv slot survives `baa init`."""
+        real_venv = tmp_path / ".venv"
+        (real_venv / "bin").mkdir(parents=True)
+        (real_venv / "bin" / "python").write_text("#!/bin/sh\n", encoding="utf-8")
+        (real_venv / "pyvenv.cfg").write_text("home = /usr/bin\n", encoding="utf-8")
+
+        from modules.workspace.src.root_workspace_container import WorkspaceContainer
+        provisioner = WorkspaceContainer().provisioner
+        provisioner.init_workspace(tmp_path)
+
+        # The interpreter is still on disk at the same path.
+        assert (real_venv / "bin" / "python").exists()
+        assert (real_venv / "pyvenv.cfg").exists()
+        # No stashing happened: a working venv is adopted, never moved aside.
+        assert list(tmp_path.glob(".venv.stale-*")) == []
+
+    def test_init_workspace_links_empty_venv_slot(self, tmp_path: Path) -> None:
+        """An empty (non-virtualenv) .venv slot falls back to the DEFAULT_VENV link."""
+        (tmp_path / ".venv").mkdir(parents=True)
+
+        from modules.workspace.src.root_workspace_container import WorkspaceContainer
+        provisioner = WorkspaceContainer().provisioner
+        provisioner.init_workspace(tmp_path)
+
+        assert (tmp_path / ".venv").is_symlink()
+        assert (tmp_path / ".venv").resolve() == DEFAULT_VENV.resolve()
+        # The empty directory was stashed aside, not destroyed.
+        assert len(list(tmp_path.glob(".venv.stale-*"))) == 1
+
+    def test_init_workspace_is_idempotent_with_real_venv(self, tmp_path: Path) -> None:
+        """Repeated init keeps a real venv intact."""
+        real_venv = tmp_path / ".venv"
+        (real_venv / "bin").mkdir(parents=True)
+        (real_venv / "bin" / "python").write_text("#!/bin/sh\n", encoding="utf-8")
+        (real_venv / "pyvenv.cfg").write_text("home = /usr/bin\n", encoding="utf-8")
+
+        from modules.workspace.src.root_workspace_container import WorkspaceContainer
+        provisioner = WorkspaceContainer().provisioner
+        provisioner.init_workspace(tmp_path)
+        provisioner.init_workspace(tmp_path)
+
+        assert (real_venv / "bin" / "python").exists()
+        assert list(tmp_path.glob(".venv.stale-*")) == []
