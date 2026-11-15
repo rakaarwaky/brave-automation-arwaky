@@ -183,10 +183,38 @@ class ProfileResponse:
     error: str | None = None
 
 
+# ─── OmniRoute feature aggregate VOs ──────────────────────
+OmniRouteRequestOp = Literal["agy_connect"]
+
+
+@dataclass(frozen=True)
+class OmniRouteRequest:
+    """Request envelope for the OmniRoute feature aggregate."""
+
+    op: OmniRouteRequestOp
+    profile_name: str | None = None
+    csv_path: str | None = None
+    base_url: str = "http://127.0.0.1:7777"
+    dash_password: str = "CHANGEME"
+    headless: bool = False
+    dry_run: bool = False
+    skip_existing: bool = False
+    challenge_wait_seconds: int = 900
+    delay_between: float = 2.0
+
+
+@dataclass(frozen=True)
+class OmniRouteResponse:
+    """Response envelope for the OmniRoute feature aggregate."""
+
+    op: OmniRouteRequestOp
+    ok: bool
+    payload: Any
+    error: str | None = None
+
+
 # ─── Google feature aggregate VOs ──────────────────────────
 GoogleRequestOp = Literal["login", "logout", "list_sessions", "clear_session"]
-
-
 @dataclass(frozen=True)
 class GoogleRequest:
     """Request envelope for the Google feature aggregate."""

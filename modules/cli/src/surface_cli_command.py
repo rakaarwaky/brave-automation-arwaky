@@ -24,6 +24,7 @@ from modules.shared.src.common.taxonomy_common_error import (
 )
 from modules.shared.src.common.taxonomy_common_vo import (
     GoogleRequest,
+    OmniRouteRequest,
     PasswordRequest,
     ProfileName,
     ProfileRequest,
@@ -38,6 +39,9 @@ from modules.shared.src.common.utility_profile_discovery import (
     get_existing_brave_profiles,
 )
 from modules.shared.src.google.contract_google_aggregate import IGoogleAggregate
+from modules.shared.src.omniroute.contract_omniroute_aggregate import (
+    IOmniRouteAggregate,
+)
 from modules.shared.src.password.contract_password_aggregate import IPasswordAggregate
 from modules.shared.src.profile.contract_profile_aggregate import IProfileAggregate
 from modules.shared.src.workspace.contract_workspace_aggregate import (
@@ -70,11 +74,13 @@ class CliCommandSurface:
         password_aggregate: IPasswordAggregate,
         workspace_aggregate: IWorkspaceAggregate,
         google_aggregate: IGoogleAggregate,
+        omni_aggregate: IOmniRouteAggregate,
     ) -> None:
         self._profile = profile_aggregate
         self._password = password_aggregate
         self._workspace = workspace_aggregate
         self._google = google_aggregate
+        self._omni = omni_aggregate
 
     def to_profile_name(self, name: str) -> ProfileName:
         """Wrap profile name in domain ProfileName VO."""
@@ -736,8 +742,41 @@ class CliCommandSurface:
             return
         run_interactive_wizard(self)
 
+    def cmd_omni_agy(self, args: argparse.Namespace) -> None:
+        """Connect profile(s) to the Antigravity (agy) provider via Google OAuth."""
+        csv_path = getattr(args, "csv", None) or os.environ.get("BAA_CSV_PATH")
+        base_url = getattr(args, "base_url", "http://127.0.0.1:7777")
+        dash_password = getattr(args, "dash_password", "CHANGEME")
+        headless = getattr(args, "headless", False)
+        skip_existing = getattr(args, "skip_existing", False)
+        delay = getattr(args, "delay", 2.0)
+        challenge_wait = getattr(args, "challenge_wait_seconds", 900)
+        profile_name = getattr(args, "profile_name", None)
+        request = OmniRouteRequest(
+            op="agy_connect",
+            profile_name=profile_name,
+            csv_path=csv_path,
+            base_url=base_url,
+            dash_password=dash_password,
+            headless=headless,
+            skip_existing=skip_existing,
+            delay_between=delay,
+            challenge_wait_seconds=challenge_wait,
+        )
+        response = self._omni.execute(request)
+        if not response.ok:
+            raise ConfigurationError(response.error or "Agy connection failed.")
+        payload = response.payload
+        if isinstance(payload, list):
+            ok_count = sum(1 for r in payload if r.get("ok"))
+            total = len(payload)
+            logger.info("agy connection batch complete — %d/%d succeeded.", ok_count, total)
+            print(f"\n✅ Done: {ok_count}/{total} agy accounts connected.\n")
+        else:
+            status = "connected" if response.ok else "failed"
+            logger.info("agy connection %s.", status)
+            print(f"\n{status.title()} — agy connection complete.\n")
 
-_active_surface: CliCommandSurface | None = None
 
 
 def get_default_surface() -> CliCommandSurface:
@@ -837,6 +876,11 @@ def main(
                     active_surface.cmd_google_session_clear(args)
                 else:
                     parser.print_help()
+            else:
+                parser.print_help()
+        elif args.command == "omni":
+            if getattr(args, "omni_action", None) == "agy":
+                active_surface.cmd_omni_agy(args)
             else:
                 parser.print_help()
     except (ConfigurationError, BraveAutomationError) as exc:

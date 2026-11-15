@@ -414,4 +414,19 @@ def build_cli_parser(version: str = "0.3.0") -> argparse.ArgumentParser:
         help="Proceed without confirmation prompt when clearing all sessions",
     )
 
+    # ─── omni (OmniRoute) ────────────────────────────────────────
+    omni_sub = sub.add_parser("omni", help="OmniRoute provider management")
+    omni_sub.set_defaults(command="omni")
+    omni_sub.add_argument("--base-url", default="http://127.0.0.1:7777", dest="base_url", help="OmniRoute dashboard URL")
+    omni_sub.add_argument("--password", default="CHANGEME", dest="dash_password", help="Dashboard password")
+    omni_sub.add_argument("--csv", default=None, help="Path to profile.csv")
+    omni_sub.add_argument("--headless", action="store_true", help="Run dashboard/browser headlessly")
+    omni_sub.add_argument("--skip-existing", action="store_true", dest="skip_existing", help="Skip profiles already connected to agy")
+    omni_sub.add_argument("--delay", type=float, default=2.0, help="Delay between profiles in seconds")
+    omni_sub.add_argument("--challenge-wait", type=int, default=900, dest="challenge_wait_seconds", help="Max seconds to wait for CAPTCHA/2FA")
+
+    omni_agy_cmd = omni_sub.add_subparsers(dest="omni_action")
+    agy_parser = omni_agy_cmd.add_parser("agy", help="Connect a profile to the Antigravity (agy) CLI provider via Google OAuth")
+    agy_parser.add_argument("profile_name", nargs="?", default=None, help="Profile name to connect (omit for batch)")
+
     return parser
