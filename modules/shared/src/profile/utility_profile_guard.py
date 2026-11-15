@@ -142,5 +142,11 @@ def close_running_brave() -> bool:
         stderr=subprocess.DEVNULL,
         check=False,
     )
+    subprocess.run(  # nosec
+        ["pkill", "-f", "brave-origin"],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        check=False,
+    )
     time.sleep(0.5)
     return True

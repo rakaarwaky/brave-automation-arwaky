@@ -98,8 +98,16 @@ class TestCLICommands:
     def test_cli_google_login(self, tmp_path: Path) -> None:
         csv_file = tmp_path / "profile.csv"
         csv_file.write_text("no,profile,username,password\n1,prof1,u1@gmail.com,p1\n")
+        from modules.google.src.agent_google_orchestrator import GoogleOrchestrator
+        from modules.shared.src.common.taxonomy_common_vo import GoogleResponse
+
+        canned = GoogleResponse(
+            op="login",
+            ok=True,
+            payload=[{"profile": "prof1", "status": "success", "message": "OK"}],
+        )
         with (
-            patch("modules.google.login_all_profiles_from_csv", return_value=[{"profile": "prof1", "status": "success", "message": "OK"}]),
+            patch.object(GoogleOrchestrator, "execute", return_value=canned),
             patch("sys.argv", ["baa", "google", "login", "--csv", str(csv_file), "--profile", "prof1"]),
         ):
             main()
