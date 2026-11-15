@@ -367,7 +367,29 @@ async def _get_or_create_sync_code_impl(page: Any, timeout_ms: int) -> str:
         )
         await asyncio.sleep(1.0)
 
-    # 3. Click "Start a new sync chain"
+    # 2b. If the setup page shows "I have a Sync Code" (an existing chain),
+    #     prefer it over starting a brand-new chain so repeated sync runs
+    #     keep the same code instead of regenerating one each time.
+    clicked_existing = await _click_element_by_text(
+        page,
+        ["I have a sync code", "I have a Sync Code", "I have a sync chain code"],
+        timeout_s=3.0,
+    )
+    if clicked_existing:
+        logger.info("Retrieving existing Sync Chain code from 'I have a Sync Code'...")
+        await asyncio.sleep(1.0)
+        code = await _extract_sync_code_from_modal(page, timeout_s=8.0)
+        if code:
+            await _click_element_by_text(
+                page, ["OK", "Confirm", "Done", "Close"], timeout_s=2.0
+            )
+            await asyncio.sleep(0.5)
+            await _configure_sync_preferences(
+                page, sync_everything=True, custom_categories=None
+            )
+            return code
+
+    # 3. No existing chain — start a new one
     logger.info("Initiating new Brave Sync Chain...")
     clicked_start = await _click_element_by_text(
         page,
