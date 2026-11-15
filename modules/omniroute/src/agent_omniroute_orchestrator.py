@@ -8,7 +8,6 @@ import logging
 from collections.abc import Coroutine
 from typing import Any
 
-from modules.omniroute.src.capabilities_agy_omniroute import AgyOmnirouteAutomation
 from modules.shared.src.browser.contract_browser_aggregate import IBrowserAggregate
 from modules.shared.src.common.taxonomy_common_vo import (
     OmniRouteRequest,
@@ -20,6 +19,9 @@ from modules.shared.src.common.utility_profile_credential import (
 from modules.shared.src.omniroute.contract_omniroute_aggregate import (
     IOmniRouteAggregate,
 )
+from modules.shared.src.omniroute.contract_omniroute_protocol import (
+    IOmniRouteAgyProtocol,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -29,10 +31,10 @@ class OmniRouteOrchestrator(IOmniRouteAggregate):
 
     def __init__(
         self,
-        capability: AgyOmnirouteAutomation | None = None,
+        capability: IOmniRouteAgyProtocol,
         browser_agg: IBrowserAggregate | None = None,
     ):
-        self.capability = capability or AgyOmnirouteAutomation()
+        self.capability = capability
         self.browser = browser_agg
 
     # ── aggregate entry point ───────────────────────────────────

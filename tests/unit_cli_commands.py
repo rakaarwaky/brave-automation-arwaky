@@ -99,6 +99,7 @@ class TestCLICommands:
         csv_file = tmp_path / "profile.csv"
         csv_file.write_text("no,profile,username,password\n1,prof1,u1@gmail.com,p1\n")
         from modules.google.src.agent_google_orchestrator import GoogleOrchestrator
+
         from modules.shared.src.common.taxonomy_common_vo import GoogleResponse
 
         canned = GoogleResponse(
@@ -134,6 +135,7 @@ class TestCLICommands:
         from modules.profile.src.agent_profile_orchestrator import (
             ProfileOrchestrator,
         )
+
         from modules.shared.src.common.taxonomy_common_vo import ProfileResponse
 
         secret_code = (

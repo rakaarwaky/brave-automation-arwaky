@@ -8,12 +8,12 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
-
 from modules.cli.src.surface_cli_controller import (
     CliInteractiveWizard,
     _MenuExit,
     run_interactive_wizard,
 )
+
 from modules.shared.src.common.taxonomy_common_error import (
     BraveAutomationError,
     ConfigurationError,

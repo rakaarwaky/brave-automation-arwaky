@@ -15,6 +15,13 @@ import sqlite3
 import time
 from typing import TYPE_CHECKING, Any
 
+from modules.shared.src.common.taxonomy_common_vo import (
+    AuthUrl,
+    BaseUrl,
+    CallbackUrl,
+    EmailAddress,
+    StorageDbPath,
+)
 from modules.shared.src.omniroute.contract_omniroute_protocol import (
     DashboardSession,
     IOmniRouteAgyProtocol,
@@ -31,7 +38,7 @@ class AgyOmnirouteAutomation(IOmniRouteAgyProtocol):
 
     # ── dashboard helpers (sync playwright) ─────────────────────
 
-    def open_dashboard_session(self, base_url: str, dash_password: str, headless: bool = True) -> DashboardSession:
+    def open_dashboard_session(self, base_url: BaseUrl, dash_password: BaseUrl, headless: bool = True) -> DashboardSession:
         """Authenticate into the OmniRoute dashboard and return the session handle."""
         from playwright.sync_api import sync_playwright
 
@@ -39,12 +46,14 @@ class AgyOmnirouteAutomation(IOmniRouteAgyProtocol):
         browser = pw.chromium.launch(headless=headless)
         context = browser.new_context(accept_downloads=True)
         page = context.new_page()
+        base_str = str(base_url)
+        dash_pwd_str = str(dash_password)
         try:
-            login_url = f"{base_url}/login"
+            login_url = f"{base_str}/login"
             page.goto(login_url)
             page.wait_for_load_state("domcontentloaded")
             if "login" in page.url.lower():
-                page.locator("#password").fill(dash_password)
+                page.locator("#password").fill(dash_pwd_str)
                 page.get_by_role("button", name=re.compile(r"SIGN IN|LOGIN|SIGNIN|SUBMIT", re.IGNORECASE)).click()
                 page.wait_for_url(lambda u: "login" not in u.lower(), timeout=30000)
                 logger.info("Dashboard logged in via password form.")
@@ -57,7 +66,7 @@ class AgyOmnirouteAutomation(IOmniRouteAgyProtocol):
 
         return DashboardSession(pw=pw, browser=browser, page=page, base_url=base_url, dash_password=dash_password)
 
-    def dashboard_auth_url(self, session: DashboardSession) -> str:
+    def dashboard_auth_url(self, session: DashboardSession) -> AuthUrl:
         """Read the auto-generated auth URL from the dashboard's agy dialog."""
         page = session.page
         dialog = page.locator(".dialog-content, .modal-content, .bg-white, [role='dialog']")
@@ -67,17 +76,18 @@ class AgyOmnirouteAutomation(IOmniRouteAgyProtocol):
             textarea = page.locator("textarea").first
         auth_url = textarea.input_value(timeout=15000)
         stored = auth_url.strip()
-        session._last_auth_url = stored  # type: ignore[attr-defined]
-        return stored
+        session._last_auth_url = stored
+        return AuthUrl(stored)
 
-    def dashboard_submit_callback(self, session: DashboardSession, callback_url: str) -> dict[str, Any]:
+    def dashboard_submit_callback(self, session: DashboardSession, callback_url: CallbackUrl) -> dict[str, Any]:
         """Submit the OAuth callback + optionally the auth_url to the dashboard."""
         page = session.page
         cb_input = page.locator("[placeholder*='callback'], input[type='text']").first
         auth_area = page.locator("[placeholder*='auth_url'], textarea").first
         ok = False
+        cb_url_str = str(callback_url)
         try:
-            cb_input.fill(callback_url, timeout=15000)
+            cb_input.fill(cb_url_str, timeout=15000)
             ok = True
         except (OSError, RuntimeError):
             logger.warning("No callback input found; skipping manual submission.")
@@ -93,7 +103,7 @@ class AgyOmnirouteAutomation(IOmniRouteAgyProtocol):
                 btn.click()
                 page.wait_for_timeout(3000)
                 logger.info("Submitted agy callback to dashboard.")
-        return {"submitted": ok, "callback_len": len(callback_url)}
+        return {"submitted": ok, "callback_len": len(cb_url_str)}
 
     def close_dashboard_session(self, session: DashboardSession) -> None:
         try:
@@ -111,25 +121,27 @@ class AgyOmnirouteAutomation(IOmniRouteAgyProtocol):
     async def connect_agy_oauth(
         self,
         page: Page,
-        auth_url: str,
-        email: str,
+        auth_url: AuthUrl,
+        email: EmailAddress,
         password: str,
         challenge_wait_seconds: int = 900,
     ) -> dict[str, Any]:
         """Run the Google OAuth side of agy connection; may pause for manual CAPTCHA / 2FA."""
         start = time.time()
+        auth_url_str = str(auth_url)
+        email_str = str(email)
         logger.info("Opening auth url ...")
-        await page.goto(auth_url)
+        await page.goto(auth_url_str)
         await page.wait_for_load_state("domcontentloaded")
 
-        await self._resolve_account(page, email)
-        await self._submit_credentials(page, email, password)
+        await self._resolve_account(page, email_str)
+        await self._submit_credentials(page, email_str, password)
 
         while time.time() - start < challenge_wait_seconds:
             curr = page.url or ""
             if "127.0.0.1:7777/callback" in curr or "localhost:7777/callback" in curr:
                 logger.info("Callback detected; done.")
-                return {"ok": True, "email": email, "challenge": False, "message": "oauth_callback"}
+                return {"ok": True, "email": email_str, "challenge": False, "message": "oauth_callback"}
 
             consent_btns = page.get_by_role("button", name=re.compile(r"Continue|Sign in|Agree|Accept", re.IGNORECASE))
             if await consent_btns.count() > 0:
@@ -154,7 +166,7 @@ class AgyOmnirouteAutomation(IOmniRouteAgyProtocol):
             error_el = page.locator("text=Sorry, we can't sign you in")
             if await error_el.count() > 0:
                 logger.error("Google returned 'can't sign you in' — wrong credentials or blocked account.")
-                return {"ok": False, "email": email, "challenge": True, "message": "google_error"}
+                return {"ok": False, "email": email_str, "challenge": True, "message": "google_error"}
 
             next_btns = page.locator("button:has-text('Sign in'), button:has-text('Next'), a:has-text('Sign in')")
             if await next_btns.count() > 0:
@@ -169,8 +181,8 @@ class AgyOmnirouteAutomation(IOmniRouteAgyProtocol):
             logger.debug("Polling... %ds/%ds", elapsed, challenge_wait_seconds)
             await page.wait_for_timeout(min(10_000, remaining * 1000))
 
-        logger.warning("Challenge wait timed out for %s.", email)
-        return {"ok": False, "email": email, "challenge": True, "message": "timeout"}
+        logger.warning("Challenge wait timed out for %s.", email_str)
+        return {"ok": False, "email": email_str, "challenge": True, "message": "timeout"}
 
     async def _resolve_account(self, page: Page, email: str) -> None:
         """Auto-click the right account from Google's account chooser, else fill email manually."""
@@ -202,9 +214,9 @@ class AgyOmnirouteAutomation(IOmniRouteAgyProtocol):
                 await submit_btn.click()
             await page.wait_for_load_state("networkidle", timeout=30000)
 
-    def existing_agy_emails(self, storage_db: str | None = None) -> set[str]:
+    def existing_agy_emails(self, storage_db: StorageDbPath | None = None) -> set[str]:
         """Return set of emails already connected to agy in the local OmniRoute DB."""
-        db_path = storage_db or "/home/raka/.omniroute/storage.sqlite"
+        db_path = str(storage_db.value) if storage_db is not None else "/home/raka/.omniroute/storage.sqlite"
         try:
             conn = sqlite3.connect(db_path)
             cur = conn.execute(

@@ -49,8 +49,5 @@ class BrowserSessionFlusher(IBrowserSessionFlushProtocol):
             return False
         try:
             return poll() is None
-        except Exception:  # noqa: BLE001
+        except (OSError, RuntimeError, AttributeError):
             return False
-
-
-# ─── Block 3: Implementation Helpers ──────────────────────

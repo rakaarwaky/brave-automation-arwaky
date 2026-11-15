@@ -8,8 +8,12 @@ import inspect
 
 from modules.omniroute.src.agent_omniroute_orchestrator import OmniRouteOrchestrator
 from modules.omniroute.src.capabilities_agy_omniroute import AgyOmnirouteAutomation
-from modules.shared.src.omniroute.contract_omniroute_aggregate import IOmniRouteAggregate
-from modules.shared.src.omniroute.contract_omniroute_protocol import IOmniRouteAgyProtocol
+from modules.shared.src.omniroute.contract_omniroute_aggregate import (
+    IOmniRouteAggregate,
+)
+from modules.shared.src.omniroute.contract_omniroute_protocol import (
+    IOmniRouteAgyProtocol,
+)
 
 
 class TestOmniRouteContract:

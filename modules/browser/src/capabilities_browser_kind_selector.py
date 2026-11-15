@@ -6,6 +6,8 @@ and returns the canonical BrowserKind VO before binary resolution.
 
 from __future__ import annotations
 
+from typing import cast
+
 from modules.shared.src.browser.contract_browser_protocol import (
     IBrowserKindSelectorProtocol,
 )
@@ -31,7 +33,7 @@ class BrowserKindSelector(IBrowserKindSelectorProtocol):
                 f"Unknown browser kind {kind!r}; "
                 f"expected one of {sorted(self._KNOWN_KINDS)}"
             )
-        return kind  # type: ignore[return-value]
+        return cast(BrowserKind, kind)
 
     # ─── Block 3: Dunder Methods, Factories & Helpers ─────
     def __repr__(self) -> str:

@@ -8,7 +8,6 @@ from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
 import pytest
-
 from modules.google import (
     GOOGLE_SIGNOUT_URL,
     clear_session_cookies,
@@ -20,6 +19,7 @@ from modules.google import (
     resolve_profile_dir,
     save_session_cookies,
 )
+
 from modules.shared import ConfigurationError
 
 

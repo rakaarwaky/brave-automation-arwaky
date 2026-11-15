@@ -98,6 +98,68 @@ class PortNumber(int):
         return super().__new__(cls, value)
 
 
+# ─── OmniRoute / Dashboard VOs ────────────────────────────
+@dataclass(frozen=True)
+class BaseUrl:
+    """Value object representing an OmniRoute dashboard base URL."""
+
+    value: str
+
+    def __str__(self) -> str:
+        return self.value
+
+
+@dataclass(frozen=True)
+class DashPassword:
+    """Value object representing the OmniRoute dashboard admin password."""
+
+    value: str
+
+    def __str__(self) -> str:
+        return self.value
+
+
+@dataclass(frozen=True)
+class AuthUrl:
+    """Value object representing an OAuth authorization URL."""
+
+    value: str
+
+    def __str__(self) -> str:
+        return self.value
+
+
+@dataclass(frozen=True)
+class EmailAddress:
+    """Value object representing an email address."""
+
+    value: str
+
+    def __str__(self) -> str:
+        return self.value
+
+
+@dataclass(frozen=True)
+class CallbackUrl:
+    """Value object representing an OAuth callback URL."""
+
+    value: str
+
+    def __str__(self) -> str:
+        return self.value
+
+
+# ─── Storage / DB VOs ─────────────────────────────────────
+@dataclass(frozen=True)
+class StorageDbPath:
+    """Value object representing a Chromium Login Data storage database path."""
+
+    value: str
+
+    def __str__(self) -> str:
+        return self.value
+
+
 class SyncOutcome(TypedDict):
     """Result of synchronizing one profile to a Brave Sync Chain."""
 

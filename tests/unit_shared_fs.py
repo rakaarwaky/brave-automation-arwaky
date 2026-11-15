@@ -8,7 +8,6 @@ import stat
 from pathlib import Path
 
 import pytest
-
 from modules.shared.src.common.utility_common_fs import (
     copy_private_file,
     ensure_private_dir,
