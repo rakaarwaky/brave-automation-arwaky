@@ -319,6 +319,79 @@ async def _click_element_by_selector(
     return False
 
 
+async def _leave_sync_chain(page: Any, timeout_ms: int = 15000) -> bool:
+    """Click 'Leave Sync Chain' on the current profile and confirm.
+
+    Used when forcing a switch to a different chain: the profile must first
+    leave its current chain so the setup page (with 'I have a Sync Code')
+    reappears.
+
+    Returns True if a leave action was triggered, False if the button was not
+    found (nothing to leave).
+    """
+    js_click_leave = """() => {
+        function clickLeave(root) {
+            if (!root) return false;
+            const btns = root.querySelectorAll ? root.querySelectorAll('cr-button, button') : [];
+            for (const b of btns) {
+                const txt = (b.innerText || b.textContent || '').trim();
+                if (txt === 'Leave Sync Chain' || txt.includes('Leave Sync Chain')) {
+                    b.click();
+                    return true;
+                }
+            }
+            const all = root.querySelectorAll ? root.querySelectorAll('*') : [];
+            for (const c of all) {
+                if (c.shadowRoot && clickLeave(c.shadowRoot)) return true;
+            }
+            return false;
+        }
+        return clickLeave(document.body);
+    }"""
+    try:
+        clicked = await page.evaluate(js_click_leave)
+        if not clicked:
+            clicked = await _click_element_by_text(
+                page, ["Leave Sync Chain", "Leave sync chain"],
+                timeout_s=4.0,
+            )
+    except (PlaywrightError, TimeoutError, RuntimeError, TypeError, AttributeError) as exc:
+        logger.debug("_leave_sync_chain: click attempt raised notice", error=str(exc))
+        return False
+    if not clicked:
+        logger.debug("_leave_sync_chain: 'Leave Sync Chain' button not found")
+        return False
+
+    # Confirm the leave dialog(s) if any appear.
+    await asyncio.sleep(1.5)
+    js_confirm = """() => {
+        const all = document.querySelectorAll ? document.querySelectorAll('*') : [];
+        for (const c of all) {
+            if (c.shadowRoot) {
+                const d = c.shadowRoot.querySelector
+                    ? c.shadowRoot.querySelector('cr-dialog, [role=dialog], dialog')
+                    : null;
+                if (d && (d.open || d.getAttribute('open') === 'true')) {
+                    const btns = d.querySelectorAll('cr-button, button');
+                    for (const b of btns) {
+                        const t = (b.innerText || b.textContent || '').trim();
+                        if (t === 'Confirm' || t === 'OK' || t === 'Done' || t === 'Leave') {
+                            b.click();
+                        }
+                    }
+                }
+            }
+        }
+    }"""
+    try:
+        await page.evaluate(js_confirm)
+    except (PlaywrightError, TimeoutError, RuntimeError, TypeError, AttributeError) as exc:
+        logger.debug("_leave_sync_chain: confirm attempt raised notice", error=str(exc))
+
+    logger.info("_leave_sync_chain: left current chain, waiting for setup page")
+    return True
+
+
 async def _get_or_create_sync_code_impl(page: Any, timeout_ms: int) -> str:
     """Internal helper to acquire 24/25-word sync code from page."""
     await _navigate_to_sync_page(page, timeout_ms)
@@ -590,6 +663,19 @@ async def _join_sync_chain_impl(
         logger.info("Profile is already enrolled in a Sync Chain.")
         await _configure_sync_preferences(page, sync_everything, custom_categories)
         return True
+
+    # 1b. When forcing a switch to a different chain, the profile may already be
+    #     in another chain. Brave only offers "Leave Sync Chain" in that case
+    #     (no "I have a Sync Code" button), so leave the current chain first and
+    #     wait for the fresh setup page to appear.
+    if force and status.get("is_enrolled"):
+        logger.info("Force: leaving existing sync chain before joining new code...")
+        left = await _leave_sync_chain(page, timeout_ms=timeout_ms)
+        if left:
+            await asyncio.sleep(1.5)
+            # Re-navigate in case leaving the chain reloaded the page.
+            await _navigate_to_sync_page(page, timeout_ms)
+            await _wait_for_sync_ui(page, timeout_s=6.0)
 
     # 2. Click "I have a sync code"
     logger.info("Clicking 'I have a sync code'...")

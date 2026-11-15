@@ -296,22 +296,32 @@ class ProfileOrchestrator(IProfileAggregate):
                 if resolve_profile_dir(p) != resolved_src
             ]
 
+        # Read the source's on-disk chain marker after enrollment so we can
+        # compare each target against it.
+        src_seed = self._profile_sync_seed(resolved_src)
+
         for target in targets:
             target_dir = resolve_profile_dir(target)
+            target_seed = self._profile_sync_seed(target_dir)
+            # Force the join whenever the target is not already on the source's
+            # chain. The in-page short-circuit would otherwise let a profile
+            # that is enrolled in a *different* chain skip the join.
+            need_force = bool(src_seed) and target_seed != src_seed
             logger.info(
                 "Joining profile to Brave Sync Chain",
                 target=target,
                 target_dir=target_dir,
+                force_join=need_force,
+                target_seed_prefix=(target_seed[:12] or "(empty)"),
+                source_seed_prefix=(src_seed[:12] or "(empty)"),
             )
-            # Pre-check: if the target already has a chain_id on disk, we can
-            # trust the in-page short-circuit; otherwise force the join so the
-            # in-page UI is kept in sync with the on-disk state.
-            need_force = not self._profile_enrolled_on_disk(target_dir)
+            # When forcing a switch to a different chain, clear the target's
+            # on-disk sync state so the browser starts in a fresh state and the
+            # setup page shows "I have a Sync Code". Without this, the in-page
+            # "I have a Sync Code" button is hidden (the setup page shows
+            # "Leave Sync Chain" instead, which is not reliable to automate).
             if need_force:
-                logger.info(
-                    "Profile chain_id empty on disk; forcing join to source chain",
-                    profile=target,
-                )
+                self._clear_sync_state_on_disk(target_dir)
             try:
                 async with self._browser.execute(
                     profile=target_dir,
@@ -383,10 +393,15 @@ class ProfileOrchestrator(IProfileAggregate):
     ) -> bool:
         """Return True if the profile's on-disk Preferences show an active chain.
 
-        Brave writes ``brave_sync`` enrollment to the profile ``Preferences``
-        JSON only on a clean browser exit. An empty/absent ``chain_id`` means
-        the join did not actually register, even if the in-page status looked
-        enrolled.
+        Brave writes sync-chain enrollment to the profile ``Preferences`` JSON
+        only on a clean browser exit. The key differs by build:
+
+        - Standard Brave: ``brave_sync.chain_id``
+        - Brave Origin / recent builds: ``brave_sync_v2.seed`` (non-empty when
+          the profile is in a sync chain).
+
+        An absent or empty marker means the join did not actually register,
+        even if the in-page status looked enrolled.
 
         If the profile directory or its Preferences file cannot be located on
         disk (e.g. a mocked profile, or a directory that was just created),
@@ -410,10 +425,83 @@ class ProfileOrchestrator(IProfileAggregate):
                 error=str(exc),
             )
             return True
-        sync = data.get("brave_sync", {})
-        if not isinstance(sync, dict) or not sync:
-            return False
-        return bool(sync.get("chain_id", ""))
+        chain_id = (data.get("brave_sync") or {}).get("chain_id", "")
+        seed = (data.get("brave_sync_v2") or {}).get("seed", "")
+        return bool(chain_id or seed)
+
+    def _profile_sync_seed(self, dir_name: str) -> str:
+        """Return the profile's on-disk sync-chain marker (seed or chain_id).
+
+        Used to compare whether two profiles are in the same chain. Returns an
+        empty string when the profile has no enrollment marker on disk, or when
+        its directory/Preferences cannot be read.
+        """
+        base = self._user_data_dir()
+        if base is None:
+            return ""
+        pref = base / dir_name / "Preferences"
+        if not pref.is_file():
+            return ""
+        try:
+            data = json.loads(pref.read_text(encoding="utf-8"))
+        except (json.JSONDecodeError, OSError):
+            return ""
+        chain_id = (data.get("brave_sync") or {}).get("chain_id", "")
+        seed = (data.get("brave_sync_v2") or {}).get("seed", "")
+        return chain_id or seed
+
+    def _clear_sync_state_on_disk(self, dir_name: str) -> None:
+        """Remove sync-chain keys from the profile's on-disk Preferences.
+
+        When a profile is enrolled in a different chain and needs to switch to
+        the source's chain, the in-page 'I have a Sync Code' button is hidden
+        (the setup page shows 'Leave Sync Chain' instead). The only reliable
+        way to reset the enrollment state is to clear the sync keys from disk
+        before opening the browser, so the profile starts in a fresh state and
+        the setup page shows 'I have a Sync Code'.
+
+        The keys removed are: ``brave_sync``, ``brave_sync_v2``, ``sync``.
+        A backup of the original Preferences file is created at
+        ``<profile>/Preferences.pre-bak`` before modification.
+
+        No-op when the profile directory or Preferences file is absent
+        (mock/test environments).
+        """
+        base = self._user_data_dir()
+        if base is None:
+            return
+        pref = base / dir_name / "Preferences"
+        if not pref.is_file():
+            return
+        try:
+            data = json.loads(pref.read_text(encoding="utf-8"))
+        except (json.JSONDecodeError, OSError) as exc:
+            logger.debug(
+                "Could not read Preferences for sync-state clear",
+                profile=dir_name,
+                error=str(exc),
+            )
+            return
+
+        keys_to_remove = ["brave_sync", "brave_sync_v2", "sync"]
+        changed = any(k in data for k in keys_to_remove)
+        if not changed:
+            return
+
+        # Backup before modification
+        try:
+            import shutil
+            shutil.copy2(str(pref), str(pref.parent / "Preferences.pre-bak"))
+        except OSError as exc:
+            logger.debug("Could not back up Preferences before sync clear", profile=dir_name, error=str(exc))
+
+        for key in keys_to_remove:
+            data.pop(key, None)
+        try:
+            pref.write_text(json.dumps(data, indent=2), encoding="utf-8")
+            logger.info("Cleared sync-state keys on disk", profile=dir_name, keys=keys_to_remove)
+        except OSError as exc:
+            logger.warning("Failed to write cleared Preferences", profile=dir_name, error=str(exc))
 
     def _user_data_dir(self) -> Path | None:
         """Resolve the Brave user data directory from discovery, or None."""

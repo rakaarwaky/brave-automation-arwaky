@@ -100,8 +100,14 @@ class IProfileSyncProtocol(ABC):
         sync_everything: bool = True,
         custom_categories: Mapping[str, bool] | None = None,
         timeout_ms: int = 15000,
+        force: bool = False,
     ) -> bool:
-        """Join an existing sync chain with the provided 24-word code and configure sync categories."""
+        """Join an existing sync chain with the provided 24-word code and configure sync categories.
+
+        Set ``force`` to True to skip the in-page already-enrolled short-circuit
+        and always attempt to fill the code (used when the on-disk chain_id is
+        empty or stale).
+        """
         ...
 
     @abstractmethod
