@@ -8,11 +8,11 @@ import stat
 from pathlib import Path
 
 import pytest
-
 from modules.password import (
     export_password_csvs,
     import_password_csv,
 )
+
 from modules.shared import ConfigurationError, ProfileCreds
 
 

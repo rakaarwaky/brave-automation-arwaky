@@ -15,7 +15,6 @@ from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
-
 from modules.browser.src.capabilities_browser_executor import (
     _resolve_password_store_flags,
 )
@@ -24,8 +23,6 @@ from modules.google.src.capabilities_google_login import GoogleLoginAutomation
 from modules.google.src.capabilities_google_logout import GoogleLogoutAutomation
 from modules.google.src.capabilities_google_session import GoogleSessionStorage
 from modules.profile.src.capabilities_profile_importer import ensure_profiles
-from modules.shared.src.common.taxonomy_common_error import ConfigurationError
-from modules.shared.src.common.taxonomy_common_vo import GoogleRequest
 from modules.shared.src.common.utility_common_logger import (
     _SENSITIVE_KEYS,
     _redact_sensitive_data,
@@ -36,6 +33,9 @@ from modules.shared.src.common.utility_profile_credential import (
 from modules.workspace.src.capabilities_workspace_initializer import (
     WorkspaceProvisioner,
 )
+
+from modules.shared.src.common.taxonomy_common_error import ConfigurationError
+from modules.shared.src.common.taxonomy_common_vo import GoogleRequest
 
 
 class TestBrowserPasswordStoreSecurity:

@@ -7,7 +7,6 @@ from __future__ import annotations
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-
 from modules.cli.src.surface_cli_router import build_cli_parser
 from modules.profile.src.agent_profile_orchestrator import ProfileOrchestrator
 from modules.profile.src.capabilities_profile_sync import ProfileSyncAutomation
@@ -19,6 +18,7 @@ from modules.shared.src.profile.contract_profile_protocol import (
     IProfileResetterProtocol,
     IProfileSyncProtocol,
 )
+
 from modules.shared.src.common.taxonomy_common_error import (
     BraveAutomationError,
 )
@@ -70,7 +70,7 @@ class TestProfileSyncAutomation:
 
         async def _run() -> None:
             with patch(
-                "modules.profile.src.capabilities_profile_sync._get_sync_status_impl",
+                "modules.profile.src.utility_profile_sync._get_sync_status_impl",
                 new_callable=AsyncMock,
                 side_effect=[
                     {"is_enrolled": False, "status": "not_configured"},
@@ -101,7 +101,7 @@ class TestProfileSyncAutomation:
 
         async def _run() -> None:
             with patch(
-                "modules.profile.src.capabilities_profile_sync._get_sync_status_impl",
+                "modules.profile.src.utility_profile_sync._get_sync_status_impl",
                 new_callable=AsyncMock,
                 side_effect=[
                     {"is_enrolled": False, "status": "not_configured"},
@@ -124,11 +124,11 @@ class TestProfileSyncAutomation:
         async def _run() -> None:
             with (
                 patch(
-                    "modules.profile.src.capabilities_profile_sync._navigate_to_sync_page",
+                    "modules.profile.src.utility_profile_sync._navigate_to_sync_page",
                     new_callable=AsyncMock,
                 ),
                 patch(
-                    "modules.profile.src.capabilities_profile_sync._extract_sync_code_from_modal",
+                    "modules.profile.src.utility_profile_sync._extract_sync_code_from_modal",
                     new_callable=AsyncMock,
                     return_value=VALID_24_WORDS,
                 ),
@@ -155,7 +155,7 @@ class TestProfileSyncAutomation:
 
         async def _run() -> None:
             with patch(
-                "modules.profile.src.capabilities_profile_sync._navigate_to_sync_page",
+                "modules.profile.src.utility_profile_sync._navigate_to_sync_page",
                 new_callable=AsyncMock,
             ):
                 mock_leave = MagicMock()

@@ -167,7 +167,7 @@ class ProfileOrchestrator(IProfileAggregate):
             error=f"Unsupported operation {request.op}",
         )
 
-    # ─── Block 3: Dunder Methods, Factories & Helpers ────
+    # ─── Block 3: Module Helpers ─────────────────────────
     async def _get_sync_code(self, request: ProfileRequest) -> str:
         """Retrieve or create 24-word Brave Sync Chain code for a profile."""
         if self._syncer is None:
@@ -511,8 +511,8 @@ class ProfileOrchestrator(IProfileAggregate):
 
         try:
             return brave_user_data_dir()
-        except Exception as exc:  # noqa: BLE001 - discovery may raise on no dir
-            logger.debug("brave_user_data_dir resolution failed", error=str(exc))
+        except (OSError, ValueError, RuntimeError):
+            logger.debug("brave_user_data_dir resolution failed")
             return None
 
     def __repr__(self) -> str:

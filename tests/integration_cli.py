@@ -9,21 +9,21 @@ from pathlib import Path
 from unittest.mock import MagicMock
 
 import pytest
-
 from modules.cli.src.root_cli_container import CliContainer
 from modules.cli.src.surface_cli_command import CliCommandSurface
 from modules.shared.src.google.contract_google_aggregate import IGoogleAggregate
 from modules.shared.src.password.contract_password_aggregate import IPasswordAggregate
 from modules.shared.src.profile.contract_profile_aggregate import IProfileAggregate
+from modules.shared.src.workspace.contract_workspace_aggregate import (
+    IWorkspaceAggregate,
+)
+
 from modules.shared.src.common.taxonomy_common_vo import (
     GoogleRequest,
     GoogleResponse,
     PasswordRequest,
     PasswordResponse,
     ProfileResponse,
-)
-from modules.shared.src.workspace.contract_workspace_aggregate import (
-    IWorkspaceAggregate,
 )
 
 

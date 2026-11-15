@@ -31,7 +31,7 @@ import pytest
 
 
 @pytest.fixture(scope="session", autouse=True)
-def clean_sandbox() -> Generator[None, None, None]:
+def clean_sandbox() -> Generator[None]:
     """Ensure sandbox directory exists during test session and cleanup on exit."""
     (_SANDBOX_DIR / "data").mkdir(parents=True, exist_ok=True)
     (_SANDBOX_DIR / "state").mkdir(parents=True, exist_ok=True)

@@ -11,7 +11,6 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pytest
-
 from modules.profile import (
     USER_DATA_DIR_ENV,
     ProfileExporter,
@@ -25,6 +24,8 @@ from modules.profile import (
     parse_profile_credentials,
     validate_profile_name,
 )
+from modules.shared.src.common.utility_profile_guard import socket_live as _socket_live
+
 from modules.shared import (
     BraveBrowserError,
     ConfigurationError,
@@ -34,7 +35,6 @@ from modules.shared import (
     sort_profile_names,
     sort_profile_records,
 )
-from modules.shared.src.common.utility_profile_guard import socket_live as _socket_live
 
 
 class TestParseProfileCredentials:

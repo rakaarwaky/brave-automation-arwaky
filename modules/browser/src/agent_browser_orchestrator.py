@@ -61,7 +61,7 @@ class BrowserOrchestrator(IBrowserAggregate):
             profile=profile, headless=headless, browser_type=browser_type
         )
 
-    # ─── Block 3: Dunder Methods, Factories & Helpers ─────
+    # ─── Block 3: Module Helpers ──────────────────────────
     @contextlib.asynccontextmanager
     async def _create_session_context(
         self,
@@ -109,9 +109,11 @@ class BrowserOrchestrator(IBrowserAggregate):
     @staticmethod
     def _normalize_kind(browser_type: BrowserKind | str) -> BrowserKind:
         """Fallback validation when no dedicated kind selector is wired in."""
+        from typing import cast
+
         kind = str(browser_type).strip().lower()
         if kind in {"brave", "chrome", "chromium", "edge"}:
-            return kind  # type: ignore[return-value]
+            return cast(BrowserKind, kind)
         raise BraveBrowserError(f"Unknown browser kind {kind!r}")
 
     def _flush_cookies_blocking(self, proc: Any) -> None:
