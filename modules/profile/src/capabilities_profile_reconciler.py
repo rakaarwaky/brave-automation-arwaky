@@ -279,6 +279,8 @@ def _auto_fix_missing_and_mismatched(
     # Rename mismatched folders first so their target names become existing dirs;
     # missing profiles whose name is now taken are then skipped as "exists".
     for mm in mismatched:
+        if mm.get("display_only"):
+            continue
         old_dir = mm["dir_name"]
         target = mm["csv_name"]
         # If the source folder no longer exists on disk but the target does,
