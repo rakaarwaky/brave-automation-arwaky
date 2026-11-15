@@ -794,36 +794,8 @@ async def _join_sync_chain_impl(
     # 6. Configure sync preferences
     await _configure_sync_preferences(page, sync_everything, custom_categories)
 
-    # 7. Verify sync enrollment status before confirming success. If the first
-    #    pass did not register, retry one more confirm cycle (a late dialog may
-    #    still need closing) and re-check.
+    # 7. Verify sync enrollment status before confirming success.
     status_after = await _get_sync_status_impl(page, timeout_ms=5000)
-    if not status_after.get("is_enrolled", False):
-        logger.info("Enrollment not confirmed yet; retrying confirmation cycle")
-        await page.evaluate(
-            """() => {
-                const all = document.querySelectorAll ? document.querySelectorAll('*') : [];
-                for (const c of all) {
-                    if (c.shadowRoot) {
-                        const d = c.shadowRoot.querySelector
-                            ? c.shadowRoot.querySelector('cr-dialog')
-                            : null;
-                        if (d && d.open) {
-                            const btns = d.querySelectorAll('cr-button, button');
-                            for (const b of btns) {
-                                const t = (b.innerText || b.textContent || '').trim();
-                                if (t === 'Confirm' || t === 'OK' || t === 'Done') {
-                                    b.click();
-                                }
-                            }
-                        }
-                    }
-                }
-            }"""
-        )
-        await asyncio.sleep(3.0)
-        status_after = await _get_sync_status_impl(page, timeout_ms=5000)
-
     if not status_after.get("is_enrolled", False):
         logger.warning(
             "Sync join was executed but profile did not report active enrollment in sync chain."
