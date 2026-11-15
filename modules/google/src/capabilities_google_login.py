@@ -134,6 +134,50 @@ async def login_google(
     creds: Mapping[str, str],
     timeout_ms: int = 30000,
 ) -> dict[str, Any]:
+    """Execute Google sign-in workflow on a Playwright Page instance.
+
+    Wraps the underlying flow so that a browser/page closing mid-flow
+    (Playwright ``TargetClosedError`` / ``Error`` about a closed target) is
+    reported as a clear, structured failure instead of a raw traceback that
+    leaves the caller guessing whether the browser or the login failed.
+    """
+    try:
+        return await _login_google_impl(page, creds, timeout_ms)
+    except (PlaywrightError, PlaywrightTimeoutError, RuntimeError) as exc:
+        msg = str(exc)
+        # Playwright raises these when the page/browser is closed underneath us
+        # (e.g. Brave exited on its own during a challenge, or the CDP session
+        # dropped). Translate into a domain outcome the orchestrator can report.
+        lowered = msg.lower()
+        if "target" in lowered and "closed" in lowered:
+            logger.warning(
+                "Browser/page closed during Google login",
+                username=creds.get("username", ""),
+            )
+            return {
+                "status": "browser_closed",
+                "message": (
+                    "Browser closed during login (target/page no longer "
+                    "available). The browser may have exited on its own or "
+                    "the CDP session dropped; retry the profile."
+                ),
+            }
+        logger.error(
+            "Google login failed unexpectedly",
+            username=creds.get("username", ""),
+            error=msg,
+        )
+        return {
+            "status": "failed",
+            "message": f"Login flow error: {msg}",
+        }
+
+
+async def _login_google_impl(
+    page: Page,
+    creds: Mapping[str, str],
+    timeout_ms: int = 30000,
+) -> dict[str, Any]:
     """Execute Google sign-in workflow on a Playwright Page instance."""
     username = creds["username"]
     password = creds["password"]

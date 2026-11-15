@@ -129,6 +129,57 @@ class TestCLICommands:
         ):
             main()
 
+    def test_cli_profile_sync_redacts_sync_code(self) -> None:
+        """The 24-word Sync Chain code must never appear in full in logs."""
+        from modules.profile.src.agent_profile_orchestrator import (
+            ProfileOrchestrator,
+        )
+        from modules.shared.src.common.taxonomy_common_vo import ProfileResponse
+
+        secret_code = (
+            "logic loyal you monitor govern industry join switch dignity "
+            "liberty check bring dance alone faint coconut photo clip humble "
+            "clap twice walnut concert transfer soft"
+        )
+        canned = ProfileResponse(
+            op="sync_profiles",
+            ok=True,
+            payload={
+                "source_profile": "arwaky90",
+                "sync_code": secret_code,
+                "total_targets": 2,
+                "joined_count": 2,
+                "outcomes": [
+                    {"profile": "p1", "status": "joined", "error": None},
+                    {"profile": "p2", "status": "joined", "error": None},
+                ],
+            },
+        )
+        with (
+            patch.object(ProfileOrchestrator, "execute", return_value=canned),
+            patch(
+                "sys.argv",
+                ["baa", "profile", "sync", "--source", "arwaky90", "--code", "x y z"],
+            ),
+            patch("modules.cli.src.surface_cli_command.logger") as mock_logger,
+        ):
+            main()
+
+        # Inspect every logger call for the full secret; it must never appear.
+        all_calls = mock_logger.info.call_args_list
+        leaked = False
+        for call in all_calls:
+            rendered = " ".join(str(a) for a in call.args)
+            rendered += " ".join(f"{k}={v}" for k, v in call.kwargs.items())
+            if secret_code in rendered:
+                leaked = True
+                break
+        assert not leaked, "Full Sync Chain code leaked into logs"
+        # The redacted prefix form should be present instead.
+        assert any(
+            "sync_code_words" in (c.kwargs) for c in all_calls
+        ), "Expected redacted sync_code_words field in log"
+
     def test_cli_google_session_clear(self) -> None:
         with (
             patch("modules.google.clear_session_cookies", return_value=True),

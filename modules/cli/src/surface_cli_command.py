@@ -422,13 +422,27 @@ class CliCommandSurface:
             )
         ).payload
 
+        raw_code = res.get("sync_code") or ""
+        code_words = len(raw_code.split())
+        code_preview = " ".join(raw_code.split()[:2])
+        # The 24-word Sync Chain code is a secret: anyone holding it gains full
+        # access to the synced data. Log only the word count and a short prefix
+        # so it stays recoverable in logs without exfiltrating the whole code.
         logger.info(
             "Sync Chain completed",
             source=res.get("source_profile"),
-            sync_code=res.get("sync_code"),
+            sync_code_words=code_words,
+            sync_code_prefix=code_preview,
             joined=res.get("joined_count"),
             total=res.get("total_targets"),
         )
+        if code_words:
+            logger.info(
+                "Sync Chain code: %d words, prefix %r. Keep it secret; the full "
+                "code is not logged for safety.",
+                code_words,
+                code_preview,
+            )
         for outcome in res.get("outcomes", []):
             logger.info(
                 "Profile sync status",
