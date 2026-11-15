@@ -59,8 +59,14 @@ class ProfileSyncAutomation(IProfileSyncProtocol):
         sync_everything: bool = True,
         custom_categories: Mapping[str, bool] | None = None,
         timeout_ms: int = 15000,
+        force: bool = False,
     ) -> bool:
-        """Join an existing sync chain with the provided 24-word code and configure sync categories."""
+        """Join an existing sync chain with the provided 24-word code and configure sync categories.
+
+        Set ``force`` to True when the on-disk ``chain_id`` does not yet match
+        the source chain — the in-page ``is_enrolled`` check will be skipped and
+        the join will always attempt to fill the code.
+        """
         timeout = timeout_ms or self._default_timeout_ms
         return await _join_sync_chain_impl(
             page,
@@ -68,6 +74,7 @@ class ProfileSyncAutomation(IProfileSyncProtocol):
             sync_everything=sync_everything,
             custom_categories=custom_categories,
             timeout_ms=timeout,
+            force=force,
         )
 
     async def get_sync_status(
@@ -563,6 +570,7 @@ async def _join_sync_chain_impl(
     sync_everything: bool = True,
     custom_categories: Mapping[str, bool] | None = None,
     timeout_ms: int = 15000,
+    force: bool = False,
 ) -> bool:
     """Internal helper to join an existing sync chain with 24/25-word code."""
     words = sync_code.strip().split()
@@ -574,9 +582,11 @@ async def _join_sync_chain_impl(
     await _navigate_to_sync_page(page, timeout_ms)
     await _wait_for_sync_ui(page, timeout_s=6.0)
 
-    # 1. If already synced, check if enrolled in this code
+    # 1. If already synced, check if enrolled in this code. When ``force`` is
+    #    True, skip the short-circuit and always attempt to fill the code so the
+    #    in-page UI and the on-disk chain_id are kept in sync.
     status = await _get_sync_status_impl(page, timeout_ms=5000)
-    if status.get("is_enrolled"):
+    if not force and status.get("is_enrolled"):
         logger.info("Profile is already enrolled in a Sync Chain.")
         await _configure_sync_preferences(page, sync_everything, custom_categories)
         return True

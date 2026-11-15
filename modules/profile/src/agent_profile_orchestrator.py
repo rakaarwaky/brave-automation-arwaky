@@ -188,7 +188,16 @@ class ProfileOrchestrator(IProfileAggregate):
             return await self._syncer.get_or_create_sync_code(page)
 
     async def _sync_profiles(self, request: ProfileRequest) -> dict[str, Any]:
-        """Synchronize multiple Brave profiles to a shared Brave Sync Chain."""
+        """Synchronize multiple Brave profiles to a shared Brave Sync Chain.
+
+        The source profile is first enrolled in a Brave Sync Chain (creating a
+        new chain if needed). Targets are then joined to that chain.
+
+        The on-disk ``brave_sync.chain_id`` is the ground truth for enrollment.
+        The in-page check (``is_enrolled``) can mis-report when no chain
+        actually exists, so every join is followed by a disk-level
+        persistence check.
+        """
         if self._syncer is None:
             raise ConfigurationError(
                 "Profile syncer capability not configured on ProfileOrchestrator."
@@ -206,23 +215,79 @@ class ProfileOrchestrator(IProfileAggregate):
         src = request.source_profile or "Default"
         resolved_src = resolve_profile_dir(src)
 
+        outcomes: list[dict[str, Any]] = []
+
+        # 1. Enroll the source profile in a Brave Sync Chain first (create a new
+        #    chain or reuse an existing one) and persist the code. The source is
+        #    the anchor of the chain; it must itself be joined so every target
+        #    has a real chain_id to join against.
+        logger.info("Enrolling source profile in Brave Sync Chain", source=src)
+        src_persisted = False
         code = request.sync_code
-        if not code:
-            logger.info(
-                "Retrieving or generating Sync Chain code from source profile",
-                source=src,
-            )
-            dir_name = resolve_profile_dir(src)
+        src_ok = False
+        try:
             async with self._browser.execute(
-                profile=dir_name,
+                profile=resolved_src,
                 headless=request.headless,
                 browser_type=request.browser_type,
-            ) as page:
-                code = await self._syncer.get_or_create_sync_code(page)
+            ) as src_page:
+                if not code:
+                    code = await self._syncer.get_or_create_sync_code(src_page)
+                src_ok = await self._syncer.join_sync_chain(
+                    page=src_page,
+                    sync_code=code,
+                    sync_everything=request.sync_everything,
+                    custom_categories=request.custom_categories,
+                )
+            src_persisted = self._profile_enrolled_on_disk(resolved_src)
+            outcomes.append({
+                "profile": src,
+                "dir_name": resolved_src,
+                "status": "joined" if (src_ok and src_persisted) else "failed",
+                "error": None if (src_ok and src_persisted)
+                         else "source join not persisted (chain_id empty on disk)",
+            })
+        except (
+            BraveAutomationError,
+            OSError,
+            RuntimeError,
+            TimeoutError,
+            ValueError,
+        ) as exc:
+            logger.error("Failed to enroll source profile", profile=src, error=str(exc))
+            outcomes.append({
+                "profile": src,
+                "dir_name": resolved_src,
+                "status": "failed",
+                "error": f"source enrollment failed: {exc}",
+            })
+            code = None  # cannot join targets without a valid source code
+
+        # 2. Targets: all discovered profiles except the source, or an explicit
+        #    list from the request. Only join when the source enrollment
+        #    produced a usable code.
+        if not code:
+            target_list = (
+                list(request.target_profiles) if request.target_profiles is not None
+                else [p for p in all_dirs if p != resolved_src]
+            )
+            for t in target_list:
+                outcomes.append({
+                    "profile": t,
+                    "dir_name": resolve_profile_dir(t),
+                    "status": "skipped",
+                    "error": "source enrollment failed (no chain code)",
+                })
+            return {
+                "source_profile": src,
+                "sync_code": None,
+                "total_targets": len(outcomes),
+                "joined_count": self._syncer.count_joined_profiles(outcomes),
+                "outcomes": outcomes,
+            }
 
         targets: list[str]
         if request.target_profiles is None:
-            # Default to all discovered profiles except source
             targets = [p for p in all_dirs if p != resolved_src]
         else:
             targets = [
@@ -231,7 +296,6 @@ class ProfileOrchestrator(IProfileAggregate):
                 if resolve_profile_dir(p) != resolved_src
             ]
 
-        outcomes: list[dict[str, Any]] = []
         for target in targets:
             target_dir = resolve_profile_dir(target)
             logger.info(
@@ -239,6 +303,15 @@ class ProfileOrchestrator(IProfileAggregate):
                 target=target,
                 target_dir=target_dir,
             )
+            # Pre-check: if the target already has a chain_id on disk, we can
+            # trust the in-page short-circuit; otherwise force the join so the
+            # in-page UI is kept in sync with the on-disk state.
+            need_force = not self._profile_enrolled_on_disk(target_dir)
+            if need_force:
+                logger.info(
+                    "Profile chain_id empty on disk; forcing join to source chain",
+                    profile=target,
+                )
             try:
                 async with self._browser.execute(
                     profile=target_dir,
@@ -250,6 +323,7 @@ class ProfileOrchestrator(IProfileAggregate):
                         sync_code=code,
                         sync_everything=request.sync_everything,
                         custom_categories=request.custom_categories,
+                        force=need_force,
                     )
             except (
                 BraveAutomationError,
@@ -259,37 +333,33 @@ class ProfileOrchestrator(IProfileAggregate):
                 ValueError,
             ) as exc:
                 logger.error("Failed to sync profile", profile=target, error=str(exc))
-                outcomes.append(
-                    {
-                        "profile": target,
-                        "dir_name": target_dir,
-                        "status": "failed",
-                        "error": str(exc),
-                    }
-                )
+                outcomes.append({
+                    "profile": target,
+                    "dir_name": target_dir,
+                    "status": "failed",
+                    "error": str(exc),
+                })
                 continue
 
             # The join may report in-memory enrollment but fail to persist the
             # chain_id to disk (Brave only writes Preferences on clean exit).
             # The browser is now closed and flushed, so verify from disk.
             persisted = self._profile_enrolled_on_disk(target_dir)
-            outcomes.append(
-                {
-                    "profile": target,
-                    "dir_name": target_dir,
-                    "status": "joined" if (success and persisted) else "failed",
-                    "error": (
-                        None
-                        if (success and persisted)
-                        else "join not persisted (chain_id empty on disk)"
-                    ),
-                }
-            )
+            outcomes.append({
+                "profile": target,
+                "dir_name": target_dir,
+                "status": "joined" if (success and persisted) else "failed",
+                "error": (
+                    None
+                    if (success and persisted)
+                    else "join not persisted (chain_id empty on disk)"
+                ),
+            })
 
         return {
             "source_profile": src,
             "sync_code": code,
-            "total_targets": len(targets),
+            "total_targets": len(outcomes),
             "joined_count": self._syncer.count_joined_profiles(outcomes),
             "outcomes": outcomes,
         }

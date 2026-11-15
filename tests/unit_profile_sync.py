@@ -226,9 +226,12 @@ class TestProfileOrchestratorSync:
 
         assert result["source_profile"] == "Default"
         assert result["sync_code"] == VALID_24_WORDS
-        assert result["total_targets"] == 1
-        assert result["joined_count"] == 1
-        assert result["outcomes"][0]["status"] == "joined"
+        assert result["total_targets"] == 2
+        assert result["joined_count"] == 2
+        source_outcome = next(o for o in result["outcomes"] if o["profile"] == "Default")
+        assert source_outcome["status"] == "joined"
+        target_outcome = next(o for o in result["outcomes"] if o["profile"] == "Profile 1")
+        assert target_outcome["status"] == "joined"
 
 
 class TestCliProfileSyncParser:
