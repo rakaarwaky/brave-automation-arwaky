@@ -12,6 +12,7 @@ from typing import Any
 from modules.shared.src.browser.contract_browser_protocol import (
     IBrowserSessionFlushProtocol,
 )
+from modules.shared.src.common.taxonomy_common_error import BraveAutomationError
 from modules.shared.src.common.utility_common_logger import logger
 
 
@@ -29,14 +30,17 @@ class BrowserSessionFlusher(IBrowserSessionFlushProtocol):
     # ─── Block 2: Public Contract (domain protocol ONLY) ──
     def flush_cookies(self, proc: Any) -> None:
         """Hold teardown for the bounded flush window so Chromium flushes cookies."""
-        deadline = time.monotonic() + self._wait_seconds
-        while time.monotonic() < deadline:
+        try:
+            deadline = time.monotonic() + self._wait_seconds
+            while time.monotonic() < deadline:
+                if self._process_alive(proc):
+                    time.sleep(min(0.1, max(0.0, deadline - time.monotonic())))
+                    continue
+                break
             if self._process_alive(proc):
-                time.sleep(min(0.1, max(0.0, deadline - time.monotonic())))
-                continue
-            break
-        if self._process_alive(proc):
-            logger.warning("Cookie flush window exhausted; browser process still alive")
+                logger.warning("Cookie flush window exhausted; browser process still alive")
+        except (BraveAutomationError, OSError) as exc:
+            logger.warning("Cookie flush aborted: %s", exc)
 
     # ─── Block 3: Dunder Methods, Factories & Helpers ─────
     def __repr__(self) -> str:
