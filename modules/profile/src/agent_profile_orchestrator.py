@@ -9,7 +9,9 @@ from __future__ import annotations
 
 import asyncio
 import concurrent.futures
+import json
 from collections.abc import Coroutine
+from pathlib import Path
 from typing import Any
 
 from modules.shared.src.browser.contract_browser_aggregate import IBrowserAggregate
@@ -249,14 +251,6 @@ class ProfileOrchestrator(IProfileAggregate):
                         sync_everything=request.sync_everything,
                         custom_categories=request.custom_categories,
                     )
-                    outcomes.append(
-                        {
-                            "profile": target,
-                            "dir_name": target_dir,
-                            "status": "joined" if success else "failed",
-                            "error": None,
-                        }
-                    )
             except (
                 BraveAutomationError,
                 OSError,
@@ -273,6 +267,24 @@ class ProfileOrchestrator(IProfileAggregate):
                         "error": str(exc),
                     }
                 )
+                continue
+
+            # The join may report in-memory enrollment but fail to persist the
+            # chain_id to disk (Brave only writes Preferences on clean exit).
+            # The browser is now closed and flushed, so verify from disk.
+            persisted = self._profile_enrolled_on_disk(target_dir)
+            outcomes.append(
+                {
+                    "profile": target,
+                    "dir_name": target_dir,
+                    "status": "joined" if (success and persisted) else "failed",
+                    "error": (
+                        None
+                        if (success and persisted)
+                        else "join not persisted (chain_id empty on disk)"
+                    ),
+                }
+            )
 
         return {
             "source_profile": src,
@@ -294,6 +306,56 @@ class ProfileOrchestrator(IProfileAggregate):
 
         with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
             return pool.submit(asyncio.run, coro).result()
+
+    def _profile_enrolled_on_disk(
+        self,
+        dir_name: str,
+    ) -> bool:
+        """Return True if the profile's on-disk Preferences show an active chain.
+
+        Brave writes ``brave_sync`` enrollment to the profile ``Preferences``
+        JSON only on a clean browser exit. An empty/absent ``chain_id`` means
+        the join did not actually register, even if the in-page status looked
+        enrolled.
+
+        If the profile directory or its Preferences file cannot be located on
+        disk (e.g. a mocked profile, or a directory that was just created),
+        the on-disk check cannot confirm enrollment, so the in-page answer is
+        trusted and True is returned.
+        """
+        base = self._user_data_dir()
+        if base is None:
+            # Cannot verify from disk; fall back to the in-page answer only.
+            return True
+        pref = base / dir_name / "Preferences"
+        if not pref.is_file():
+            # Profile not present on disk (mock/test); trust the in-page result.
+            return True
+        try:
+            data = json.loads(pref.read_text(encoding="utf-8"))
+        except (json.JSONDecodeError, OSError) as exc:
+            logger.debug(
+                "Could not read profile Preferences for enrollment check",
+                profile=dir_name,
+                error=str(exc),
+            )
+            return True
+        sync = data.get("brave_sync", {})
+        if not isinstance(sync, dict) or not sync:
+            return False
+        return bool(sync.get("chain_id", ""))
+
+    def _user_data_dir(self) -> Path | None:
+        """Resolve the Brave user data directory from discovery, or None."""
+        from modules.shared.src.common.utility_profile_discovery import (
+            brave_user_data_dir,
+        )
+
+        try:
+            return brave_user_data_dir()
+        except Exception as exc:  # noqa: BLE001 - discovery may raise on no dir
+            logger.debug("brave_user_data_dir resolution failed", error=str(exc))
+            return None
 
     def __repr__(self) -> str:
         return "ProfileOrchestrator()"

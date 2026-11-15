@@ -734,6 +734,40 @@ async def _join_sync_chain_impl(
 
     await asyncio.sleep(1.0)
 
+    # 5b. Brave often opens a *second* confirmation (security warning) after the
+    #     first one. Loop until no open confirm dialog remains, handling
+    #     multiple sequential prompts.
+    for _ in range(4):
+        more = await page.evaluate(
+            """() => {
+                function clickConfirmAll(root) {
+                    let handled = false;
+                    const dialogs = root.querySelectorAll ? root.querySelectorAll('cr-dialog') : [];
+                    for (const dlg of dialogs) {
+                        if (!dlg.open) continue;
+                        const btns = dlg.querySelectorAll ? dlg.querySelectorAll('cr-button, button') : [];
+                        for (const b of btns) {
+                            const t = (b.innerText || b.textContent || '').trim();
+                            if (['Confirm','OK','Proceed','Yes','Done','I understand'].includes(t)) {
+                                b.click();
+                                handled = true;
+                            }
+                        }
+                    }
+                    if (handled) return true;
+                    const all = root.querySelectorAll ? root.querySelectorAll('*') : [];
+                    for (const c of all) {
+                        if (c.shadowRoot && clickConfirmAll(c.shadowRoot)) return true;
+                    }
+                    return false;
+                }
+                return clickConfirmAll(document.body);
+            }"""
+        )
+        if not more:
+            break
+        await asyncio.sleep(1.0)
+
     # Wait for sync setup to process and code dialog to dismiss
     start_wait = asyncio.get_running_loop().time()
     while asyncio.get_running_loop().time() - start_wait < 8.0:
@@ -760,8 +794,36 @@ async def _join_sync_chain_impl(
     # 6. Configure sync preferences
     await _configure_sync_preferences(page, sync_everything, custom_categories)
 
-    # 7. Verify sync enrollment status before confirming success
+    # 7. Verify sync enrollment status before confirming success. If the first
+    #    pass did not register, retry one more confirm cycle (a late dialog may
+    #    still need closing) and re-check.
     status_after = await _get_sync_status_impl(page, timeout_ms=5000)
+    if not status_after.get("is_enrolled", False):
+        logger.info("Enrollment not confirmed yet; retrying confirmation cycle")
+        await page.evaluate(
+            """() => {
+                const all = document.querySelectorAll ? document.querySelectorAll('*') : [];
+                for (const c of all) {
+                    if (c.shadowRoot) {
+                        const d = c.shadowRoot.querySelector
+                            ? c.shadowRoot.querySelector('cr-dialog')
+                            : null;
+                        if (d && d.open) {
+                            const btns = d.querySelectorAll('cr-button, button');
+                            for (const b of btns) {
+                                const t = (b.innerText || b.textContent || '').trim();
+                                if (t === 'Confirm' || t === 'OK' || t === 'Done') {
+                                    b.click();
+                                }
+                            }
+                        }
+                    }
+                }
+            }"""
+        )
+        await asyncio.sleep(3.0)
+        status_after = await _get_sync_status_impl(page, timeout_ms=5000)
+
     if not status_after.get("is_enrolled", False):
         logger.warning(
             "Sync join was executed but profile did not report active enrollment in sync chain."
