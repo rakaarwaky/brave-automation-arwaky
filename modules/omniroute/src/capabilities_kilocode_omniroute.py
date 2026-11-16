@@ -26,8 +26,9 @@ from pathlib import Path
 from typing import Any
 
 from modules.shared.src.common.taxonomy_common_vo import (
-    OmniRouteRequest,
-    OmniRouteResponse,
+    EmailAddress,
+    ProfileName,
+    StorageDbPath,
 )
 from modules.shared.src.omniroute.contract_omniroute_protocol import (
     IKilocodeOmnirouteProtocol,
@@ -158,8 +159,9 @@ class KilocodeOmnirouteAutomation(IKilocodeOmnirouteProtocol):
         logger.warning("Dashboard did not reach %d connections within %ds.", target_count, timeout)
         return False
 
-    def launch_brave_profile(self, profile: str) -> subprocess.Popen[Any]:
+    def launch_brave_profile(self, profile: ProfileName | str) -> subprocess.Popen[Any]:
         """Launch Brave with the given profile on a CDP debugging port."""
+        prof_name = str(profile)
         from modules.shared.src.common.utility_profile_guard import (
             brave_is_running,
             close_running_brave,
@@ -323,9 +325,9 @@ class KilocodeOmnirouteAutomation(IKilocodeOmnirouteProtocol):
         with sync_playwright() as pw:
             return _drive(pw)
 
-    def existing_kilocode_emails(self, storage_db: str | None = None) -> set[str]:
+    def existing_kilocode_emails(self, storage_db: StorageDbPath | str | None = None) -> set[str]:
         """Return set of emails already connected to kilocode in the local OmniRoute DB."""
-        db_path = storage_db or "/home/raka/.omniroute/storage.sqlite"
+        db_path = str(storage_db) if storage_db else "/home/raka/.omniroute/storage.sqlite"
         try:
             conn = sqlite3.connect(db_path)
             cur = conn.execute(
@@ -338,11 +340,13 @@ class KilocodeOmnirouteAutomation(IKilocodeOmnirouteProtocol):
             return set()
 
     @staticmethod
-    def normalize_email(account: Any) -> str:
+    def normalize_email(account: Any) -> EmailAddress | str:
         """Extract an email string from either a dict or dataclass credential shape."""
         if isinstance(account, dict):
-            return str(account.get("username") or account.get("email") or "")
-        return str(getattr(account, "email", getattr(account, "username", "")))
+            raw = str(account.get("username") or account.get("email") or "")
+            return EmailAddress(raw) if raw else ""
+        raw = str(getattr(account, "email", getattr(account, "username", "")))
+        return EmailAddress(raw) if raw else ""
 
     @staticmethod
     def summarize_connect_results(results: list[dict[str, Any]]) -> tuple[int, int]:
