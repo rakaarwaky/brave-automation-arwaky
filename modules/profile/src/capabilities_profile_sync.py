@@ -27,13 +27,13 @@ else:
         Page = object
         PlaywrightError = _FallbackPlaywrightError
 
+from modules.shared.src.common.taxonomy_common_vo import ProfileCount
+from modules.shared.src.profile.contract_profile_protocol import IProfileSyncProtocol
 from modules.shared.src.utility_profile_sync import (
     _get_or_create_sync_code_impl,
     _get_sync_status_impl,
     _join_sync_chain_impl,
 )
-from modules.shared.src.common.taxonomy_common_vo import ProfileCount
-from modules.shared.src.profile.contract_profile_protocol import IProfileSyncProtocol
 
 BRAVE_SYNC_URL: Final[str] = "brave://settings/braveSync"
 BRAVE_SYNC_SETUP_URL: Final[str] = "brave://settings/braveSync/setup"

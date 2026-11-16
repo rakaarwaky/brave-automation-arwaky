@@ -29,6 +29,16 @@ Next Action: Integration/e2e test against live OmniRoute dashboard.
 | Risk | None |
 | Updated | 2026-11-16 |
 
+### FR-OMNI-003: Cline Provider Connection
+
+| Aspect | Detail |
+|--------|--------|
+| State | Done |
+| Done | Protocol + capability wired through aggregate |
+| In Progress | None |
+| Risk | Requires manual CAPTCHA/2FA intervention for some Google accounts |
+| Updated | 2026-11-16 |
+
 ## Reference
 
 | Artifact | Purpose | Link |

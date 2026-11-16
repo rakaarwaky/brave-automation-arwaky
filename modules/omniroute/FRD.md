@@ -98,6 +98,51 @@ OmniRoute kilocode provider through the dashboard device-auth flow.
 | Batch success rate | See per-profile ``ok`` flag in payload |
 | Challenge resolution rate | Tracked in logs |
 
+### FR-OMNI-003: Cline Provider Connection
+
+**Description:** This capability connects one or more Brave profiles to the
+OmniRoute Cline provider through the dashboard OAuth redirect flow.
+
+#### Business Logic
+- The capability drives the dashboard login → auth-URL retrieval → Brave
+  Google OAuth flow → callback submission chain.
+- When Google serves a CAPTCHA or 2FA challenge the capability reports
+  `security_challenge` and stops instead of looping.
+- All external dependencies (browser, filesystem, network) are accessed
+  through the shared contracts.
+
+#### Edge Cases
+- When the dashboard dialog carries no auth URL the capability raises
+  `RuntimeError` after closing the browser.
+- When a profile lacks a Google password the capability aborts with
+  `no_password` instead of looping.
+- When the auth flow times out the capability returns `ok=False` with
+  `message="timeout"`.
+
+#### Technical Specification
+
+| Aspect | Detail |
+|--------|--------|
+| **Input** | request: ``OmniRouteRequest(op="cline_connect", profile_name?, csv_path?, base_url, dash_password, headless, skip_existing, delay_between, challenge_wait_seconds)`` |
+| **Output** | ``OmniRouteResponse`` with payload list of per-profile results when batched |
+| **Protocol** | ``IClineOmnirouteProtocol.open_dashboard_and_get_auth_url``, ``dashboard_submit_callback``, ``launch_brave_profile``, ``close_brave``, ``drive_cline_auth``, ``existing_cline_emails``, ``summarize_connect_results`` |
+| **Method** | ``execute(request: OmniRouteRequest) -> OmniRouteResponse`` on the aggregate |
+| **Event** | Emits structured log lines for each connection step |
+| **Error** | ``BraveAutomationError`` on auth failure; ``ConfigurationError`` on bad CSV; timeout propagated as ``ok=False`` |
+
+#### Test
+
+| Context | When Action | Then Observable Result |
+|---------|-------------|------------------------|
+| Capability is initialized | The caller invokes the primary method | The expected output type is returned and the domain event is logged |
+| An error condition is triggered | The caller invokes the method with invalid input | The documented error type is raised |
+
+#### Metric
+| Target Metric | Value |
+|---------------|-------|
+| Batch success rate | See per-profile ``ok`` flag in payload |
+| Challenge resolution rate | Tracked in logs |
+
 ## Public Interface
 
 | Aspect | Detail |
