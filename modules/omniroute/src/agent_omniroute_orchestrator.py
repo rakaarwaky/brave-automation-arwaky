@@ -23,7 +23,9 @@ from modules.shared.src.omniroute.contract_omniroute_aggregate import (
     IOmniRouteAggregate,
 )
 from modules.shared.src.omniroute.contract_omniroute_protocol import (
+    BraveProcess,
     DashboardSession,
+    IKilocodeOmnirouteProtocol,
     IOmniRouteAgyProtocol,
 )
 
@@ -40,11 +42,11 @@ class OmniRouteOrchestrator(IOmniRouteAggregate):
         self,
         capability: IOmniRouteAgyProtocol,
         browser_agg: IBrowserAggregate | None = None,
-        kilocode_capability: KilocodeOmnirouteAutomation | None = None,
+        kilocode_capability: IKilocodeOmnirouteProtocol | None = None,
     ):
         self.capability = capability
         self.browser = browser_agg
-        self.kilocode = kilocode_capability or KilocodeOmnirouteAutomation()
+        self.kilocode: IKilocodeOmnirouteProtocol = kilocode_capability or KilocodeOmnirouteAutomation()
 
     # ── aggregate entry point ───────────────────────────────────
 
@@ -223,14 +225,14 @@ class OmniRouteOrchestrator(IOmniRouteAggregate):
 
         results: list[dict[str, Any]] = []
         total = len(targets)
-        brave_proc: Any = None
-        dash_pw: Any = None
-        dash_browser: Any = None
+        brave_proc: BraveProcess | None = None
+        dash_pw: object | None = None
+        dash_browser: object | None = None
         current_profile = ""
         try:
             for idx, (profile_name, account) in enumerate(targets.items(), start=1):
                 current_profile = profile_name
-                email = self._extract_email(account)
+                email = self.kilocode.normalize_email(account)
                 if request.skip_existing and email in existing:
                     msg = f"[{idx}/{total}] {profile_name}: skip (already connected)"
                     logger.info(msg)
@@ -259,9 +261,9 @@ class OmniRouteOrchestrator(IOmniRouteAggregate):
                 summary = {"profile": profile_name, "ok": ok, "email": email,
                            "message": outcome.get("message", "")}
                 results.append(summary)
-                conn_count = sum(1 for x in results if x["ok"])
+                ok_count, _ = self.kilocode.summarize_connect_results(results)
                 status = "OK" if ok else f"FAIL ({summary['message']})"
-                msg2 = f"[{idx}/{total}] {profile_name} -> {status}  {conn_count} connected"
+                msg2 = f"[{idx}/{total}] {profile_name} -> {status}  {ok_count} connected"
                 logger.info(msg2)
                 if request.delay_between > 0:
                     _time.sleep(request.delay_between)
@@ -272,10 +274,10 @@ class OmniRouteOrchestrator(IOmniRouteAggregate):
             self.kilocode.close_brave(brave_proc)
             if dash_browser is not None:
                 self.kilocode.close_dashboard_session(dash_pw, dash_browser)
-        total_ok = sum(1 for r in results if r["ok"])
-        msg = f"Done — {total_ok}/{total} kilocode accounts connected."
+        total_ok, total_count = self.kilocode.summarize_connect_results(results)
+        msg = f"Done — {total_ok}/{total_count} kilocode accounts connected."
         logger.info(msg)
-        return OmniRouteResponse(op="kilocode_connect", ok=(total_ok == total), payload=results, error=None)
+        return OmniRouteResponse(op="kilocode_connect", ok=(total_ok == total_count), payload=results, error=None)
 
     def _wait_kilocode_email(self, email: str, timeout: int = 90) -> bool:
         """Poll the OmniRoute DB until the email appears as an active kilocode connection."""
@@ -289,12 +291,6 @@ class OmniRouteOrchestrator(IOmniRouteAggregate):
                 return True
         logger.warning("Timed out waiting for kilocode connection of %s", email)
         return False
-
-    @staticmethod
-    def _extract_email(account: Any) -> str:
-        if isinstance(account, dict):
-            return str(account.get("username") or account.get("email") or "")
-        return str(getattr(account, "email", getattr(account, "username", "")))
 
     @staticmethod
     def _load_creds(csv_path: str | None) -> dict[str, Any]:

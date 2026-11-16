@@ -25,17 +25,21 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
+from modules.shared.src.omniroute.contract_omniroute_protocol import (
+    IKilocodeOmnirouteProtocol,
+)
+
 logger = logging.getLogger(__name__)
 
-BRAVE_BIN = "/opt/brave.com/brave-origin/brave"
-CDP_PORT = 9333
 
-
-class KilocodeOmnirouteAutomation:
+# ─── Block 1: Module Declaration ──────────────────────────
+class KilocodeOmnirouteAutomation(IKilocodeOmnirouteProtocol):
     """Automates device-auth connection flow for Kilo Code provider."""
 
-    # ── dashboard helpers (sync playwright) ─────────────────────
+    BRAVE_BIN = "/opt/brave.com/brave-origin/brave"
+    CDP_PORT = 9333
 
+    # ─── Block 2: Module Contract ──────────────────────────
     def open_dashboard_and_get_device_url(
         self,
         base_url: str,
@@ -150,8 +154,6 @@ class KilocodeOmnirouteAutomation:
         logger.warning("Dashboard did not reach %d connections within %ds.", target_count, timeout)
         return False
 
-    # ── Brave CDP launch ────────────────────────────────────────
-
     def launch_brave_profile(self, profile: str) -> subprocess.Popen[Any]:
         """Launch Brave with the given profile on a CDP debugging port."""
         from modules.shared.src.common.utility_profile_guard import (
@@ -165,9 +167,9 @@ class KilocodeOmnirouteAutomation:
 
         env = {**os.environ, "DISPLAY": os.environ.get("DISPLAY", ":1")}
         cmd = [
-            BRAVE_BIN,
+            self.BRAVE_BIN,
             f"--profile-directory={profile}",
-            f"--remote-debugging-port={CDP_PORT}",
+            f"--remote-debugging-port={self.CDP_PORT}",
             "--no-first-run",
             "--no-default-browser-check",
             "--disable-blink-features=AutomationControlled",
@@ -179,14 +181,15 @@ class KilocodeOmnirouteAutomation:
         for i in range(120):
             time.sleep(0.5)
             try:
-                with urllib.request.urlopen(f"http://127.0.0.1:{CDP_PORT}/json/version", timeout=2):  # nosec B310
-                    logger.info("Brave CDP ready on port %d (attempt %d)", CDP_PORT, i + 1)
+                with urllib.request.urlopen(f"http://127.0.0.1:{self.CDP_PORT}/json/version", timeout=2):  # nosec B310
+                    logger.info("Brave CDP ready on port %d (attempt %d)", self.CDP_PORT, i + 1)
                     return proc
             except (urllib.error.URLError, OSError, TimeoutError):
                 pass
         proc.kill()
-        raise RuntimeError(f"Brave CDP did not become ready on port {CDP_PORT}")
+        raise RuntimeError(f"Brave CDP did not become ready on port {self.CDP_PORT}")
 
+    # ─── Block 3: Module Helpers ──────────────────────────
     def close_brave(self, proc: subprocess.Popen[Any] | None) -> None:
         if proc is not None:
             proc.terminate()
@@ -194,8 +197,6 @@ class KilocodeOmnirouteAutomation:
                 proc.wait(timeout=10)
             except subprocess.TimeoutExpired:
                 proc.kill()
-
-    # ── Cookie injection helper ──────────────────────────────────
 
     def inject_session_cookies(self, ctx: Any, profile: str) -> int:
         """Inject saved session cookies into the browser context if present."""
@@ -223,8 +224,6 @@ class KilocodeOmnirouteAutomation:
             logger.warning("Failed injecting cookies for %s: %s", profile, exc)
             return 0
 
-    # ── device-auth Google flow (sync playwright over CDP) ──────
-
     def drive_device_auth(
         self,
         device_url: str,
@@ -239,7 +238,7 @@ class KilocodeOmnirouteAutomation:
         prof_label = profile_name or profile_email.split("@")[0]
 
         def _drive(pw: Any) -> dict[str, Any]:
-            browser = pw.chromium.connect_over_cdp(f"http://127.0.0.1:{CDP_PORT}")
+            browser = pw.chromium.connect_over_cdp(f"http://127.0.0.1:{self.CDP_PORT}")
             ctx = browser.contexts[0]
             self.inject_session_cookies(ctx, prof_label)
 
@@ -320,8 +319,6 @@ class KilocodeOmnirouteAutomation:
         with sync_playwright() as pw:
             return _drive(pw)
 
-    # ── DB query ────────────────────────────────────────────────
-
     def existing_kilocode_emails(self, storage_db: str | None = None) -> set[str]:
         """Return set of emails already connected to kilocode in the local OmniRoute DB."""
         db_path = storage_db or "/home/raka/.omniroute/storage.sqlite"
@@ -335,3 +332,16 @@ class KilocodeOmnirouteAutomation:
         except sqlite3.Error as exc:
             logger.warning("Cannot read existing kilocode connections: %s", exc)
             return set()
+
+    @staticmethod
+    def normalize_email(account: Any) -> str:
+        """Extract an email string from either a dict or dataclass credential shape."""
+        if isinstance(account, dict):
+            return str(account.get("username") or account.get("email") or "")
+        return str(getattr(account, "email", getattr(account, "username", "")))
+
+    @staticmethod
+    def summarize_connect_results(results: list[dict[str, Any]]) -> tuple[int, int]:
+        """Return (ok_count, total_count) from a list of per-profile connect results."""
+        ok_count = sum(1 for r in results if r.get("ok"))
+        return ok_count, len(results)
