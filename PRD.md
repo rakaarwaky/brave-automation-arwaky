@@ -49,7 +49,7 @@
 
 ## Project Requirements
 
-### PR-BAA-001: Instant Profile Provisioning from CSV
+### PR-BAA-001: Browser Infrastructure
 <!-- Tier P0: entry -001 is always P0. -->
 
 #### User Stories
@@ -69,7 +69,7 @@ Parse `profile.csv` (`no,profile,username,password`) as the Single Source of Tru
 3. `baa profile list` shows registered and candidate profiles.
 4. `baa profile ensure [NAMES] [--csv FILE]` registers profiles into Chromium/Brave `Local State`.
 
-### PR-BAA-002: Direct SQLite Password Synchronization
+### PR-BAA-002: CLI Command Surface
 <!-- Tier P1: the first P1 entry. -->
 
 #### User Stories
@@ -89,7 +89,7 @@ Use `passwords.csv` (Native Chromium Password Manager format) as the import/expo
 3. `baa password import [--csv FILE]` validates and inspects Chromium native password CSV.
 4. `baa password reset` wipes all saved credentials across all Brave profiles' SQLite `Login Data` databases.
 
-### PR-BAA-003: Cross-Feature Session and Credential Orchestration
+### PR-BAA-003: Google Session Automation
 <!-- Tier P2: the first P2 entry. -->
 
 #### User Stories
@@ -107,6 +107,96 @@ Orchestrate the profile, password, and google features so a single command provi
 1. Orchestration provisions the isolated profiles and syncs their credentials.
 2. It then drives Google login and persists the session cookies.
 3. It finally tears down the isolated profiles cleanly.
+
+### PR-BAA-004: OmniRoute Provider Automation
+
+#### User Stories
+
+| As a | I want | So that | Priority |
+|------|--------|---------|----------|
+| Automation Engineer | Connect Brave profiles to OmniRoute providers | Third-party AI providers can authenticate across isolated profiles | P2 |
+
+#### Proposed Solution
+
+Automate dashboard login and OAuth/device-auth provider workflows for agy and kilocode providers using Playwright and CDP.
+
+#### Main User Flow
+
+1. User invokes `baa omni agy` or `baa omni kilocode`.
+2. Orchestrator connects to OmniRoute dashboard and retrieves auth URLs.
+3. Brave performs OAuth/device approval and updates connection status.
+
+### PR-BAA-005: Password Storage Management
+
+#### User Stories
+
+| As a | I want | So that | Priority |
+|------|--------|---------|----------|
+| Power User | Import and export credentials using native Chromium format | Passwords are automatically available in profile login stores | P1 |
+
+#### Proposed Solution
+
+Provide native password manager CSV generation, inspection, and direct SQLite encryption/decryption against Chromium Login Data databases.
+
+#### Main User Flow
+
+1. User generates or supplies a password CSV file.
+2. `baa password import` inspects and validates the credential store.
+3. `baa password export` retrieves stored credentials safely.
+
+### PR-BAA-006: Profile Lifecycle Management
+
+#### User Stories
+
+| As a | I want | So that | Priority |
+|------|--------|---------|----------|
+| DevOps Engineer | Manage full profile lifecycle from creation to synchronization | Multi-profile automation environments remain reproducible | P0 |
+
+#### Proposed Solution
+
+Discover, register, backup, reconcile, and sync Brave profiles in Chromium Local State and sync chains across user data paths.
+
+#### Main User Flow
+
+1. User runs `baa profile list` to discover local profiles.
+2. `baa profile ensure` registers missing profiles into Local State.
+3. `baa profile sync` connects profiles into sync chains.
+
+### PR-BAA-007: Shared Foundation and Taxonomy
+
+#### User Stories
+
+| As a | I want | So that | Priority |
+|------|--------|---------|----------|
+| Developer | Consistent taxonomy Value Objects, contracts, and utilities | Features interoperate cleanly across strict architecture layers | P2 |
+
+#### Proposed Solution
+
+Maintain shared value objects, error hierarchies, contract ABCs, and cross-cutting filesystem and logging utilities in a common shared layer.
+
+#### Main User Flow
+
+1. Feature modules import value objects and protocol contracts from shared.
+2. Boundary crossings enforce taxonomy types instead of raw primitives.
+3. Shared utilities provide consistent path, logging, and cryptographic primitives.
+
+### PR-BAA-008: Workspace Provisioning and Setup
+
+#### User Stories
+
+| As a | I want | So that | Priority |
+|------|--------|---------|----------|
+| New User | Initialize workspace with standard XDG layout and templates | The project is ready for profile configuration and automation | P2 |
+
+#### Proposed Solution
+
+Provision XDG directories, configure local symlinks, produce template `profile.csv`, and set up gitignore rules via `baa init`.
+
+#### Main User Flow
+
+1. User runs `baa init`.
+2. Workspace provisioner creates XDG directories and `.baa/` symlinks.
+3. Template `profile.csv` and default configs are established.
 
 ## Reference
 
