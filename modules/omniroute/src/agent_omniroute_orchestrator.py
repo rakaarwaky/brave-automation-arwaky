@@ -10,11 +10,14 @@ from typing import TYPE_CHECKING, Any
 
 from modules.shared.src.browser.contract_browser_aggregate import IBrowserAggregate
 from modules.shared.src.common.taxonomy_common_vo import (
+    AuthUrl,
+    BaseUrl,
+    CallbackUrl,
+    EmailAddress,
     OmniRouteRequest,
     OmniRouteResponse,
-)
-from modules.shared.src.common.utility_profile_credential import (
-    load_profile_credentials_from_csv,
+    ProfileName,
+    TimeoutSeconds,
 )
 from modules.shared.src.omniroute.contract_omniroute_aggregate import (
     IOmniRouteAggregate,
@@ -79,17 +82,17 @@ class OmniRouteOrchestrator(IOmniRouteAggregate):
 
     async def _single_agy(self, request: OmniRouteRequest) -> OmniRouteResponse:
         try:
-            creds = self._load_creds(request.csv_path)
+            creds = self.capability.load_connect_targets(request.csv_path)
             if request.profile_name not in creds:
                 return OmniRouteResponse(op="agy_connect", ok=False, payload=None,
                                          error=f"Profile {request.profile_name!r} not found in CSV")
             account = creds[request.profile_name]
             session = self.capability.open_dashboard_session(
-                request.base_url, request.dash_password, headless=request.headless,
+                BaseUrl(request.base_url), BaseUrl(request.dash_password), headless=request.headless,
             )
             auth_url = self.capability.dashboard_auth_url(session)
             logger.info("Dashboard returns auth url for agy provider.")
-            acct_email = self._extract_email(account)
+            acct_email = str(self.capability.normalize_email(account))
             acct_pw = str(account.get("password", "") if isinstance(account, dict) else getattr(account, "password", ""))
             result = await self._run_oauth(session, auth_url, request, acct_email, acct_pw)
             self.capability.close_dashboard_session(session)
@@ -105,17 +108,17 @@ class OmniRouteOrchestrator(IOmniRouteAggregate):
         session = None
         try:
             session = self.capability.open_dashboard_session(
-                request.base_url, request.dash_password, headless=request.headless,
+                BaseUrl(request.base_url), BaseUrl(request.dash_password), headless=request.headless,
             )
             auth_url = self.capability.dashboard_auth_url(session)
             existing = set()
             if request.skip_existing:
                 existing = self.capability.existing_agy_emails()
                 logger.info("Already-connected emails (%d): %s", len(existing), sorted(existing)[:5])
-            creds = self._load_creds(request.csv_path)
+            creds = self.capability.load_connect_targets(request.csv_path)
             total = len(creds)
             for idx, (profile_name, account) in enumerate(creds.items(), start=1):
-                acct_email = self._extract_email(account)
+                acct_email = str(self.capability.normalize_email(account))
                 acct_pw = str(account.get("password", "") if isinstance(account, dict) else getattr(account, "password", ""))
                 if request.skip_existing and acct_email in existing:
                     msg = f"[{idx}/{total}] {profile_name}: skip (already connected)"
@@ -151,24 +154,24 @@ class OmniRouteOrchestrator(IOmniRouteAggregate):
     async def _run_oauth(
         self,
         session: DashboardSession,
-        auth_url: str,
+        auth_url: AuthUrl,
         request: OmniRouteRequest,
         email: str,
         password: str,
     ) -> OmniRouteResponse:
         try:
-            page = await self._launch_brave_for_profile(auth_url, request.headless)
+            page = await self._launch_brave_for_profile(str(auth_url), request.headless)
         except (OSError, RuntimeError):
             logger.warning("Could not launch brave for profile — dashboard-only callback fallback.")
-            cb_result = self.capability.dashboard_submit_callback(session, auth_url)
+            cb_result = self.capability.dashboard_submit_callback(session, CallbackUrl(str(auth_url)))
             return OmniRouteResponse(op="agy_connect", ok=bool(cb_result.get("submitted")), payload=cb_result, error=None)
         try:
             ok_result = await self.capability.connect_agy_oauth(
-                page, auth_url, email, password, challenge_wait_seconds=request.challenge_wait_seconds,
+                page, auth_url, EmailAddress(email), password, challenge_wait_seconds=request.challenge_wait_seconds,
             )
             callback_url = self._extract_callback_url(page.url, auth_url)
             if ok_result.get("ok"):
-                final_result = self.capability.dashboard_submit_callback(session, callback_url)
+                final_result = self.capability.dashboard_submit_callback(session, CallbackUrl(callback_url))
                 return OmniRouteResponse(op="agy_connect", ok=True, payload=final_result, error=None)
             payload = {"challenge": True, **ok_result}
             return OmniRouteResponse(op="agy_connect", ok=False, payload=payload, error=ok_result.get("message"))
@@ -200,10 +203,10 @@ class OmniRouteOrchestrator(IOmniRouteAggregate):
             raise
 
     @staticmethod
-    def _extract_callback_url(redirect_url: str, auth_url: str) -> str:
+    def _extract_callback_url(redirect_url: str, auth_url: AuthUrl) -> str:
         if "127.0.0.1:7777/callback" in redirect_url or "localhost:7777/callback" in redirect_url:
             return redirect_url
-        return auth_url
+        return str(auth_url)
 
     # ── kilocode provider path (device-auth flow, sync) ─────────
 
@@ -216,14 +219,12 @@ class OmniRouteOrchestrator(IOmniRouteAggregate):
 
         import time as _time
 
-        creds = self._load_creds(request.csv_path)
+        targets = self.kilocode.load_connect_targets(request.csv_path)
         if request.profile_name:
-            if request.profile_name not in creds:
+            if request.profile_name not in targets:
                 return OmniRouteResponse(op="kilocode_connect", ok=False, payload=None,
                                          error=f"Profile {request.profile_name!r} not found in CSV")
-            targets = {request.profile_name: creds[request.profile_name]}
-        else:
-            targets = creds
+            targets = {request.profile_name: targets[request.profile_name]}
 
         existing: set[str] = set()
         if request.skip_existing:
@@ -239,7 +240,7 @@ class OmniRouteOrchestrator(IOmniRouteAggregate):
         try:
             for idx, (profile_name, account) in enumerate(targets.items(), start=1):
                 current_profile = profile_name
-                email = self.kilocode.normalize_email(account)
+                email = str(self.kilocode.normalize_email(account))
                 if request.skip_existing and email in existing:
                     msg = f"[{idx}/{total}] {profile_name}: skip (already connected)"
                     logger.info(msg)
@@ -248,23 +249,23 @@ class OmniRouteOrchestrator(IOmniRouteAggregate):
                 msg = f"[{idx}/{total}] {profile_name} starting..."
                 logger.info(msg)
                 dash_pw, dash_browser, _dash_page, dev_url = self.kilocode.open_dashboard_and_get_device_url_pw(
-                    request.base_url, request.dash_password, headless=request.headless,
+                    BaseUrl(request.base_url), BaseUrl(request.dash_password), headless=request.headless,
                 )
                 self.kilocode.close_brave(brave_proc)
-                brave_proc = self.kilocode.launch_brave_profile(profile_name)
+                brave_proc = self.kilocode.launch_brave_profile(ProfileName(profile_name))
                 outcome = self.kilocode.drive_device_auth(
-                    dev_url,
-                    email,
-                    profile_name=profile_name,
+                    AuthUrl(dev_url),
+                    EmailAddress(email),
+                    profile_name=ProfileName(profile_name),
                     shared_pw=dash_pw,
-                    challenge_wait_seconds=request.challenge_wait_seconds,
+                    challenge_wait_seconds=TimeoutSeconds(request.challenge_wait_seconds),
                 )
                 self.kilocode.close_dashboard_session(dash_pw, dash_browser)
                 dash_browser = None
                 dash_pw = None
                 ok = bool(outcome.get("ok"))
                 if ok:
-                    ok = self._wait_kilocode_email(email, timeout=90)
+                    ok = self.kilocode.wait_for_kilocode_connection(EmailAddress(email), timeout=TimeoutSeconds(90))
                 summary = {"profile": profile_name, "ok": ok, "email": email,
                            "message": outcome.get("message", "")}
                 results.append(summary)
@@ -286,19 +287,6 @@ class OmniRouteOrchestrator(IOmniRouteAggregate):
         logger.info(msg)
         return OmniRouteResponse(op="kilocode_connect", ok=(total_ok == total_count), payload=results, error=None)
 
-    def _wait_kilocode_email(self, email: str, timeout: int = 90) -> bool:
-        """Poll the OmniRoute DB until the email appears as an active kilocode connection."""
-        import time as _time
-
-        start = _time.time()
-        while _time.time() - start < timeout:
-            _time.sleep(5)
-            if email in self.kilocode.existing_kilocode_emails():
-                logger.info("kilocode connection registered for %s", email)
-                return True
-        logger.warning("Timed out waiting for kilocode connection of %s", email)
-        return False
-
     # ── cline provider path (OAuth redirect flow, sync) ─────────
 
     def _execute_cline(self, request: OmniRouteRequest) -> OmniRouteResponse:
@@ -310,14 +298,12 @@ class OmniRouteOrchestrator(IOmniRouteAggregate):
 
         import time as _time
 
-        creds = self._load_creds(request.csv_path)
+        targets = self.cline.load_connect_targets(request.csv_path)
         if request.profile_name:
-            if request.profile_name not in creds:
+            if request.profile_name not in targets:
                 return OmniRouteResponse(op="cline_connect", ok=False, payload=None,
                                          error=f"Profile {request.profile_name!r} not found in CSV")
-            targets = {request.profile_name: creds[request.profile_name]}
-        else:
-            targets = creds
+            targets = {request.profile_name: targets[request.profile_name]}
 
         existing: set[str] = set()
         if request.skip_existing:
@@ -342,18 +328,18 @@ class OmniRouteOrchestrator(IOmniRouteAggregate):
                     continue
                 msg = f"[{idx}/{total}] {profile_name} starting..."
                 logger.info(msg)
-                dash_pw, dash_browser, _dash_page, auth_url = self.cline.open_dashboard_and_get_auth_url(
-                    request.base_url, request.dash_password, headless=request.headless,
+                dash_pw, dash_browser, auth_url = self.cline.open_dashboard_and_get_auth_url(
+                    BaseUrl(request.base_url), BaseUrl(request.dash_password), headless=request.headless,
                 )
                 self.cline.close_brave(brave_proc)
-                brave_proc = self.cline.launch_brave_profile(profile_name)
+                brave_proc = self.cline.launch_brave_profile(ProfileName(profile_name))
                 outcome = self.cline.drive_cline_auth(
                     auth_url,
-                    email,
+                    EmailAddress(email),
                     pw_str,
-                    profile_name=profile_name,
+                    profile_name=ProfileName(profile_name),
                     shared_pw=dash_pw,
-                    challenge_wait_seconds=min(request.challenge_wait_seconds, 120),
+                    challenge_wait_seconds=TimeoutSeconds(min(request.challenge_wait_seconds, 120)),
                 )
                 callback_url = outcome.get("callback_url", "")
                 if not callback_url:
@@ -367,10 +353,10 @@ class OmniRouteOrchestrator(IOmniRouteAggregate):
                     dash_pw = None
                     continue
                 # Submit callback URL to dashboard
-                self.cline.dashboard_submit_callback(dash_browser, callback_url)
+                self.cline.dashboard_submit_callback(dash_browser, CallbackUrl(callback_url))
                 ok = bool(outcome.get("ok"))
                 if ok:
-                    ok = self._wait_cline_email(email, timeout=90)
+                    ok = self.cline.wait_for_cline_connection(EmailAddress(email), timeout=TimeoutSeconds(90))
                 self.cline.close_dashboard_session(dash_pw, dash_browser)
                 dash_browser = None
                 dash_pw = None
@@ -389,29 +375,9 @@ class OmniRouteOrchestrator(IOmniRouteAggregate):
             self.cline.close_brave(brave_proc)
             if dash_browser is not None:
                 self.cline.close_dashboard_session(dash_pw, dash_browser)
-        total_ok = sum(1 for r in results if r.get("ok"))
-        msg = f"Done — {total_ok}/{total} cline accounts connected."
+        total_ok, total_count = self.cline.summarize_connect_results(results)
+        msg = f"Done — {total_ok}/{total_count} cline accounts connected."
         logger.info(msg)
         return OmniRouteResponse(op="cline_connect", ok=(total_ok == total), payload=results, error=None)
 
-    def _wait_cline_email(self, email: str, timeout: int = 90) -> bool:
-        """Poll the OmniRoute DB until the email appears as an active cline connection."""
-        import time as _time
 
-        start = _time.time()
-        while _time.time() - start < timeout:
-            _time.sleep(5)
-            if email in self.cline.existing_cline_emails():
-                logger.info("cline connection registered for %s", email)
-                return True
-        logger.warning("Timed out waiting for cline connection of %s", email)
-        return False
-
-    @staticmethod
-    def _load_creds(csv_path: str | None) -> dict[str, Any]:
-        path = csv_path or "profile.csv"
-        records = load_profile_credentials_from_csv(path)
-        out: dict[str, Any] = {}
-        for name, record in records.items():
-            out[name] = record
-        return out

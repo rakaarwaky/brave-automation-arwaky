@@ -203,6 +203,29 @@ class AgyOmnirouteAutomation(IOmniRouteAgyProtocol):
         ok_count = sum(1 for r in results if r.get("ok"))
         return ok_count, len(results)
 
+    def load_connect_targets(
+        self, csv_path: str | None = None
+    ) -> dict[str, Any]:
+        """Load profile credentials for the connect batch from ``csv_path``."""
+        from modules.shared.src.common.utility_profile_credential import (
+            load_profile_credentials_from_csv,
+        )
+
+        path = csv_path or "profile.csv"
+        records = load_profile_credentials_from_csv(path)
+        out: dict[str, Any] = {}
+        for name, record in records.items():
+            out[name] = record
+        return out
+
+    def normalize_email(self, account: Any) -> EmailAddress:
+        """Extract an email string from either a dict or dataclass credential shape."""
+        if isinstance(account, dict):
+            raw = account.get("email", "")
+        else:
+            raw = getattr(account, "email", "")
+        return EmailAddress(str(raw))
+
     # ─── Block 3: Module Helpers ──────────────────────────
     async def _resolve_account(self, page: Page, email: str) -> None:
         """Auto-click the right account from Google's account chooser, else fill email manually."""

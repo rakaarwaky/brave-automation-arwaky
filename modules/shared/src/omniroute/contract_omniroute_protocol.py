@@ -12,8 +12,10 @@ from modules.shared.src.common.taxonomy_common_vo import (
     BaseUrl,
     CallbackUrl,
     EmailAddress,
+    ProfileCount,
     ProfileName,
     StorageDbPath,
+    TimeoutSeconds,
 )
 
 # ─── Type aliases for values that cross subsystem boundaries ────────────────────
@@ -21,6 +23,9 @@ from modules.shared.src.common.taxonomy_common_vo import (
 #: Handle returned by ``launch_brave_profile``. Concrete enough for type-checkers;
 #: the orchestrator only passes it back through ``close_brave``.
 BraveProcess = subprocess.Popen[bytes]
+
+#: Module-level default connection poll timeout (avoids a call in a signature default).
+_CONNECT_TIMEOUT: TimeoutSeconds = TimeoutSeconds(90)
 
 
 @dataclass
@@ -74,6 +79,18 @@ class IOmniRouteAgyProtocol(ABC):
         """Return (ok_count, total_count) from a list of per-profile connect results."""
         ...
 
+    @abstractmethod
+    def load_connect_targets(
+        self, csv_path: str | None = None
+    ) -> dict[str, Any]:
+        """Load profile credentials for the connect batch from ``csv_path``."""
+        ...
+
+    @abstractmethod
+    def normalize_email(self, account: Any) -> EmailAddress:
+        """Extract an email string from either a dict or dataclass credential shape."""
+        ...
+
 
 class IKilocodeOmnirouteProtocol(ABC):
     """Protocol contract for Kilo Code provider connection automation via device-auth."""
@@ -81,8 +98,8 @@ class IKilocodeOmnirouteProtocol(ABC):
     @abstractmethod
     def open_dashboard_and_get_device_url_pw(
         self,
-        base_url: str,
-        dash_password: str,
+        base_url: BaseUrl,
+        dash_password: BaseUrl,
         headless: bool = True,
     ) -> tuple[Any, Any, Any, str]:
         """Return (playwright_handle, browser_handle, page, device_auth_url)."""
@@ -100,12 +117,12 @@ class IKilocodeOmnirouteProtocol(ABC):
     @abstractmethod
     def drive_device_auth(
         self,
-        device_url: str,
-        email: str,
+        device_url: AuthUrl,
+        email: EmailAddress,
         *,
-        profile_name: str,
-        shared_pw: Any,
-        challenge_wait_seconds: int = 90,
+        profile_name: ProfileName | None = None,
+        shared_pw: Any = None,
+        challenge_wait_seconds: TimeoutSeconds = _CONNECT_TIMEOUT,
     ) -> dict[str, Any]: ...
 
     @abstractmethod
@@ -123,6 +140,25 @@ class IKilocodeOmnirouteProtocol(ABC):
         """Return (ok_count, total_count) from a list of per-profile connect results."""
         ...
 
+    @abstractmethod
+    def inject_session_cookies(self, ctx: Any, profile: ProfileName) -> ProfileCount:
+        """Inject saved Google session cookies into the browser context."""
+        ...
+
+    @abstractmethod
+    def wait_for_kilocode_connection(
+        self, email: EmailAddress, timeout: TimeoutSeconds = _CONNECT_TIMEOUT
+    ) -> bool:
+        """Poll the OmniRoute DB until ``email`` appears as a kilocode connection."""
+        ...
+
+    @abstractmethod
+    def load_connect_targets(
+        self, csv_path: str | None = None
+    ) -> dict[str, Any]:
+        """Load profile credentials for the connect batch from ``csv_path``."""
+        ...
+
 
 class IClineOmnirouteProtocol(ABC):
     """Protocol contract for Cline provider connection automation via OAuth redirect."""
@@ -130,10 +166,10 @@ class IClineOmnirouteProtocol(ABC):
     @abstractmethod
     def open_dashboard_and_get_auth_url(
         self,
-        base_url: str,
-        dash_password: str,
+        base_url: BaseUrl,
+        dash_password: BaseUrl,
         headless: bool = True,
-    ) -> tuple[Any, Any, str]:
+    ) -> tuple[Any, Any, AuthUrl]:
         """Return (playwright_handle, browser_handle, cline_auth_url)."""
         ...
 
@@ -149,16 +185,43 @@ class IClineOmnirouteProtocol(ABC):
     @abstractmethod
     def drive_cline_auth(
         self,
-        auth_url: str,
-        profile_email: str,
+        auth_url: AuthUrl,
+        profile_email: EmailAddress,
+        profile_password: str = "",
         *,
-        profile_name: str | None = None,
-        shared_pw: Any,
-        challenge_wait_seconds: int = 90,
+        profile_name: ProfileName | None = None,
+        shared_pw: Any = None,
+        challenge_wait_seconds: TimeoutSeconds = _CONNECT_TIMEOUT,
     ) -> dict[str, Any]: ...
 
     @abstractmethod
-    def dashboard_submit_callback(self, browser: Any, callback_url: str) -> dict[str, Any]: ...
+    def dashboard_submit_callback(self, browser: Any, callback_url: CallbackUrl) -> dict[str, Any]: ...
 
     @abstractmethod
     def existing_cline_emails(self, storage_db: StorageDbPath | None = None) -> set[str]: ...
+
+    @abstractmethod
+    def inject_session_cookies(self, ctx: Any, profile: ProfileName) -> ProfileCount:
+        """Inject saved Google session cookies into the browser context."""
+        ...
+
+    @abstractmethod
+    def wait_for_cline_connection(
+        self, email: EmailAddress, timeout: TimeoutSeconds = _CONNECT_TIMEOUT
+    ) -> bool:
+        """Poll the OmniRoute DB until ``email`` appears as a cline connection."""
+        ...
+
+    @abstractmethod
+    def load_connect_targets(
+        self, csv_path: str | None = None
+    ) -> dict[str, Any]:
+        """Load profile credentials for the connect batch from ``csv_path``."""
+        ...
+
+    @abstractmethod
+    def summarize_connect_results(
+        self, results: list[dict[str, Any]]
+    ) -> tuple[int, int]:
+        """Return (ok_count, total_count) from a list of per-profile connect results."""
+        ...

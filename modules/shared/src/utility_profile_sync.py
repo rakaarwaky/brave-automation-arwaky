@@ -9,19 +9,14 @@ import asyncio
 import logging
 import re
 from collections.abc import Mapping
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
-from modules.shared.src.common.taxonomy_common_error import BraveAutomationError
+from modules.shared.src.common.taxonomy_common_error import (
+    BraveAutomationError,
+    PlaywrightError,
+)
 
 logger = logging.getLogger(__name__)
-
-if TYPE_CHECKING:
-    from playwright.async_api import Error as PlaywrightError
-else:
-    try:
-        from playwright.async_api import Error as PlaywrightError
-    except ImportError:
-        PlaywrightError = RuntimeError
 
 BRAVE_SYNC_URL: str = "brave://settings/braveSync"
 BRAVE_SYNC_SETUP_URL: str = "brave://settings/braveSync/setup"
@@ -969,7 +964,6 @@ async def _join_sync_chain_impl(
         if not more:
             break
         await asyncio.sleep(1.0)
-
     # Wait for dialog to dismiss
     start_wait = asyncio.get_running_loop().time()
     while asyncio.get_running_loop().time() - start_wait < 8.0:
@@ -992,15 +986,11 @@ async def _join_sync_chain_impl(
         if is_done:
             break
         await asyncio.sleep(0.5)
-
     # 6. Configure sync preferences
     await _configure_sync_preferences(page, sync_everything, custom_categories)
-
     # 7. Verify enrollment after join.
     status_after = await _get_sync_status_impl(page, timeout_ms=5000)
     if not status_after.get("is_enrolled", False):
         logger.warning("Sync join executed but no active enrollment reported.")
         return False
-
     return True
-

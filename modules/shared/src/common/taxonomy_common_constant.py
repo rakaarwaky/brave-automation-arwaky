@@ -54,6 +54,10 @@ DEFAULT_CONFIG: Path = XDG_CONFIG_HOME
 DEFAULT_CACHE: Path = XDG_CACHE_HOME
 DEFAULT_VENV: Path = XDG_DATA_HOME / "venv"
 
+# ─── OmniRoute provider policy constants ───────────────────
+BRAVE_BIN: str = "/opt/brave.com/brave-origin/brave"
+CDP_PORT: int = 9333
+
 # Standard log file location
 LOG_FILE: Path = DEFAULT_LOG / "app.log"
 

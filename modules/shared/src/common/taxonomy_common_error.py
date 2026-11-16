@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from modules.shared.src.common.taxonomy_common_vo import (
     ErrorCode,
     ErrorHint,
@@ -53,3 +55,18 @@ __all__ = [
     "PasswordManagerError",
     "ProfileError",
 ]
+
+
+if TYPE_CHECKING:
+    from playwright.async_api import Error as PlaywrightError
+else:
+    try:
+        from playwright.async_api import Error as PlaywrightError
+    except ImportError:
+        class PlaywrightError(Exception):
+            """Fallback Playwright error when playwright is not installed."""
+
+            def __init__(self, message: ErrorMessage | str = "") -> None:
+                msg_str = str(message)
+                super().__init__(msg_str)
+                self.message: ErrorMessage = ErrorMessage(msg_str)

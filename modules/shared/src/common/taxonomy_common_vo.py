@@ -98,6 +98,15 @@ class PortNumber(int):
         return super().__new__(cls, value)
 
 
+class TimeoutSeconds(int):
+    """Domain value object representing a timeout or poll interval in seconds."""
+
+    def __new__(cls, value: int) -> Self:
+        if value < 0:
+            raise ValueError(f"TimeoutSeconds must be non-negative, got {value}")
+        return super().__new__(cls, value)
+
+
 # ─── OmniRoute / Dashboard VOs ────────────────────────────
 @dataclass(frozen=True)
 class BaseUrl:

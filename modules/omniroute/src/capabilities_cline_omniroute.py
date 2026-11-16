@@ -28,25 +28,46 @@ from typing import Any
 from playwright._impl._errors import TargetClosedError
 from playwright._impl._errors import TimeoutError as PlaywrightTimeoutError
 
+from modules.shared.src.common.taxonomy_common_constant import (
+    BRAVE_BIN,
+    CDP_PORT,
+)
+from modules.shared.src.common.taxonomy_common_vo import (
+    AuthUrl,
+    BaseUrl,
+    CallbackUrl,
+    EmailAddress,
+    ProfileCount,
+    ProfileName,
+    StorageDbPath,
+    TimeoutSeconds,
+)
+from modules.shared.src.omniroute.contract_omniroute_protocol import (
+    IClineOmnirouteProtocol,
+)
+
 logger = logging.getLogger(__name__)
 
-BRAVE_BIN = "/opt/brave.com/brave-origin/brave"
-CDP_PORT = 9333
+_DEFAULT_TIMEOUT_SECONDS: TimeoutSeconds = TimeoutSeconds(90)
 
 
-class ClineOmnirouteAutomation:
+# ─── Block 1: Module Declaration ──────────────────────────
+class ClineOmnirouteAutomation(IClineOmnirouteProtocol):
     """Automates authorization flow for Cline provider."""
 
-    # ── dashboard helpers (sync playwright) ─────────────────────
+    # ─── Block 2: Module Contract ───────────────────────────
 
     def open_dashboard_and_get_auth_url(
         self,
-        base_url: str,
-        dash_password: str,
+        base_url: BaseUrl,
+        dash_password: BaseUrl,
         headless: bool = True,
-    ) -> tuple[Any, Any, Any, str]:
-        """Login to dashboard, navigate to cline, click Connect, return (browser, page, pw, auth_url)."""
+    ) -> tuple[Any, Any, AuthUrl]:
+        """Login to dashboard, navigate to cline, click Connect, return (pw, browser, auth_url)."""
         from playwright.sync_api import sync_playwright
+
+        base_str = str(base_url)
+        dash_pwd = str(dash_password)
 
         if "DISPLAY" not in os.environ:
             os.environ["DISPLAY"] = ":1"
@@ -57,13 +78,13 @@ class ClineOmnirouteAutomation:
         page = ctx.new_page()
 
         # Login
-        page.goto(f"{base_url}/login", wait_until="domcontentloaded")
-        page.locator("input[type=password]").fill(dash_password)
+        page.goto(f"{base_str}/login", wait_until="domcontentloaded")
+        page.locator("input[type=password]").fill(dash_pwd)
         page.get_by_role("button", name=re.compile(r"continue|sign in|login|submit", re.IGNORECASE)).first.click()
         page.wait_for_url(lambda u: "login" not in u.lower(), timeout=20000)
 
         # Navigate to cline provider
-        page.goto(f"{base_url}/dashboard/providers/cline", wait_until="domcontentloaded")
+        page.goto(f"{base_str}/dashboard/providers/cline", wait_until="domcontentloaded")
         page.wait_for_timeout(2500)
 
         # Click Connect
@@ -97,10 +118,11 @@ class ClineOmnirouteAutomation:
             raise RuntimeError("Cline auth URL not found in dialog")
 
         logger.info("Cline auth URL obtained: %s", auth_url[:80])
-        return pw, browser, page, auth_url
+        return pw, browser, AuthUrl(auth_url)
 
-    def dashboard_submit_callback(self, browser: Any, callback_url: str) -> dict[str, Any]:
+    def dashboard_submit_callback(self, browser: Any, callback_url: CallbackUrl) -> dict[str, Any]:
         """Submit the callback URL to the Cline dashboard dialog to complete connection."""
+        cb_url_str = str(callback_url)
         try:
             page = browser.contexts[0].new_page()
             page.goto("http://127.0.0.1:7777/dashboard/providers/cline", wait_until="domcontentloaded")
@@ -116,9 +138,9 @@ class ClineOmnirouteAutomation:
             if dlg.count():
                 inputs = dlg.locator("input")
                 if inputs.count() >= 2:
-                    inputs.nth(1).fill(callback_url)
+                    inputs.nth(1).fill(cb_url_str)
                 elif inputs.count() == 1:
-                    inputs.first.fill(callback_url)
+                    inputs.first.fill(cb_url_str)
             page.get_by_role("button", name=re.compile(r"^connect$", re.IGNORECASE)).first.click()
             page.wait_for_timeout(3000)
             logger.info("Submitted callback URL to Cline dashboard")
@@ -138,14 +160,14 @@ class ClineOmnirouteAutomation:
         except OSError:
             pass
 
-    # ── Brave CDP launch ────────────────────────────────────────
-
-    def launch_brave_profile(self, profile: str) -> subprocess.Popen[Any]:
+    def launch_brave_profile(self, profile: ProfileName) -> subprocess.Popen[Any]:
         """Launch Brave with the given profile on a CDP debugging port."""
         from modules.shared.src.common.utility_profile_guard import (
             brave_is_running,
             close_running_brave,
         )
+
+        prof_str = str(profile)
 
         if brave_is_running():
             logger.info("Closing active Brave to acquire CDP lock")
@@ -162,7 +184,7 @@ class ClineOmnirouteAutomation:
         env = {**os.environ, "DISPLAY": os.environ.get("DISPLAY", ":1")}
         cmd = [
             BRAVE_BIN,
-            f"--profile-directory={profile}",
+            f"--profile-directory={prof_str}",
             f"--remote-debugging-port={CDP_PORT}",
             "--no-first-run",
             "--no-default-browser-check",
@@ -208,14 +230,15 @@ class ClineOmnirouteAutomation:
             except (urllib.error.URLError, OSError, TimeoutError):
                 return
 
-    # ── Cookie injection helper ──────────────────────────────────
-
-    def inject_session_cookies(self, ctx: Any, profile: str) -> int:
+    def inject_session_cookies(self, ctx: Any, profile: ProfileName) -> ProfileCount:
         """Inject saved session cookies into the browser context if present."""
-        cookie_path = Path(f"/home/raka/.local/share/baa/session/{profile}_cookies.json")
+        from modules.shared.src.common.taxonomy_common_constant import DEFAULT_SESSION
+
+        prof_str = str(profile)
+        cookie_path = Path(DEFAULT_SESSION) / f"{prof_str}_cookies.json"
         if not cookie_path.is_file():
             logger.warning("No session cookies file for profile %s", profile)
-            return 0
+            return ProfileCount(0)
         try:
             with open(cookie_path) as f:
                 cookies = json.load(f)
@@ -231,21 +254,20 @@ class ClineOmnirouteAutomation:
                 valid.append(c)
             ctx.add_cookies(valid)
             logger.info("Injected %d session cookies for %s", len(valid), profile)
-            return len(valid)
+            return ProfileCount(len(valid))
         except (OSError, json.JSONDecodeError, ValueError, KeyError) as exc:
             logger.warning("Failed injecting cookies for %s: %s", profile, exc)
-            return 0
-
-    # ── Cline OAuth flow (sync playwright over CDP) ─────────────
+            return ProfileCount(0)
 
     def drive_cline_auth(
         self,
-        auth_url: str,
-        profile_email: str,
+        auth_url: AuthUrl,
+        profile_email: EmailAddress,
         profile_password: str = "",
-        profile_name: str | None = None,
+        *,
+        profile_name: ProfileName | None = None,
         shared_pw: Any = None,
-        challenge_wait_seconds: int = 120,
+        challenge_wait_seconds: TimeoutSeconds = _DEFAULT_TIMEOUT_SECONDS,
     ) -> dict[str, Any]:
         """Open Cline auth URL in Brave (CDP), click Google, complete chooser/consent.
 
@@ -259,7 +281,9 @@ class ClineOmnirouteAutomation:
         """
         from playwright.sync_api import sync_playwright
 
-        prof_label = profile_name or profile_email.split("@")[0]
+        auth_url_str = str(auth_url)
+        email_str = str(profile_email)
+        prof_label = str(profile_name) if profile_name is not None else email_str.split("@")[0]
         callback_url = ""
         hard_deadline = time.time() + challenge_wait_seconds
         acc_click_count = 0
@@ -281,12 +305,12 @@ class ClineOmnirouteAutomation:
                     logger.warning("CDP connect attempt %d failed: %s", _cdp_attempt + 1, exc)
                     time.sleep(3)
             if browser is None:
-                return {"ok": False, "email": profile_email, "message": "cdp_connect_failed"}
+                return {"ok": False, "email": email_str, "message": "cdp_connect_failed"}
             ctx = browser.contexts[0]
-            self.inject_session_cookies(ctx, prof_label)
+            self.inject_session_cookies(ctx, ProfileName(prof_label))
 
             page = ctx.new_page()
-            page.goto(auth_url, wait_until="commit", timeout=20000)
+            page.goto(auth_url_str, wait_until="commit", timeout=20000)
             page.wait_for_timeout(4000)
 
             while time.time() < hard_deadline:
@@ -297,7 +321,7 @@ class ClineOmnirouteAutomation:
                     callback_url = cur
                     logger.info("Captured Cline callback URL: %s", callback_url[:120])
                     page.close()
-                    return {"ok": True, "email": profile_email, "message": "callback_captured", "callback_url": callback_url}
+                    return {"ok": True, "email": email_str, "message": "callback_captured", "callback_url": callback_url}
 
                 # AuthKit sign-in page (authkit.cline.bot)
                 if "authkit.cline.bot" in cur:
@@ -324,7 +348,7 @@ class ClineOmnirouteAutomation:
                 if "myaccount.google.com" in cur or "google.com/intl" in cur:
                     logger.info("Redirected to %s — re-navigating to auth URL to resume OAuth", cur[:80])
                     try:
-                        page.goto(auth_url, wait_until="commit", timeout=15000)
+                        page.goto(auth_url_str, wait_until="commit", timeout=15000)
                         page.wait_for_timeout(4000)
                     except (OSError, RuntimeError, ValueError, PlaywrightTimeoutError, TargetClosedError):
                         pass
@@ -380,7 +404,7 @@ class ClineOmnirouteAutomation:
                                 continue
                             logger.warning("Could not find 'Use another account' — re-starting OAuth flow")
                             try:
-                                page.goto(auth_url, wait_until="commit", timeout=15000)
+                                page.goto(auth_url_str, wait_until="commit", timeout=15000)
                                 page.wait_for_timeout(4000)
                             except (OSError, RuntimeError, ValueError, PlaywrightTimeoutError, TargetClosedError):
                                 pass
@@ -389,25 +413,25 @@ class ClineOmnirouteAutomation:
                         # Signed-in account chooser: click the account card
                         if not signed_out_handled:
                             nonlocal acc_click_count
-                            acc_by_id = page.locator(f'[data-identifier="{profile_email}"]')
+                            acc_by_id = page.locator(f'[data-identifier="{email_str}"]')
                             if acc_by_id.count():
                                 acc_click_count += 1
                                 if acc_click_count <= 2:
-                                    logger.info("Selecting account: %s (attempt %d via data-identifier)", profile_email, acc_click_count)
+                                    logger.info("Selecting account: %s (attempt %d via data-identifier)", email_str, acc_click_count)
                                     acc_by_id.first.click(force=True, timeout=5000)
                                     page.wait_for_timeout(5000)
                                     post_url = page.url or ""
                                     if "myaccount.google.com" in post_url:
                                         logger.info("Chooser click led to myaccount — re-navigating to auth URL")
                                         try:
-                                            page.goto(auth_url, wait_until="commit", timeout=15000)
+                                            page.goto(auth_url_str, wait_until="commit", timeout=15000)
                                             page.wait_for_timeout(4000)
                                         except (OSError, RuntimeError, ValueError, PlaywrightTimeoutError, TargetClosedError):
                                             pass
                                         continue
                                     continue
                             # Account not found in chooser by data-identifier — click "Use another account"
-                            logger.warning("Account %s not in chooser — using 'Use another account'", profile_email)
+                            logger.warning("Account %s not in chooser — using 'Use another account'", email_str)
                             other = page.get_by_role(
                                 "link", name=re.compile(r"use another account|akun lain|another account", re.IGNORECASE)
                             )
@@ -424,7 +448,7 @@ class ClineOmnirouteAutomation:
                                 continue
                             logger.warning("No 'use another account' — re-starting OAuth flow")
                             try:
-                                page.goto(auth_url, wait_until="commit", timeout=15000)
+                                page.goto(auth_url_str, wait_until="commit", timeout=15000)
                                 page.wait_for_timeout(3000)
                             except (OSError, RuntimeError, ValueError, PlaywrightTimeoutError, TargetClosedError):
                                 pass
@@ -434,8 +458,8 @@ class ClineOmnirouteAutomation:
                     # Email input form (Google uses type=text name=identifier, or type=email)
                     email_in = page.locator('input[name="identifier"], input[type="email"]')
                     if email_in.count() and email_in.first.is_visible():
-                        logger.info("Filling Google email form: %s", profile_email)
-                        email_in.first.fill(profile_email)
+                        logger.info("Filling Google email form: %s", email_str)
+                        email_in.first.fill(email_str)
                         email_in.first.press("Enter")
                         page.wait_for_timeout(3000)
                         continue
@@ -449,20 +473,20 @@ class ClineOmnirouteAutomation:
                             page.wait_for_timeout(4000)
                             continue
                         # No password available — abort instead of looping forever
-                        logger.error("Google password required but no password provided for %s", profile_email)
+                        logger.error("Google password required but no password provided for %s", email_str)
                         page.close()
-                        return {"ok": False, "email": profile_email, "message": "no_password"}
+                        return {"ok": False, "email": email_str, "message": "no_password"}
                     # Other security challenge (reCAPTCHA, 2FA, etc.)
                     body = page.locator("body").inner_text()
                     if re.search(r"verifikasi|verify|challenge|reCAPTCHA|recaptcha|confirm you", body, re.IGNORECASE):
-                        logger.warning("Google security challenge (reCAPTCHA/2FA) for %s — cannot auto-solve", profile_email)
+                        logger.warning("Google security challenge (reCAPTCHA/2FA) for %s — cannot auto-solve", email_str)
                         page.close()
-                        return {"ok": False, "email": profile_email, "message": "security_challenge"}
+                        return {"ok": False, "email": email_str, "message": "security_challenge"}
                     # On Google homepage or unknown page — re-navigate to auth URL
                     if "signin" not in cur.lower() and "accounts.google.com/" in cur:
                         logger.debug("On Google homepage, re-navigating to auth URL")
                         try:
-                            page.goto(auth_url, wait_until="commit", timeout=15000)
+                            page.goto(auth_url_str, wait_until="commit", timeout=15000)
                             page.wait_for_timeout(3000)
                         except (OSError, RuntimeError, ValueError, PlaywrightTimeoutError, TargetClosedError):
                             pass
@@ -480,7 +504,7 @@ class ClineOmnirouteAutomation:
                         callback_url = cur2
                         logger.info("Captured Cline callback URL after API redirect: %s", callback_url[:120])
                         page.close()
-                        return {"ok": True, "email": profile_email, "message": "callback_captured", "callback_url": callback_url}
+                        return {"ok": True, "email": email_str, "message": "callback_captured", "callback_url": callback_url}
                     continue
 
                 # Unknown page - wait
@@ -488,19 +512,17 @@ class ClineOmnirouteAutomation:
                 page.wait_for_timeout(1000)
 
             page.close()
-            logger.warning("Cline auth timed out for %s after %d seconds.", profile_email, challenge_wait_seconds)
-            return {"ok": False, "email": profile_email, "message": "timeout"}
+            logger.warning("Cline auth timed out for %s after %d seconds.", email_str, challenge_wait_seconds)
+            return {"ok": False, "email": email_str, "message": "timeout"}
 
         if shared_pw is not None:
             return _drive(shared_pw)
         with sync_playwright() as pw:
             return _drive(pw)
 
-    # ── DB query ────────────────────────────────────────────────
-
-    def existing_cline_emails(self, storage_db: str | None = None) -> set[str]:
+    def existing_cline_emails(self, storage_db: StorageDbPath | None = None) -> set[str]:
         """Return set of emails already connected to cline in the local OmniRoute DB."""
-        db_path = storage_db or "/home/raka/.omniroute/storage.sqlite"
+        db_path = str(storage_db) if storage_db is not None else str(Path.home() / ".omniroute" / "storage.sqlite")
         try:
             conn = sqlite3.connect(db_path)
             cur = conn.execute(
@@ -511,3 +533,47 @@ class ClineOmnirouteAutomation:
         except sqlite3.Error as exc:
             logger.warning("Cannot read existing cline connections: %s", exc)
             return set()
+
+    def summarize_connect_results(
+        self, results: list[dict[str, Any]]
+    ) -> tuple[int, int]:
+        """Return (ok_count, total_count) from a list of per-profile connect results."""
+        ok_count = sum(1 for r in results if r.get("ok"))
+        return ok_count, len(results)
+
+    def wait_for_cline_connection(self, email: EmailAddress, timeout: TimeoutSeconds = _DEFAULT_TIMEOUT_SECONDS) -> bool:
+        """Poll the OmniRoute DB until ``email`` appears as a cline connection."""
+        email_str = str(email)
+        start = time.time()
+        while time.time() - start < timeout:
+            time.sleep(5)
+            if email_str in self.existing_cline_emails():
+                logger.info("cline connection registered for %s", email_str)
+                return True
+        logger.warning("Timed out waiting for cline connection of %s", email_str)
+        return False
+
+    def load_connect_targets(
+        self, csv_path: str | None = None
+    ) -> dict[str, Any]:
+        """Load profile credentials for the connect batch from ``csv_path``."""
+        from modules.shared.src.common.utility_profile_credential import (
+            load_profile_credentials_from_csv,
+        )
+
+        path = csv_path or "profile.csv"
+        records = load_profile_credentials_from_csv(path)
+        out: dict[str, Any] = {}
+        for name, record in records.items():
+            out[name] = record
+        return out
+
+    # ─── Block 3: Module Helpers ──────────────────────────────
+    def _drain_auth_cookies(self, ctx: Any) -> list[dict[str, Any]]:
+        """Return all cookies from ``ctx`` as a plain list (helper for persistence)."""
+        try:
+            cookies = ctx.cookies()
+        except (RuntimeError, AttributeError) as exc:
+            logger.debug("could not read cookies from context: %s", exc)
+            return []
+        return list(cookies)
