@@ -334,6 +334,7 @@ class OmniRouteOrchestrator(IOmniRouteAggregate):
             for idx, (profile_name, account) in enumerate(targets.items(), start=1):
                 current_profile = profile_name
                 email = account.get("username", f"{profile_name}@gmail.com") if isinstance(account, dict) else getattr(account, "username", "")
+                pw_str = str(account.get("password", "") if isinstance(account, dict) else getattr(account, "password", ""))
                 if request.skip_existing and email in existing:
                     msg = f"[{idx}/{total}] {profile_name}: skip (already connected)"
                     logger.info(msg)
@@ -349,9 +350,10 @@ class OmniRouteOrchestrator(IOmniRouteAggregate):
                 outcome = self.cline.drive_cline_auth(
                     auth_url,
                     email,
+                    pw_str,
                     profile_name=profile_name,
                     shared_pw=dash_pw,
-                    challenge_wait_seconds=request.challenge_wait_seconds,
+                    challenge_wait_seconds=min(request.challenge_wait_seconds, 120),
                 )
                 callback_url = outcome.get("callback_url", "")
                 if not callback_url:
@@ -359,6 +361,10 @@ class OmniRouteOrchestrator(IOmniRouteAggregate):
                                "message": "no_callback_url"}
                     results.append(summary)
                     logger.warning("[%d/%d] %s -> no callback URL", idx, total, profile_name)
+                    # Always clean up dashboard before next profile
+                    self.cline.close_dashboard_session(dash_pw, dash_browser)
+                    dash_browser = None
+                    dash_pw = None
                     continue
                 # Submit callback URL to dashboard
                 self.cline.dashboard_submit_callback(dash_browser, callback_url)

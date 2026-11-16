@@ -25,6 +25,9 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
+from playwright._impl._errors import TargetClosedError
+from playwright._impl._errors import TimeoutError as PlaywrightTimeoutError
+
 logger = logging.getLogger(__name__)
 
 BRAVE_BIN = "/opt/brave.com/brave-origin/brave"
@@ -148,6 +151,14 @@ class ClineOmnirouteAutomation:
             logger.info("Closing active Brave to acquire CDP lock")
             close_running_brave()
 
+        # Clean any remaining process holding CDP port
+        try:
+            subprocess.run(["pkill", "-9", "-f", f"remote-debugging-port={CDP_PORT}"],  # nosec
+                           capture_output=True, timeout=5, check=False)
+            time.sleep(1)
+        except (subprocess.TimeoutExpired, OSError):
+            pass
+
         env = {**os.environ, "DISPLAY": os.environ.get("DISPLAY", ":1")}
         cmd = [
             BRAVE_BIN,
@@ -173,12 +184,29 @@ class ClineOmnirouteAutomation:
         raise RuntimeError(f"Brave CDP did not become ready on port {CDP_PORT}")
 
     def close_brave(self, proc: subprocess.Popen[Any] | None) -> None:
+        """Terminate Brave and wait for CDP port to fully release."""
         if proc is not None:
             proc.terminate()
             try:
-                proc.wait(timeout=10)
+                proc.wait(timeout=5)
             except subprocess.TimeoutExpired:
                 proc.kill()
+                proc.wait(timeout=3)
+        # Kill any remaining brave processes using this CDP port
+        try:
+            subprocess.run(["pkill", "-9", "-f", f"remote-debugging-port={CDP_PORT}"],  # nosec
+                           capture_output=True, timeout=5, check=False)
+            time.sleep(1)
+        except (subprocess.TimeoutExpired, OSError):
+            pass
+        # Wait for CDP port to free up
+        for _ in range(10):
+            try:
+                with urllib.request.urlopen(f"http://127.0.0.1:{CDP_PORT}/json/version", timeout=1):  # nosec B310
+                    time.sleep(0.5)
+                    continue
+            except (urllib.error.URLError, OSError, TimeoutError):
+                return
 
     # ── Cookie injection helper ──────────────────────────────────
 
@@ -214,9 +242,10 @@ class ClineOmnirouteAutomation:
         self,
         auth_url: str,
         profile_email: str,
+        profile_password: str = "",
         profile_name: str | None = None,
         shared_pw: Any = None,
-        challenge_wait_seconds: int = 900,
+        challenge_wait_seconds: int = 120,
     ) -> dict[str, Any]:
         """Open Cline auth URL in Brave (CDP), click Google, complete chooser/consent.
 
@@ -232,10 +261,27 @@ class ClineOmnirouteAutomation:
 
         prof_label = profile_name or profile_email.split("@")[0]
         callback_url = ""
+        hard_deadline = time.time() + challenge_wait_seconds
+        acc_click_count = 0
+        signed_out_handled = False
 
         def _drive(pw: Any) -> dict[str, Any]:
             nonlocal callback_url
-            browser = pw.chromium.connect_over_cdp(f"http://127.0.0.1:{CDP_PORT}")
+            nonlocal acc_click_count
+            nonlocal signed_out_handled
+            # Retry CDP connection (old Brave may still hold the port briefly)
+            browser = None
+            for _cdp_attempt in range(3):
+                try:
+                    browser = pw.chromium.connect_over_cdp(
+                        f"http://127.0.0.1:{CDP_PORT}", timeout=30000
+                    )
+                    break
+                except (urllib.error.URLError, OSError, TimeoutError, RuntimeError) as exc:
+                    logger.warning("CDP connect attempt %d failed: %s", _cdp_attempt + 1, exc)
+                    time.sleep(3)
+            if browser is None:
+                return {"ok": False, "email": profile_email, "message": "cdp_connect_failed"}
             ctx = browser.contexts[0]
             self.inject_session_cookies(ctx, prof_label)
 
@@ -243,8 +289,7 @@ class ClineOmnirouteAutomation:
             page.goto(auth_url, wait_until="commit", timeout=20000)
             page.wait_for_timeout(4000)
 
-            start = time.time()
-            while time.time() - start < challenge_wait_seconds:
+            while time.time() < hard_deadline:
                 cur = page.url or ""
 
                 # Capture callback URL when redirected to localhost callback
@@ -274,48 +319,154 @@ class ClineOmnirouteAutomation:
                     page.wait_for_timeout(1000)
                     continue
 
-                # Google account chooser / consent / challenge
-                if "accounts.google.com" in cur:
-                    # Account chooser: click the email link
-                    acc = page.get_by_text(profile_email, exact=False)
-                    if acc.count():
-                        logger.info("Selecting account: %s", profile_email)
-                        acc.first.click()
+                # Landed on myaccount.google.com or other Google page outside OAuth flow
+                # — session is active but OAuth was lost. Re-navigate to auth URL.
+                if "myaccount.google.com" in cur or "google.com/intl" in cur:
+                    logger.info("Redirected to %s — re-navigating to auth URL to resume OAuth", cur[:80])
+                    try:
+                        page.goto(auth_url, wait_until="commit", timeout=15000)
                         page.wait_for_timeout(4000)
-                        continue
-                    # Consent page: click Continue/Allow/Lanjutkan
+                    except (OSError, RuntimeError, ValueError, PlaywrightTimeoutError, TargetClosedError):
+                        pass
+                    continue
+
+                # Google account chooser / consent / challenge / login form
+                if "accounts.google.com" in cur:
+                    # 1. Consent / Continue page (Google OAuth consent screen) — check this FIRST!
                     consent = page.get_by_role(
                         "button",
-                        name=re.compile(r"^continue$|^agree|^accept|^allow|^lanjutkan$|^berikutnya$|^setuju$|^izinkan$", re.IGNORECASE),
+                        name=re.compile(r"continue|agree|accept|allow|lanjutkan|berikutnya|setuju|izinkan", re.IGNORECASE),
                     )
-                    if consent.count():
-                        logger.info("Clicking Google consent Continue")
-                        consent.first.click()
-                        page.wait_for_timeout(4000)
+                    if consent.count() and consent.first.is_visible():
+                        logger.info("Clicking Google consent Continue button (%s)", consent.first.inner_text().strip())
+                        consent.first.click(force=True)
+                        page.wait_for_timeout(5000)
                         continue
-                    # Email input form
-                    email_in = page.locator('input[type="email"]')
+                    consent_link = page.locator('a:has-text("Continue"), a:has-text("Lanjutkan"), [role=button]:has-text("Continue"), [role=button]:has-text("Lanjutkan")')
+                    if consent_link.count() and consent_link.first.is_visible():
+                        logger.info("Clicking Google consent Continue link/role=button")
+                        consent_link.first.click(force=True)
+                        page.wait_for_timeout(5000)
+                        continue
+
+                    # 2. Account chooser page (v3/signin/accountchooser)
+                    is_chooser = "accountchooser" in cur.lower()
+                    if is_chooser:
+                        body_text = page.locator("body").inner_text()
+                        is_signed_out = "signed out" in body_text.lower()
+
+                        if is_signed_out and not signed_out_handled:
+                            logger.info("Account chooser shows 'Signed out' — clicking 'Use another account'")
+                            signed_out_handled = True
+                            other = page.get_by_role("link", name=re.compile(r"use another account|akun lain|another account", re.IGNORECASE))
+                            if other.count():
+                                other.first.click()
+                                page.wait_for_timeout(4000)
+                                continue
+                            # Fallback: JS click on any element with matching text
+                            clicked_other = page.evaluate("""() => {
+                                const els = document.querySelectorAll('[role=link], a, div, li, button');
+                                for (const e of els) {
+                                    const t = (e.innerText || '').trim().toLowerCase();
+                                    if (t.includes('use another account') || t.includes('akun lain') || t.includes('another account')) {
+                                        e.click();
+                                        return true;
+                                    }
+                                }
+                                return false;
+                            }""")
+                            if clicked_other:
+                                page.wait_for_timeout(4000)
+                                continue
+                            logger.warning("Could not find 'Use another account' — re-starting OAuth flow")
+                            try:
+                                page.goto(auth_url, wait_until="commit", timeout=15000)
+                                page.wait_for_timeout(4000)
+                            except (OSError, RuntimeError, ValueError, PlaywrightTimeoutError, TargetClosedError):
+                                pass
+                            continue
+
+                        # Signed-in account chooser: click the account card
+                        if not signed_out_handled:
+                            nonlocal acc_click_count
+                            acc_by_id = page.locator(f'[data-identifier="{profile_email}"]')
+                            if acc_by_id.count():
+                                acc_click_count += 1
+                                if acc_click_count <= 2:
+                                    logger.info("Selecting account: %s (attempt %d via data-identifier)", profile_email, acc_click_count)
+                                    acc_by_id.first.click(force=True, timeout=5000)
+                                    page.wait_for_timeout(5000)
+                                    post_url = page.url or ""
+                                    if "myaccount.google.com" in post_url:
+                                        logger.info("Chooser click led to myaccount — re-navigating to auth URL")
+                                        try:
+                                            page.goto(auth_url, wait_until="commit", timeout=15000)
+                                            page.wait_for_timeout(4000)
+                                        except (OSError, RuntimeError, ValueError, PlaywrightTimeoutError, TargetClosedError):
+                                            pass
+                                        continue
+                                    continue
+                            # Account not found in chooser by data-identifier — click "Use another account"
+                            logger.warning("Account %s not in chooser — using 'Use another account'", profile_email)
+                            other = page.get_by_role(
+                                "link", name=re.compile(r"use another account|akun lain|another account", re.IGNORECASE)
+                            )
+                            if other.count():
+                                other.first.click()
+                                page.wait_for_timeout(4000)
+                                continue
+                            other_btn = page.get_by_role(
+                                "button", name=re.compile(r"use another account|akun lain|another account", re.IGNORECASE)
+                            )
+                            if other_btn.count():
+                                other_btn.first.click()
+                                page.wait_for_timeout(4000)
+                                continue
+                            logger.warning("No 'use another account' — re-starting OAuth flow")
+                            try:
+                                page.goto(auth_url, wait_until="commit", timeout=15000)
+                                page.wait_for_timeout(3000)
+                            except (OSError, RuntimeError, ValueError, PlaywrightTimeoutError, TargetClosedError):
+                                pass
+                            continue
+                        else:
+                            acc_click_count = 0
+                    # Email input form (Google uses type=text name=identifier, or type=email)
+                    email_in = page.locator('input[name="identifier"], input[type="email"]')
                     if email_in.count() and email_in.first.is_visible():
                         logger.info("Filling Google email form: %s", profile_email)
                         email_in.first.fill(profile_email)
                         email_in.first.press("Enter")
                         page.wait_for_timeout(3000)
                         continue
-                    # Password field or security challenge: wait for manual
+                    # Password field: fill it (never leave user typing it)
                     pw_field = page.locator('input[type="password"]')
+                    if pw_field.count() and pw_field.first.is_visible():
+                        if profile_password:
+                            logger.info("Filling Google password field")
+                            pw_field.first.fill(profile_password)
+                            pw_field.first.press("Enter")
+                            page.wait_for_timeout(4000)
+                            continue
+                        # No password available — abort instead of looping forever
+                        logger.error("Google password required but no password provided for %s", profile_email)
+                        page.close()
+                        return {"ok": False, "email": profile_email, "message": "no_password"}
+                    # Other security challenge (reCAPTCHA, 2FA, etc.)
                     body = page.locator("body").inner_text()
-                    if pw_field.count() or re.search(r"password|kata sandi|verifikasi|verify|challenge|reCAPTCHA|recaptcha", body, re.IGNORECASE):
-                        logger.info("Waiting for manual Google verification (challenge/password)")
-                        deadline = time.time() + challenge_wait_seconds
-                        while time.time() < deadline:
-                            cur2 = page.url or ""
-                            if "localhost:7777/callback" in cur2 or ("code=" in cur2 and "localhost" in cur2):
-                                callback_url = cur2
-                                logger.info("Callback captured after manual verification: %s", callback_url[:120])
-                                page.close()
-                                return {"ok": True, "email": profile_email, "message": "callback_captured", "callback_url": callback_url}
-                            page.wait_for_timeout(1000)
-                        return {"ok": False, "email": profile_email, "message": "challenge_timeout"}
+                    if re.search(r"verifikasi|verify|challenge|reCAPTCHA|recaptcha|confirm you", body, re.IGNORECASE):
+                        logger.warning("Google security challenge (reCAPTCHA/2FA) for %s — cannot auto-solve", profile_email)
+                        page.close()
+                        return {"ok": False, "email": profile_email, "message": "security_challenge"}
+                    # On Google homepage or unknown page — re-navigate to auth URL
+                    if "signin" not in cur.lower() and "accounts.google.com/" in cur:
+                        logger.debug("On Google homepage, re-navigating to auth URL")
+                        try:
+                            page.goto(auth_url, wait_until="commit", timeout=15000)
+                            page.wait_for_timeout(3000)
+                        except (OSError, RuntimeError, ValueError, PlaywrightTimeoutError, TargetClosedError):
+                            pass
+                        continue
                     logger.debug("Google page state unclear, waiting...")
                     page.wait_for_timeout(1000)
                     continue
@@ -337,7 +488,7 @@ class ClineOmnirouteAutomation:
                 page.wait_for_timeout(1000)
 
             page.close()
-            logger.warning("Cline auth timed out for %s.", profile_email)
+            logger.warning("Cline auth timed out for %s after %d seconds.", profile_email, challenge_wait_seconds)
             return {"ok": False, "email": profile_email, "message": "timeout"}
 
         if shared_pw is not None:

@@ -434,5 +434,6 @@ def build_cli_parser(version: str = "0.3.0") -> argparse.ArgumentParser:
 
     cline_parser = omni_agy_cmd.add_parser("cline", help="Connect a profile to the Cline provider via OAuth + Google session")
     cline_parser.add_argument("profile_name", nargs="?", default=None, help="Profile name to connect (omit for batch)")
+    cline_parser.add_argument("--skip-existing", action="store_true", default=False, help="Skip profiles already connected")
 
     return parser
