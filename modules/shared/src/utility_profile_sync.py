@@ -553,17 +553,24 @@ async def _extract_sync_code_from_modal(page: Any, timeout_s: float = 8.0) -> st
                     const dlg = root.querySelector ? root.querySelector('settings-brave-sync-code-dialog, cr-dialog') : null;
                     if (dlg) {
                         const targetRoot = dlg.shadowRoot || dlg;
+                        // 1. First look for textarea which contains the actual words
+                        const ta = targetRoot.querySelector ? targetRoot.querySelector('textarea.sync-code-text, textarea') : null;
+                        if (ta) {
+                            const val = (ta.value || ta.innerText || ta.textContent || '').trim();
+                            if (val.split(/\\s+/).length >= 20) return val;
+                        }
                         const widget = targetRoot.querySelector ? targetRoot.querySelector('.sync-code-widget') : null;
                         if (widget) {
+                            const wta = widget.querySelector ? widget.querySelector('textarea') : null;
+                            if (wta) {
+                                const wval = (wta.value || wta.innerText || wta.textContent || '').trim();
+                                if (wval.split(/\\s+/).length >= 20) return wval;
+                            }
                             const clone = widget.cloneNode(true);
                             const footer = clone.querySelector('.sync-code-footer');
                             if (footer) footer.remove();
                             const txt = (clone.innerText || clone.textContent || '').trim();
                             if (txt.split(/\\s+/).length >= 20) return txt;
-                        }
-                        const ta = targetRoot.querySelector ? targetRoot.querySelector('textarea.sync-code-text, textarea') : null;
-                        if (ta && ta.value && ta.value.trim().split(/\\s+/).length >= 20) {
-                            return ta.value.trim();
                         }
                     }
                     const all = root.querySelectorAll ? root.querySelectorAll('*') : [];
