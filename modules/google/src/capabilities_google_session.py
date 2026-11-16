@@ -30,14 +30,14 @@ from modules.shared.src.common.utility_profile_credential import validate_profil
 from modules.shared.src.google.contract_google_protocol import IGoogleSessionProtocol
 
 
-# ─── Block 1: Class Definition & Constructor ──────────────
+# ─── Block 1: Module Declaration ─────────────────────────────
 class GoogleSessionStorage(IGoogleSessionProtocol):
     """Capability implementing Google session cookie persistence."""
 
     def __init__(self) -> None:
         pass
 
-    # ─── Block 2: Public Contract (domain protocol ONLY) ──
+    # ─── Block 2: Module Contract ─────────────────────────────
     async def save_session_cookies(
         self,
         page: Any,
@@ -67,7 +67,7 @@ class GoogleSessionStorage(IGoogleSessionProtocol):
     ) -> bool:
         return clear_session_cookies(profile_name, session_dir)
 
-    # ─── Block 3: Dunder Methods, Factories & Helpers ─────
+    # ─── Block 3: Module Helpers ─────────────────────────────
     def __repr__(self) -> str:
         return "GoogleSessionStorage()"
 

@@ -16,14 +16,14 @@ from modules.shared.src.common.utility_profile_discovery import (
 from modules.shared.src.profile.contract_profile_protocol import IProfileListerProtocol
 
 
-# ─── Block 1: Class Definition & Constructor ──────────────
+# ─── Block 1: Module Declaration ─────────────────────────────
 class ProfileLister(IProfileListerProtocol):
     """Capability implementing browser profile listing."""
 
     def __init__(self) -> None:
         pass
 
-    # ─── Block 2: Public Contract (domain protocol ONLY) ──
+    # ─── Block 2: Module Contract ─────────────────────────────
     def discover_profiles(
         self,
         user_data_dir: Path | str | None = None,
@@ -37,7 +37,7 @@ class ProfileLister(IProfileListerProtocol):
     ) -> list[str]:
         return get_existing_brave_profiles(user_data_dir, browser_type)
 
-    # ─── Block 3: Dunder Methods, Factories & Helpers ─────
+    # ─── Block 3: Module Helpers ─────────────────────────────
     def __repr__(self) -> str:
         return "ProfileLister()"
 

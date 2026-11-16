@@ -16,14 +16,14 @@ from modules.shared.src.password.contract_password_protocol import (
 )
 
 
-# ─── Block 1: Class Definition & Constructor ──────────────
+# ─── Block 1: Module Declaration ─────────────────────────────
 class PasswordLister(IPasswordListerProtocol):
     """Capability that loads configured credentials from CSV or environment."""
 
     def __init__(self) -> None:
         pass
 
-    # ─── Block 2: Public Contract (domain protocol ONLY) ──
+    # ─── Block 2: Module Contract ─────────────────────────────
     def list_credentials(
         self,
         csv_path: Path | str | None = None,
@@ -43,7 +43,7 @@ class PasswordLister(IPasswordListerProtocol):
                 return load_profile_credentials_from_csv(alt_file)
         return parse_profile_credentials(environ)
 
-    # ─── Block 3: Dunder Methods, Factories & Helpers ─────
+    # ─── Block 3: Module Helpers ─────────────────────────────
     def __repr__(self) -> str:
         return "PasswordLister()"
 

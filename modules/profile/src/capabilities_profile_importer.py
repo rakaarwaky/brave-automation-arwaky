@@ -15,14 +15,14 @@ from modules.shared.src.profile.contract_profile_protocol import (
 )
 
 
-# ─── Block 1: Class Definition & Constructor ──────────────
+# ─── Block 1: Module Declaration ─────────────────────────────
 class ProfileImporter(IProfileImporterProtocol):
     """Capability implementing browser profile import and Local State provisioning."""
 
     def __init__(self) -> None:
         pass
 
-    # ─── Block 2: Public Contract (domain protocol ONLY) ──
+    # ─── Block 2: Module Contract ─────────────────────────────
     def import_profiles(
         self,
         names: list[ProfileName | str] | None = None,
@@ -58,7 +58,7 @@ class ProfileImporter(IProfileImporterProtocol):
             csv_path=csv_path,
         )
 
-    # ─── Block 3: Dunder Methods, Factories & Helpers ─────
+    # ─── Block 3: Module Helpers ─────────────────────────────
     def __repr__(self) -> str:
         return "ProfileImporter()"
 

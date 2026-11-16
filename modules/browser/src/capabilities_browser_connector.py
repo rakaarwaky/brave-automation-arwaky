@@ -31,24 +31,23 @@ from modules.shared.src.common.taxonomy_common_vo import PortNumber
 from modules.shared.src.common.utility_common_logger import logger
 
 
-# ─── Block 1: Class Definition & Constructor ──────────────
+# ─── Block 1: Module Declaration ──────────────────────────
 class BrowserCdpConnector(IBrowserConnectorProtocol):
     """Capability implementing Playwright CDP connection management."""
 
     def __init__(self) -> None:
         pass
 
-    # ─── Block 2: Public Contract (domain protocol ONLY) ──
+    # ─── Block 2: Module Contract ──────────────────────────
     def connect_cdp(self, port: PortNumber) -> AbstractAsyncContextManager[Page]:
         """Establish CDP connection context yielding active Page."""
         return BraveConnection(port)
 
-    # ─── Block 3: Dunder Methods, Factories & Helpers ─────
+    # ─── Block 3: Module Helpers ──────────────────────────
     def __repr__(self) -> str:
         return "BrowserCdpConnector()"
 
 
-# ─── Block 3: Implementation Helpers ──────────────────────
 class BraveConnection:
     """Async context manager managing connection lifecycle to a running browser via CDP."""
 
@@ -128,6 +127,5 @@ class BraveConnection:
                 )
             self.pw = None
 
-    # ─── Block 3: Dunder Methods, Factories & Helpers ─────
     def __repr__(self) -> str:
         return f"BraveConnection(port={self.port})"

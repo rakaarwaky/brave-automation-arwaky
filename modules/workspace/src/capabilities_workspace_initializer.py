@@ -21,7 +21,7 @@ from modules.shared.src.workspace.contract_workspace_protocol import (
 )
 
 
-# ─── Block 1: Class Definition & Constructor ──────────────
+# ─── Block 1: Module Declaration ─────────────────────────────
 class WorkspaceProvisioner(IWorkspaceProvisionerProtocol):
     """Composite workspace bootstrap capability coordinating two subsystems.
 
@@ -47,7 +47,7 @@ class WorkspaceProvisioner(IWorkspaceProvisionerProtocol):
         self._symlinks = symlink_provisioner
         self._artifacts = artifact_provisioner
 
-    # ─── Block 2: Public Contract (domain protocol ONLY) ──
+    # ─── Block 2: Module Contract ─────────────────────────────
     def initialize_workspace(
         self,
         target_dir: Path | str | ProfileDirectory = ".",
@@ -77,6 +77,6 @@ class WorkspaceProvisioner(IWorkspaceProvisionerProtocol):
 
         return stash_stale_directory(link_path)
 
-    # ─── Block 3: Dunder Methods, Factories & Helpers ─────
+    # ─── Block 3: Module Helpers ─────────────────────────────
     def __repr__(self) -> str:
         return "WorkspaceProvisioner()"

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import subprocess
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from typing import Any
@@ -13,6 +14,12 @@ from modules.shared.src.common.taxonomy_common_vo import (
     EmailAddress,
     StorageDbPath,
 )
+
+# ─── Type aliases for values that cross subsystem boundaries ────────────────────
+
+#: Handle returned by ``launch_brave_profile``. Concrete enough for type-checkers;
+#: the orchestrator only passes it back through ``close_brave``.
+BraveProcess = subprocess.Popen[bytes]
 
 
 @dataclass
@@ -58,3 +65,59 @@ class IOmniRouteAgyProtocol(ABC):
 
     @abstractmethod
     def existing_agy_emails(self, storage_db: StorageDbPath | None = None) -> set[str]: ...
+
+    @abstractmethod
+    def summarize_connect_results(
+        self, results: list[dict[str, Any]]
+    ) -> tuple[int, int]:
+        """Return (ok_count, total_count) from a list of per-profile connect results."""
+        ...
+
+
+class IKilocodeOmnirouteProtocol(ABC):
+    """Protocol contract for Kilo Code provider connection automation via device-auth."""
+
+    @abstractmethod
+    def open_dashboard_and_get_device_url_pw(
+        self,
+        base_url: str,
+        dash_password: str,
+        headless: bool = True,
+    ) -> tuple[Any, Any, Any, str]:
+        """Return (playwright_handle, browser_handle, page, device_auth_url)."""
+        ...
+
+    @abstractmethod
+    def close_dashboard_session(self, pw: Any, browser: Any) -> None: ...
+
+    @abstractmethod
+    def launch_brave_profile(self, profile: str) -> BraveProcess: ...
+
+    @abstractmethod
+    def close_brave(self, proc: BraveProcess | None) -> None: ...
+
+    @abstractmethod
+    def drive_device_auth(
+        self,
+        device_url: str,
+        email: str,
+        *,
+        profile_name: str,
+        shared_pw: Any,
+        challenge_wait_seconds: int = 90,
+    ) -> dict[str, Any]: ...
+
+    @abstractmethod
+    def existing_kilocode_emails(self, storage_db: str | None = None) -> set[str]: ...
+
+    @abstractmethod
+    def normalize_email(self, account: Any) -> str:
+        """Extract an email string from either a dict or dataclass credential shape."""
+        ...
+
+    @abstractmethod
+    def summarize_connect_results(
+        self, results: list[dict[str, Any]]
+    ) -> tuple[int, int]:
+        """Return (ok_count, total_count) from a list of per-profile connect results."""
+        ...

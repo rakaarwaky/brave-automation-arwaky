@@ -33,11 +33,11 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
+# ─── Block 1: Module Declaration ──────────────────────────
 class AgyOmnirouteAutomation(IOmniRouteAgyProtocol):
     """Implements all protocol methods for agy provider connection."""
 
-    # ── dashboard helpers (sync playwright) ─────────────────────
-
+    # ─── Block 2: Module Contract ──────────────────────────
     def open_dashboard_session(self, base_url: BaseUrl, dash_password: BaseUrl, headless: bool = True) -> DashboardSession:
         """Authenticate into the OmniRoute dashboard and return the session handle."""
         from playwright.sync_api import sync_playwright
@@ -116,8 +116,6 @@ class AgyOmnirouteAutomation(IOmniRouteAgyProtocol):
             pass
         logger.info("Dashboard browser closed.")
 
-    # ── agy OAuth side (async playwright, drives Brave) ─────────
-
     async def connect_agy_oauth(
         self,
         page: Page,
@@ -184,6 +182,28 @@ class AgyOmnirouteAutomation(IOmniRouteAgyProtocol):
         logger.warning("Challenge wait timed out for %s.", email_str)
         return {"ok": False, "email": email_str, "challenge": True, "message": "timeout"}
 
+    def existing_agy_emails(self, storage_db: StorageDbPath | None = None) -> set[str]:
+        """Return set of emails already connected to agy in the local OmniRoute DB."""
+        db_path = str(storage_db.value) if storage_db is not None else "/home/raka/.omniroute/storage.sqlite"
+        try:
+            conn = sqlite3.connect(db_path)
+            cur = conn.execute(
+                "SELECT JSON_EXTRACT(payload,'$.email') FROM provider_connections WHERE provider = ?",
+                ("agy",),
+            )
+            return {row[0] for row in cur.fetchall() if row[0]}
+        except sqlite3.Error as exc:
+            logger.warning("Cannot read existing connections (%s); will retry anyway.", exc)
+            return set()
+
+    def summarize_connect_results(
+        self, results: list[dict[str, Any]]
+    ) -> tuple[int, int]:
+        """Return (ok_count, total_count) from a list of per-profile connect results."""
+        ok_count = sum(1 for r in results if r.get("ok"))
+        return ok_count, len(results)
+
+    # ─── Block 3: Module Helpers ──────────────────────────
     async def _resolve_account(self, page: Page, email: str) -> None:
         """Auto-click the right account from Google's account chooser, else fill email manually."""
         email_clean = email.strip()
@@ -213,17 +233,3 @@ class AgyOmnirouteAutomation(IOmniRouteAgyProtocol):
             if await submit_btn.count() > 0:
                 await submit_btn.click()
             await page.wait_for_load_state("networkidle", timeout=30000)
-
-    def existing_agy_emails(self, storage_db: StorageDbPath | None = None) -> set[str]:
-        """Return set of emails already connected to agy in the local OmniRoute DB."""
-        db_path = str(storage_db.value) if storage_db is not None else "/home/raka/.omniroute/storage.sqlite"
-        try:
-            conn = sqlite3.connect(db_path)
-            cur = conn.execute(
-                "SELECT JSON_EXTRACT(payload,'$.email') FROM provider_connections WHERE provider = ?",
-                ("agy",),
-            )
-            return {row[0] for row in cur.fetchall() if row[0]}
-        except sqlite3.Error as exc:
-            logger.warning("Cannot read existing connections (%s); will retry anyway.", exc)
-            return set()

@@ -6,7 +6,7 @@ import asyncio
 import concurrent.futures
 import logging
 from collections.abc import Coroutine
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from modules.omniroute.src.capabilities_kilocode_omniroute import (
     KilocodeOmnirouteAutomation,
@@ -23,8 +23,14 @@ from modules.shared.src.omniroute.contract_omniroute_aggregate import (
     IOmniRouteAggregate,
 )
 from modules.shared.src.omniroute.contract_omniroute_protocol import (
+    BraveProcess,
+    DashboardSession,
+    IKilocodeOmnirouteProtocol,
     IOmniRouteAgyProtocol,
 )
+
+if TYPE_CHECKING:
+    from playwright.async_api import Page
 
 logger = logging.getLogger(__name__)
 
@@ -36,11 +42,11 @@ class OmniRouteOrchestrator(IOmniRouteAggregate):
         self,
         capability: IOmniRouteAgyProtocol,
         browser_agg: IBrowserAggregate | None = None,
-        kilocode_capability: KilocodeOmnirouteAutomation | None = None,
+        kilocode_capability: IKilocodeOmnirouteProtocol | None = None,
     ):
         self.capability = capability
         self.browser = browser_agg
-        self.kilocode = kilocode_capability or KilocodeOmnirouteAutomation()
+        self.kilocode: IKilocodeOmnirouteProtocol = kilocode_capability or KilocodeOmnirouteAutomation()
 
     # ── aggregate entry point ───────────────────────────────────
 
@@ -112,22 +118,19 @@ class OmniRouteOrchestrator(IOmniRouteAggregate):
                 if request.skip_existing and acct_email in existing:
                     msg = f"[{idx}/{total}] {profile_name}: skip (already connected)"
                     logger.info(msg)
-                    print(msg)
-                    results.append({"profile": profile_name, "ok": True, "email": acct_email, "skip": True})
+                    results.append({"profile": profile_name, "ok": True, "email": account.email, "skip": True})
                     continue
                 msg = f"[{idx}/{total}] {profile_name} starting..."
                 logger.info(msg)
-                print(msg, flush=True)
                 r = await self._run_oauth(
                     session, auth_url, request, acct_email, acct_pw,
                 )
                 summary = {"profile": profile_name, "ok": r.ok, "email": acct_email, "message": r.error or ""}
                 results.append(summary)
                 status = "OK" if r.ok else f"FAIL ({r.error})"
-                conn_count = sum(1 for x in results if x["ok"])
-                msg2 = f"[{idx}/{total}] {profile_name} -> {status}  {conn_count} connections"
+                ok_count, total_count = self.capability.summarize_connect_results(results)
+                msg2 = f"[{idx}/{total}] {profile_name} -> {status}  {ok_count} connections"
                 logger.info(msg2)
-                print(msg2, flush=True)
                 if request.delay_between > 0:
                     await asyncio.sleep(request.delay_between)
         except Exception as exc:
@@ -136,17 +139,16 @@ class OmniRouteOrchestrator(IOmniRouteAggregate):
         finally:
             if session is not None:
                 self.capability.close_dashboard_session(session)
-        total_ok = sum(1 for r in results if r["ok"])
-        msg = f"Done — {total_ok}/{len(results)} agy accounts connected."
+        total_ok, total_count = self.capability.summarize_connect_results(results)
+        msg = f"Done — {total_ok}/{total_count} agy accounts connected."
         logger.info(msg)
-        print("\n" + msg)
-        return OmniRouteResponse(op="agy_connect", ok=(total_ok == len(results)), payload=results, error=None)
+        return OmniRouteResponse(op="agy_connect", ok=(total_ok == total_count), payload=results, error=None)
 
     # ── core oauth runner ───────────────────────────────────────
 
     async def _run_oauth(
         self,
-        session: Any,
+        session: DashboardSession,
         auth_url: str,
         request: OmniRouteRequest,
         email: str,
@@ -179,7 +181,7 @@ class OmniRouteOrchestrator(IOmniRouteAggregate):
 
     # ── helpers ─────────────────────────────────────────────────
 
-    async def _launch_brave_for_profile(self, initial_url: str, headless: bool) -> Any:
+    async def _launch_brave_for_profile(self, initial_url: str, headless: bool) -> Page:
         """Launch Brave (headful so user can solve CAPTCHA) and navigate to ``initial_url``."""
         from playwright.async_api import async_playwright
 
@@ -223,23 +225,21 @@ class OmniRouteOrchestrator(IOmniRouteAggregate):
 
         results: list[dict[str, Any]] = []
         total = len(targets)
-        brave_proc: Any = None
-        dash_pw: Any = None
-        dash_browser: Any = None
+        brave_proc: BraveProcess | None = None
+        dash_pw: object | None = None
+        dash_browser: object | None = None
         current_profile = ""
         try:
             for idx, (profile_name, account) in enumerate(targets.items(), start=1):
                 current_profile = profile_name
-                email = self._extract_email(account)
+                email = self.kilocode.normalize_email(account)
                 if request.skip_existing and email in existing:
                     msg = f"[{idx}/{total}] {profile_name}: skip (already connected)"
                     logger.info(msg)
-                    print(msg, flush=True)
                     results.append({"profile": profile_name, "ok": True, "email": email, "skip": True})
                     continue
                 msg = f"[{idx}/{total}] {profile_name} starting..."
                 logger.info(msg)
-                print(msg, flush=True)
                 dash_pw, dash_browser, _dash_page, dev_url = self.kilocode.open_dashboard_and_get_device_url_pw(
                     request.base_url, request.dash_password, headless=request.headless,
                 )
@@ -261,11 +261,10 @@ class OmniRouteOrchestrator(IOmniRouteAggregate):
                 summary = {"profile": profile_name, "ok": ok, "email": email,
                            "message": outcome.get("message", "")}
                 results.append(summary)
-                conn_count = sum(1 for x in results if x["ok"])
+                ok_count, _ = self.kilocode.summarize_connect_results(results)
                 status = "OK" if ok else f"FAIL ({summary['message']})"
-                msg2 = f"[{idx}/{total}] {profile_name} -> {status}  {conn_count} connected"
+                msg2 = f"[{idx}/{total}] {profile_name} -> {status}  {ok_count} connected"
                 logger.info(msg2)
-                print(msg2, flush=True)
                 if request.delay_between > 0:
                     _time.sleep(request.delay_between)
         except Exception as exc:
@@ -275,11 +274,10 @@ class OmniRouteOrchestrator(IOmniRouteAggregate):
             self.kilocode.close_brave(brave_proc)
             if dash_browser is not None:
                 self.kilocode.close_dashboard_session(dash_pw, dash_browser)
-        total_ok = sum(1 for r in results if r["ok"])
-        msg = f"Done — {total_ok}/{total} kilocode accounts connected."
+        total_ok, total_count = self.kilocode.summarize_connect_results(results)
+        msg = f"Done — {total_ok}/{total_count} kilocode accounts connected."
         logger.info(msg)
-        print("\n" + msg, flush=True)
-        return OmniRouteResponse(op="kilocode_connect", ok=(total_ok == total), payload=results, error=None)
+        return OmniRouteResponse(op="kilocode_connect", ok=(total_ok == total_count), payload=results, error=None)
 
     def _wait_kilocode_email(self, email: str, timeout: int = 90) -> bool:
         """Poll the OmniRoute DB until the email appears as an active kilocode connection."""
@@ -293,12 +291,6 @@ class OmniRouteOrchestrator(IOmniRouteAggregate):
                 return True
         logger.warning("Timed out waiting for kilocode connection of %s", email)
         return False
-
-    @staticmethod
-    def _extract_email(account: Any) -> str:
-        if isinstance(account, dict):
-            return str(account.get("username") or account.get("email") or "")
-        return str(getattr(account, "email", getattr(account, "username", "")))
 
     @staticmethod
     def _load_creds(csv_path: str | None) -> dict[str, Any]:

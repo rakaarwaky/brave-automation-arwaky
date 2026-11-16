@@ -29,7 +29,7 @@ _STANDARD_BROWSER_FLAGS: Final[list[str]] = [
 ]
 
 
-# ─── Block 1: Class Definition & Constructor ──────────────
+# ─── Block 1: Module Declaration ──────────────────────────
 class BrowserProcessExecutor(IBrowserExecutorProtocol):
     """Capability implementing browser process lifecycle execution."""
 
@@ -41,7 +41,7 @@ class BrowserProcessExecutor(IBrowserExecutorProtocol):
         self._timeout_seconds = readiness_timeout_seconds
         self._poll_interval = poll_interval_seconds
 
-    # ─── Block 2: Public Contract (domain protocol ONLY) ──
+    # ─── Block 2: Module Contract ──────────────────────────
     def execute_process(
         self,
         binary: str,
@@ -200,12 +200,11 @@ class BrowserProcessExecutor(IBrowserExecutorProtocol):
             return proc.poll() is None
         return False
 
-    # ─── Block 3: Dunder Methods, Factories & Helpers ─────
+    # ─── Block 3: Module Helpers ──────────────────────────
     def __repr__(self) -> str:
         return f"BrowserProcessExecutor(readiness_timeout={self._timeout_seconds})"
 
 
-# ─── Block 3: Module-level Helpers ──────────────────────
 def _resolve_password_store_flags() -> list[str]:
     """Auto-detect OS keyring by default; allow explicit opt-in to basic store."""
     if os.environ.get("BAA_INSECURE_PASSWORD_STORE") == "1":

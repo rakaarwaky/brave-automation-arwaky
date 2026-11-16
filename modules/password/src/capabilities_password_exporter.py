@@ -37,14 +37,14 @@ from modules.shared.src.password.contract_password_protocol import (
 )
 
 
-# ─── Block 1: Class Definition & Constructor ──────────────
+# ─── Block 1: Module Declaration ─────────────────────────────
 class PasswordExporter(IPasswordExporterProtocol):
     """Capability implementing native password manager CSV export."""
 
     def __init__(self) -> None:
         pass
 
-    # ─── Block 2: Public Contract (domain protocol ONLY) ──
+    # ─── Block 2: Module Contract ─────────────────────────────
     def export_password_csvs(
         self,
         creds: Mapping[str, ProfileCreds] | None = None,
@@ -59,7 +59,7 @@ class PasswordExporter(IPasswordExporterProtocol):
             output_file=output_file,
         )
 
-    # ─── Block 3: Dunder Methods, Factories & Helpers ─────
+    # ─── Block 3: Module Helpers ─────────────────────────────
     def __repr__(self) -> str:
         return "PasswordExporter()"
 

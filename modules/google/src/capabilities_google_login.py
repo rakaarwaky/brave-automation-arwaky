@@ -37,14 +37,14 @@ from modules.shared.src.google.contract_google_protocol import IGoogleLoginProto
 GOOGLE_SIGNIN_URL: Final[str] = "https://accounts.google.com"
 
 
-# ─── Block 1: Class Definition & Constructor ──────────────
+# ─── Block 1: Module Declaration ─────────────────────────────
 class GoogleLoginAutomation(IGoogleLoginProtocol):
     """Capability implementing Google login automation."""
 
     def __init__(self) -> None:
         pass
 
-    # ─── Block 2: Public Contract (domain protocol ONLY) ──
+    # ─── Block 2: Module Contract ─────────────────────────────
     async def login_google(
         self,
         page: Any,
@@ -59,7 +59,7 @@ class GoogleLoginAutomation(IGoogleLoginProtocol):
     ) -> list[dict[str, str]]:
         return load_profiles_from_csv(csv_path)
 
-    # ─── Block 3: Dunder Methods, Factories & Helpers ─────
+    # ─── Block 3: Module Helpers ─────────────────────────────
     def __repr__(self) -> str:
         return "GoogleLoginAutomation()"
 

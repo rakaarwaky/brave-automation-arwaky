@@ -25,14 +25,14 @@ from modules.shared.src.workspace.contract_workspace_protocol import (
 )
 
 
-# ─── Block 1: Class Definition & Constructor ──────────────
+# ─── Block 1: Module Declaration ─────────────────────────────
 class WorkspaceArtifactProvisioner(IWorkspaceArtifactProvisionerProtocol):
     """Provisions workspace artifacts: profile.csv template and .gitignore entries."""
 
     def __init__(self) -> None:
         pass
 
-    # ─── Block 2: Public Contract (domain protocol ONLY) ──
+    # ─── Block 2: Module Contract ─────────────────────────────
     def provision_artifacts(
         self,
         target_dir: Path | str | ProfileDirectory,
@@ -82,6 +82,6 @@ class WorkspaceArtifactProvisioner(IWorkspaceArtifactProvisionerProtocol):
             "gitignore_updated": gitignore_updated,
         }
 
-    # ─── Block 3: Dunder Methods, Factories & Helpers ─────
+    # ─── Block 3: Module Helpers ─────────────────────────────
     def __repr__(self) -> str:
         return "WorkspaceArtifactProvisioner()"

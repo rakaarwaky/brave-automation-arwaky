@@ -28,14 +28,14 @@ from modules.shared.src.password.contract_password_protocol import (
 )
 
 
-# ─── Block 1: Class Definition & Constructor ──────────────
+# ─── Block 1: Module Declaration ─────────────────────────────
 class PasswordImporter(IPasswordImporterProtocol):
     """Capability implementing native password manager CSV import."""
 
     def __init__(self) -> None:
         pass
 
-    # ─── Block 2: Public Contract (domain protocol ONLY) ──
+    # ─── Block 2: Module Contract ─────────────────────────────
     def import_password_csv(
         self,
         csv_path: Path | str,
@@ -48,7 +48,7 @@ class PasswordImporter(IPasswordImporterProtocol):
             user_data_dir=user_data_dir,
         )
 
-    # ─── Block 3: Dunder Methods, Factories & Helpers ─────
+    # ─── Block 3: Module Helpers ─────────────────────────────
     def __repr__(self) -> str:
         return "PasswordImporter()"
 

@@ -39,7 +39,7 @@ class PasswordOrchestrator(IPasswordAggregate):
         self._lister = lister
         self._resetter = resetter
 
-    # ─── Block 2: Aggregate Method Implementation ────────
+    # ─── Block 2: Module Contract ──────────────────────────
     def execute(self, request: PasswordRequest) -> PasswordResponse:
         """Single entry point: dispatch the requested password operation to its capability."""
         try:
@@ -95,7 +95,7 @@ class PasswordOrchestrator(IPasswordAggregate):
             error=f"Unsupported operation {request.op}",
         )
 
-    # ─── Block 3: Dunder Methods, Factories & Helpers ────
+    # ─── Block 3: Module Helpers ──────────────────────────
     def _safe_failure_message(self, exc: Exception) -> str:
         """Avoid leaking potentially sensitive exception details to callers."""
         return f"{type(exc).__name__}: {exc}"

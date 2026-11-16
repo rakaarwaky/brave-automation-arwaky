@@ -15,7 +15,7 @@ from modules.shared.src.common.taxonomy_common_error import BraveBrowserError
 from modules.shared.src.common.taxonomy_common_vo import BrowserKind
 
 
-# ─── Block 1: Class Definition & Constructor ──────────────
+# ─── Block 1: Module Declaration ─────────────────────────────
 class BrowserKindSelector(IBrowserKindSelectorProtocol):
     """Capability selecting and validating the browser kind."""
 
@@ -24,7 +24,7 @@ class BrowserKindSelector(IBrowserKindSelectorProtocol):
     def __init__(self) -> None:
         pass
 
-    # ─── Block 2: Public Contract (domain protocol ONLY) ──
+    # ─── Block 2: Module Contract ─────────────────────────────
     def select_browser_kind(self, browser_type: BrowserKind | str) -> BrowserKind:
         """Validate the requested browser kind against the known Chromium-based set."""
         kind = str(browser_type).strip().lower()
@@ -35,6 +35,6 @@ class BrowserKindSelector(IBrowserKindSelectorProtocol):
             )
         return cast(BrowserKind, kind)
 
-    # ─── Block 3: Dunder Methods, Factories & Helpers ─────
+    # ─── Block 3: Module Helpers ─────────────────────────────
     def __repr__(self) -> str:
         return "BrowserKindSelector()"

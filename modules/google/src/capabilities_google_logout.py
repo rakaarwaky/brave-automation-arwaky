@@ -32,14 +32,14 @@ from modules.shared.src.google.contract_google_protocol import IGoogleLogoutProt
 GOOGLE_SIGNOUT_URL: Final[str] = "https://accounts.google.com/Logout"
 
 
-# ─── Block 1: Class Definition & Constructor ──────────────
+# ─── Block 1: Module Declaration ─────────────────────────────
 class GoogleLogoutAutomation(IGoogleLogoutProtocol):
     """Capability implementing Google logout automation."""
 
     def __init__(self) -> None:
         pass
 
-    # ─── Block 2: Public Contract (domain protocol ONLY) ──
+    # ─── Block 2: Module Contract ─────────────────────────────
     async def logout_google(
         self,
         page: Any,
@@ -47,7 +47,7 @@ class GoogleLogoutAutomation(IGoogleLogoutProtocol):
     ) -> dict[str, Any]:
         return await logout_google(page=page, timeout_ms=timeout_ms)
 
-    # ─── Block 3: Dunder Methods, Factories & Helpers ─────
+    # ─── Block 3: Module Helpers ─────────────────────────────
     def to_config_error(self, message: str) -> ConfigurationError:
         """Helper to create ConfigurationError."""
         return ConfigurationError(message)

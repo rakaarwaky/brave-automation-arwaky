@@ -41,14 +41,14 @@ from modules.shared.src.profile.contract_profile_protocol import (
 )
 
 
-# ─── Block 1: Class Definition & Constructor ──────────────
+# ─── Block 1: Module Declaration ─────────────────────────────
 class ProfileReconciler(IProfileReconcilerProtocol):
     """Capability implementing browser profile drift detection and remediation."""
 
     def __init__(self) -> None:
         pass
 
-    # ─── Block 2: Public Contract (domain protocol ONLY) ──
+    # ─── Block 2: Module Contract ─────────────────────────────
     def reconcile_profiles(
         self,
         csv_path: Path | str | None = None,
@@ -194,7 +194,7 @@ class ProfileReconciler(IProfileReconcilerProtocol):
             "mismatched": [],
         }
 
-    # ─── Block 3: Dunder Methods, Factories & Helpers ─────
+    # ─── Block 3: Module Helpers ─────────────────────────────
     def __repr__(self) -> str:
         return "ProfileReconciler()"
 

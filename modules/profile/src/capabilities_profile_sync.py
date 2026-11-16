@@ -6,7 +6,9 @@ via Chromium DevTools Protocol (CDP) and Playwright.
 
 from __future__ import annotations
 
+import shutil
 from collections.abc import Mapping
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final
 
 
@@ -91,6 +93,15 @@ class ProfileSyncAutomation(IProfileSyncProtocol):
     def count_joined_profiles(self, outcomes: list[dict[str, Any]]) -> ProfileCount:
         """Count how many profile sync outcomes report a joined status."""
         return ProfileCount(sum(1 for o in outcomes if o.get("status") == "joined"))
+
+    def backup_preferences(self, pref_path: Path) -> Path | None:
+        """Create a backup of Preferences file before sync modifications."""
+        try:
+            backup_path = pref_path.parent / f"{pref_path.name}.pre-bak"
+            shutil.copy2(str(pref_path), str(backup_path))
+            return backup_path
+        except OSError:
+            return None
 
     # ─── Block 3: Module Helpers ──────────────────────────
     def __repr__(self) -> str:
