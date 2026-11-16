@@ -1,4 +1,4 @@
-"""Orchestrator for agy provider connections across Brave profiles."""
+"""Orchestrator for agy / kilocode provider connections across Brave profiles."""
 
 from __future__ import annotations
 
@@ -8,6 +8,9 @@ import logging
 from collections.abc import Coroutine
 from typing import Any
 
+from modules.omniroute.src.capabilities_kilocode_omniroute import (
+    KilocodeOmnirouteAutomation,
+)
 from modules.shared.src.browser.contract_browser_aggregate import IBrowserAggregate
 from modules.shared.src.common.taxonomy_common_vo import (
     OmniRouteRequest,
@@ -33,13 +36,17 @@ class OmniRouteOrchestrator(IOmniRouteAggregate):
         self,
         capability: IOmniRouteAgyProtocol,
         browser_agg: IBrowserAggregate | None = None,
+        kilocode_capability: KilocodeOmnirouteAutomation | None = None,
     ):
         self.capability = capability
         self.browser = browser_agg
+        self.kilocode = kilocode_capability or KilocodeOmnirouteAutomation()
 
     # ── aggregate entry point ───────────────────────────────────
 
     def execute(self, request: OmniRouteRequest) -> OmniRouteResponse:
+        if request.op == "kilocode_connect":
+            return self._execute_kilocode(request)
         if request.op != "agy_connect":
             return OmniRouteResponse(op=request.op, ok=False, payload=None, error=f"Unsupported op: {request.op}")
         if not request.profile_name:
@@ -74,7 +81,9 @@ class OmniRouteOrchestrator(IOmniRouteAggregate):
             )
             auth_url = self.capability.dashboard_auth_url(session)
             logger.info("Dashboard returns auth url for agy provider.")
-            result = await self._run_oauth(session, auth_url, request, account.email, account.password)
+            acct_email = self._extract_email(account)
+            acct_pw = str(account.get("password", "") if isinstance(account, dict) else getattr(account, "password", ""))
+            result = await self._run_oauth(session, auth_url, request, acct_email, acct_pw)
             self.capability.close_dashboard_session(session)
             return result
         except Exception as exc:
@@ -98,19 +107,21 @@ class OmniRouteOrchestrator(IOmniRouteAggregate):
             creds = self._load_creds(request.csv_path)
             total = len(creds)
             for idx, (profile_name, account) in enumerate(creds.items(), start=1):
-                if request.skip_existing and account.email in existing:
+                acct_email = self._extract_email(account)
+                acct_pw = str(account.get("password", "") if isinstance(account, dict) else getattr(account, "password", ""))
+                if request.skip_existing and acct_email in existing:
                     msg = f"[{idx}/{total}] {profile_name}: skip (already connected)"
                     logger.info(msg)
                     print(msg)
-                    results.append({"profile": profile_name, "ok": True, "email": account.email, "skip": True})
+                    results.append({"profile": profile_name, "ok": True, "email": acct_email, "skip": True})
                     continue
                 msg = f"[{idx}/{total}] {profile_name} starting..."
                 logger.info(msg)
                 print(msg, flush=True)
                 r = await self._run_oauth(
-                    session, auth_url, request, account.email, account.password,
+                    session, auth_url, request, acct_email, acct_pw,
                 )
-                summary = {"profile": profile_name, "ok": r.ok, "email": account.email, "message": r.error or ""}
+                summary = {"profile": profile_name, "ok": r.ok, "email": acct_email, "message": r.error or ""}
                 results.append(summary)
                 status = "OK" if r.ok else f"FAIL ({r.error})"
                 conn_count = sum(1 for x in results if x["ok"])
@@ -189,6 +200,105 @@ class OmniRouteOrchestrator(IOmniRouteAggregate):
         if "127.0.0.1:7777/callback" in redirect_url or "localhost:7777/callback" in redirect_url:
             return redirect_url
         return auth_url
+
+    # ── kilocode provider path (device-auth flow, sync) ─────────
+
+    def _execute_kilocode(self, request: OmniRouteRequest) -> OmniRouteResponse:
+        """Connect profiles to Kilo Code: device-auth URL -> Brave Google session -> approval."""
+        import time as _time
+
+        creds = self._load_creds(request.csv_path)
+        if request.profile_name:
+            if request.profile_name not in creds:
+                return OmniRouteResponse(op="kilocode_connect", ok=False, payload=None,
+                                         error=f"Profile {request.profile_name!r} not found in CSV")
+            targets = {request.profile_name: creds[request.profile_name]}
+        else:
+            targets = creds
+
+        existing: set[str] = set()
+        if request.skip_existing:
+            existing = self.kilocode.existing_kilocode_emails()
+            logger.info("Already-connected kilocode emails (%d).", len(existing))
+
+        results: list[dict[str, Any]] = []
+        total = len(targets)
+        brave_proc: Any = None
+        dash_pw: Any = None
+        dash_browser: Any = None
+        current_profile = ""
+        try:
+            for idx, (profile_name, account) in enumerate(targets.items(), start=1):
+                current_profile = profile_name
+                email = self._extract_email(account)
+                if request.skip_existing and email in existing:
+                    msg = f"[{idx}/{total}] {profile_name}: skip (already connected)"
+                    logger.info(msg)
+                    print(msg, flush=True)
+                    results.append({"profile": profile_name, "ok": True, "email": email, "skip": True})
+                    continue
+                msg = f"[{idx}/{total}] {profile_name} starting..."
+                logger.info(msg)
+                print(msg, flush=True)
+                dash_pw, dash_browser, _dash_page, dev_url = self.kilocode.open_dashboard_and_get_device_url_pw(
+                    request.base_url, request.dash_password, headless=request.headless,
+                )
+                self.kilocode.close_brave(brave_proc)
+                brave_proc = self.kilocode.launch_brave_profile(profile_name)
+                outcome = self.kilocode.drive_device_auth(
+                    dev_url,
+                    email,
+                    profile_name=profile_name,
+                    shared_pw=dash_pw,
+                    challenge_wait_seconds=request.challenge_wait_seconds,
+                )
+                self.kilocode.close_dashboard_session(dash_pw, dash_browser)
+                dash_browser = None
+                dash_pw = None
+                ok = bool(outcome.get("ok"))
+                if ok:
+                    ok = self._wait_kilocode_email(email, timeout=90)
+                summary = {"profile": profile_name, "ok": ok, "email": email,
+                           "message": outcome.get("message", "")}
+                results.append(summary)
+                conn_count = sum(1 for x in results if x["ok"])
+                status = "OK" if ok else f"FAIL ({summary['message']})"
+                msg2 = f"[{idx}/{total}] {profile_name} -> {status}  {conn_count} connected"
+                logger.info(msg2)
+                print(msg2, flush=True)
+                if request.delay_between > 0:
+                    _time.sleep(request.delay_between)
+        except Exception as exc:
+            logger.exception("Kilocode batch failed at profile %s", current_profile)
+            return OmniRouteResponse(op="kilocode_connect", ok=False, payload=results or None, error=str(exc))
+        finally:
+            self.kilocode.close_brave(brave_proc)
+            if dash_browser is not None:
+                self.kilocode.close_dashboard_session(dash_pw, dash_browser)
+        total_ok = sum(1 for r in results if r["ok"])
+        msg = f"Done — {total_ok}/{total} kilocode accounts connected."
+        logger.info(msg)
+        print("\n" + msg, flush=True)
+        return OmniRouteResponse(op="kilocode_connect", ok=(total_ok == total), payload=results, error=None)
+
+    def _wait_kilocode_email(self, email: str, timeout: int = 90) -> bool:
+        """Poll the OmniRoute DB until the email appears as an active kilocode connection."""
+        import time as _time
+
+        start = _time.time()
+        while _time.time() - start < timeout:
+            _time.sleep(5)
+            if email in self.kilocode.existing_kilocode_emails():
+                logger.info("kilocode connection registered for %s", email)
+                return True
+        logger.warning("Timed out waiting for kilocode connection of %s", email)
+        return False
+
+    @staticmethod
+    def _extract_email(account: Any) -> str:
+        if isinstance(account, dict):
+            return str(account.get("username") or account.get("email") or "")
+        return str(getattr(account, "email", getattr(account, "username", "")))
 
     @staticmethod
     def _load_creds(csv_path: str | None) -> dict[str, Any]:

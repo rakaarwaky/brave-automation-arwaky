@@ -429,4 +429,7 @@ def build_cli_parser(version: str = "0.3.0") -> argparse.ArgumentParser:
     agy_parser = omni_agy_cmd.add_parser("agy", help="Connect a profile to the Antigravity (agy) CLI provider via Google OAuth")
     agy_parser.add_argument("profile_name", nargs="?", default=None, help="Profile name to connect (omit for batch)")
 
+    kc_parser = omni_agy_cmd.add_parser("kilocode", help="Connect a profile to the Kilo Code provider via device-auth + Google session")
+    kc_parser.add_argument("profile_name", nargs="?", default=None, help="Profile name to connect (omit for batch)")
+
     return parser
