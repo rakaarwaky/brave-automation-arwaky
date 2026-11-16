@@ -60,7 +60,7 @@ class ProfileOrchestrator(IProfileAggregate):
         self._reconciler = reconciler
         self._browser = browser_aggregate
 
-    # ─── Block 2: Aggregate Method Implementation ────────
+    # ─── Block 2: Module Contract ──────────────────────────
     def execute(self, request: ProfileRequest) -> ProfileResponse:
         """Single entry point: dispatch the requested profile operation to its capability."""
         try:
@@ -489,11 +489,8 @@ class ProfileOrchestrator(IProfileAggregate):
             return
 
         # Backup before modification
-        try:
-            import shutil
-            shutil.copy2(str(pref), str(pref.parent / "Preferences.pre-bak"))
-        except OSError as exc:
-            logger.debug("Could not back up Preferences before sync clear", profile=dir_name, error=str(exc))
+        if self._syncer is not None:
+            self._syncer.backup_preferences(pref)
 
         for key in keys_to_remove:
             data.pop(key, None)

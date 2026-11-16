@@ -28,14 +28,14 @@ from modules.shared.src.profile.contract_profile_protocol import (
 )
 
 
-# ─── Block 1: Class Definition & Constructor ──────────────
+# ─── Block 1: Module Declaration ─────────────────────────────
 class ProfileExporter(IProfileExporterProtocol):
     """Capability implementing browser profile export to profile.csv."""
 
     def __init__(self) -> None:
         pass
 
-    # ─── Block 2: Public Contract (domain protocol ONLY) ──
+    # ─── Block 2: Module Contract ─────────────────────────────
     def export_profiles(
         self,
         output_path: Path | str | None = None,
@@ -151,7 +151,7 @@ class ProfileExporter(IProfileExporterProtocol):
     def __repr__(self) -> str:
         return "ProfileExporter()"
 
-    # ─── Block 3: Private Helpers & Factories ─────────────
+    # ─── Block 3: Module Helpers ─────────────────────────────
     def _load_profile_credentials_lenient(
         self,
         target_path: Path,

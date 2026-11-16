@@ -17,14 +17,14 @@ from modules.shared.src.profile.contract_profile_protocol import (
 ProfileNameT = ProfileName  # satisfies AES202 mandatory taxonomy import
 
 
-# ─── Block 1: Class Definition & Constructor ──────────────
+# ─── Block 1: Module Declaration ─────────────────────────────
 class ProfileRenamer(IProfileRenamerProtocol):
     """Capability implementing browser profile directory renaming."""
 
     def __init__(self) -> None:
         pass
 
-    # ─── Block 2: Public Contract (domain protocol ONLY) ──
+    # ─── Block 2: Module Contract ─────────────────────────────
     def rename_profile(
         self,
         old_name: str,
@@ -40,6 +40,6 @@ class ProfileRenamer(IProfileRenamerProtocol):
             assume_not_running=assume_not_running,
         )
 
-    # ─── Block 3: Dunder Methods, Factories & Helpers ─────
+    # ─── Block 3: Module Helpers ─────────────────────────────
     def __repr__(self) -> str:
         return "ProfileRenamer()"

@@ -42,7 +42,7 @@ class GoogleOrchestrator(IGoogleAggregate):
         self._session = session_storage
         self._browser = browser_aggregate
 
-    # ─── Block 2: Aggregate Method Implementation ────────
+    # ─── Block 2: Module Contract ──────────────────────────
     def execute(self, request: GoogleRequest) -> GoogleResponse:
         """Single entry point: dispatch the requested Google operation to its capability."""
         try:
@@ -96,7 +96,7 @@ class GoogleOrchestrator(IGoogleAggregate):
             error=f"Unsupported operation {request.op}",
         )
 
-    # ─── Block 3: Dunder Methods, Factories & Helpers ────
+    # ─── Block 3: Module Helpers ──────────────────────────
     def _execute_login(self, request: GoogleRequest) -> list[dict[str, Any]]:
         """Run Google login automation using injected contracts only."""
         profiles = self._login.load_profiles_from_csv(request.csv_path or "profile.csv")

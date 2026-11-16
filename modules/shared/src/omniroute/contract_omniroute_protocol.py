@@ -58,3 +58,10 @@ class IOmniRouteAgyProtocol(ABC):
 
     @abstractmethod
     def existing_agy_emails(self, storage_db: StorageDbPath | None = None) -> set[str]: ...
+
+    @abstractmethod
+    def summarize_connect_results(
+        self, results: list[dict[str, Any]]
+    ) -> tuple[int, int]:
+        """Return (ok_count, total_count) from a list of per-profile connect results."""
+        ...

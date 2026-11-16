@@ -25,7 +25,7 @@ from modules.shared.src.common.taxonomy_common_error import BraveBrowserError
 from modules.shared.src.common.taxonomy_common_vo import BrowserKind, ProfileName
 
 
-# ─── Block 1: Class Definition & Constructor ──────────────
+# ─── Block 1: Module Declaration ─────────────────────────────
 class BrowserOrchestrator(IBrowserAggregate):
     """Orchestrator coordinating browser lifecycle and CDP session workflows."""
 
@@ -49,7 +49,7 @@ class BrowserOrchestrator(IBrowserAggregate):
         self._session_flusher = session_flusher
         self._kind_selector = kind_selector
 
-    # ─── Block 2: Public Contract (domain protocol ONLY) ──
+    # ─── Block 2: Module Contract ─────────────────────────────
     def execute(
         self,
         profile: ProfileName | str | None = None,
@@ -116,7 +116,7 @@ class BrowserOrchestrator(IBrowserAggregate):
             return cast(BrowserKind, kind)
         raise BraveBrowserError(f"Unknown browser kind {kind!r}")
 
-    def _flush_cookies_blocking(self, proc: Any) -> None:
+    def _flush_cookies_blocking(self, proc: object) -> None:
         """Hold teardown so Chromium flushes injected session cookies to SQLite."""
         if self._session_flusher is not None:
             self._session_flusher.flush_cookies(proc)

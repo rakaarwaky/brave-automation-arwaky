@@ -27,14 +27,14 @@ from modules.shared.src.profile.contract_profile_protocol import (
 )
 
 
-# ─── Block 1: Class Definition & Constructor ──────────────
+# ─── Block 1: Module Declaration ─────────────────────────────
 class ProfileResetter(IProfileResetterProtocol):
     """Capability implementing browser profile deletion and Local State cleanup."""
 
     def __init__(self) -> None:
         pass
 
-    # ─── Block 2: Public Contract (domain protocol ONLY) ──
+    # ─── Block 2: Module Contract ─────────────────────────────
     def reset_profiles(
         self,
         names: list[str] | None = None,
@@ -159,6 +159,6 @@ class ProfileResetter(IProfileResetterProtocol):
             "total_deleted": len(deleted_names),
         }
 
-    # ─── Block 3: Dunder Methods, Factories & Helpers ─────
+    # ─── Block 3: Module Helpers ─────────────────────────────
     def __repr__(self) -> str:
         return "ProfileResetter()"

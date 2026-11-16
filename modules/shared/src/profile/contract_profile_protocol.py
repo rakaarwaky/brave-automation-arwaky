@@ -124,6 +124,11 @@ class IProfileSyncProtocol(ABC):
         """Count how many profile sync outcomes report a joined status."""
         ...
 
+    @abstractmethod
+    def backup_preferences(self, pref_path: Path) -> Path | None:
+        """Create a backup of Preferences file before sync modifications."""
+        ...
+
 
 class IProfileRenamerProtocol(ABC):
     """Protocol contract for renaming existing browser profiles."""

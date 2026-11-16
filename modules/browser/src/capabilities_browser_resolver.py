@@ -39,14 +39,14 @@ _NATIVE_CANDIDATES: Final[dict[str, list[str]]] = {
 }
 
 
-# ─── Block 1: Class Definition & Constructor ──────────────
+# ─── Block 1: Module Declaration ─────────────────────────────
 class BrowserBinaryResolver(IBrowserResolverProtocol):
     """Capability implementing browser executable resolution."""
 
     def __init__(self) -> None:
         pass
 
-    # ─── Block 2: Public Contract (domain protocol ONLY) ──
+    # ─── Block 2: Module Contract ─────────────────────────────
     def resolve_binary(
         self,
         browser_type: BrowserKind | str = "brave",
@@ -61,7 +61,7 @@ class BrowserBinaryResolver(IBrowserResolverProtocol):
         )
         return cmd, args
 
-    # ─── Block 3: Dunder Methods, Factories & Helpers ─────
+    # ─── Block 3: Module Helpers ─────────────────────────────
     def __repr__(self) -> str:
         return "BrowserBinaryResolver()"
 

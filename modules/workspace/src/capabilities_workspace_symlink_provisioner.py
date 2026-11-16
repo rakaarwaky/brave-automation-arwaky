@@ -30,14 +30,14 @@ from modules.shared.src.workspace.contract_workspace_protocol import (
 )
 
 
-# ─── Block 1: Class Definition & Constructor ──────────────
+# ─── Block 1: Module Declaration ─────────────────────────────
 class WorkspaceSymlinkProvisioner(IWorkspaceSymlinkProvisionerProtocol):
     """Provisions XDG base directories and .baa symlinks for a workspace target."""
 
     def __init__(self) -> None:
         pass
 
-    # ─── Block 2: Public Contract (domain protocol ONLY) ──
+    # ─── Block 2: Module Contract ─────────────────────────────
     def provision_symlinks(
         self,
         target_dir: Path | str | ProfileDirectory,
@@ -130,7 +130,7 @@ class WorkspaceSymlinkProvisioner(IWorkspaceSymlinkProvisionerProtocol):
             "symlinks": created_links,
         }
 
-    # ─── Block 3: Dunder Methods, Factories & Helpers ─────
+    # ─── Block 3: Module Helpers ─────────────────────────────
     @staticmethod
     def _is_real_virtualenv(slot: Path) -> bool:
         """Return True when ``slot`` holds a usable virtualenv.

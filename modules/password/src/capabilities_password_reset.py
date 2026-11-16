@@ -17,14 +17,14 @@ from modules.shared.src.password.contract_password_protocol import (
 )
 
 
-# ─── Block 1: Class Definition & Constructor ──────────────
+# ─── Block 1: Module Declaration ─────────────────────────────
 class PasswordResetter(IPasswordResetterProtocol):
     """Capability implementing browser password database reset."""
 
     def __init__(self) -> None:
         pass
 
-    # ─── Block 2: Public Contract (domain protocol ONLY) ──
+    # ─── Block 2: Module Contract ─────────────────────────────
     def reset_all_passwords(
         self,
         user_data_dir: Path | str | None = None,
@@ -32,7 +32,7 @@ class PasswordResetter(IPasswordResetterProtocol):
         """Wipe all saved passwords across all browser profiles."""
         return reset_all_passwords(user_data_dir=user_data_dir)
 
-    # ─── Block 3: Dunder Methods, Factories & Helpers ─────
+    # ─── Block 3: Module Helpers ─────────────────────────────
     def __repr__(self) -> str:
         return "PasswordResetter()"
 

@@ -15,14 +15,14 @@ from modules.shared.src.common.taxonomy_common_vo import PortNumber
 from modules.shared.src.common.utility_common_logger import logger
 
 
-# ─── Block 1: Class Definition & Constructor ──────────────
+# ─── Block 1: Module Declaration ─────────────────────────────
 class BrowserPortSelector(IBrowserSelectorProtocol):
     """Capability implementing dynamic remote debugging port allocation."""
 
     def __init__(self, default_start: int = 9222) -> None:
         self._default_start = default_start
 
-    # ─── Block 2: Public Contract (domain protocol ONLY) ──
+    # ─── Block 2: Module Contract ─────────────────────────────
     def select_free_port(self, base_port: PortNumber | None = None) -> PortNumber:
         """Scan and allocate an available TCP port for remote debugging."""
         start = (
@@ -34,7 +34,7 @@ class BrowserPortSelector(IBrowserSelectorProtocol):
         logger.info("Allocated remote debugging port", port=allocated)
         return allocated
 
-    # ─── Block 3: Dunder Methods, Factories & Helpers ─────
+    # ─── Block 3: Module Helpers ─────────────────────────────
     def __repr__(self) -> str:
         return f"BrowserPortSelector(default_start={self._default_start})"
 
