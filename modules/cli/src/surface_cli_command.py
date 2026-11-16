@@ -812,6 +812,41 @@ class CliCommandSurface:
             logger.info("kilocode connection %s.", status)
             print(f"\n{status.title()} — kilocode connection complete.\n")
 
+    def cmd_omni_cline(self, args: argparse.Namespace) -> None:
+        """Connect profile(s) to the Cline provider via OAuth + Google session."""
+        csv_path = getattr(args, "csv", None) or os.environ.get("BAA_CSV_PATH")
+        base_url = getattr(args, "base_url", "http://127.0.0.1:7777")
+        dash_password = getattr(args, "dash_password", "CHANGEME")
+        headless = getattr(args, "headless", False)
+        skip_existing = getattr(args, "skip_existing", False)
+        delay = getattr(args, "delay", 2.0)
+        challenge_wait = getattr(args, "challenge_wait_seconds", 900)
+        profile_name = getattr(args, "profile_name", None)
+        request = OmniRouteRequest(
+            op="cline_connect",
+            profile_name=profile_name,
+            csv_path=csv_path,
+            base_url=base_url,
+            dash_password=dash_password,
+            headless=headless,
+            skip_existing=skip_existing,
+            delay_between=delay,
+            challenge_wait_seconds=challenge_wait,
+        )
+        response = self._omni.execute(request)
+        if not response.ok:
+            raise ConfigurationError(response.error or "Cline connection failed.")
+        payload = response.payload
+        if isinstance(payload, list):
+            ok_count = sum(1 for r in payload if r.get("ok"))
+            total = len(payload)
+            logger.info("cline connection batch complete — %d/%d succeeded.", ok_count, total)
+            print(f"\nDone: {ok_count}/{total} cline accounts connected.\n")
+        else:
+            status = "connected" if response.ok else "failed"
+            logger.info("cline connection %s.", status)
+            print(f"\n{status.title()} — cline connection complete.\n")
+
 
 
 def get_default_surface() -> CliCommandSurface:
@@ -918,6 +953,8 @@ def main(
                 active_surface.cmd_omni_agy(args)
             elif getattr(args, "omni_action", None) == "kilocode":
                 active_surface.cmd_omni_kilocode(args)
+            elif getattr(args, "omni_action", None) == "cline":
+                active_surface.cmd_omni_cline(args)
             else:
                 parser.print_help()
     except (ConfigurationError, BraveAutomationError) as exc:

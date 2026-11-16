@@ -1,4 +1,4 @@
-"""Orchestrator for agy / kilocode provider connections across Brave profiles."""
+"""Orchestrator for agy / kilocode / cline provider connections across Brave profiles."""
 
 from __future__ import annotations
 
@@ -22,6 +22,7 @@ from modules.shared.src.omniroute.contract_omniroute_aggregate import (
 from modules.shared.src.omniroute.contract_omniroute_protocol import (
     BraveProcess,
     DashboardSession,
+    IClineOmnirouteProtocol,
     IKilocodeOmnirouteProtocol,
     IOmniRouteAgyProtocol,
 )
@@ -40,16 +41,20 @@ class OmniRouteOrchestrator(IOmniRouteAggregate):
         capability: IOmniRouteAgyProtocol,
         browser_agg: IBrowserAggregate | None = None,
         kilocode_capability: IKilocodeOmnirouteProtocol | None = None,
+        cline_capability: IClineOmnirouteProtocol | None = None,
     ):
         self.capability = capability
         self.browser = browser_agg
         self.kilocode: IKilocodeOmnirouteProtocol | None = kilocode_capability
+        self.cline: IClineOmnirouteProtocol | None = cline_capability
 
     # ── aggregate entry point ───────────────────────────────────
 
     def execute(self, request: OmniRouteRequest) -> OmniRouteResponse:
         if request.op == "kilocode_connect":
             return self._execute_kilocode(request)
+        if request.op == "cline_connect":
+            return self._execute_cline(request)
         if request.op != "agy_connect":
             return OmniRouteResponse(op=request.op, ok=False, payload=None, error=f"Unsupported op: {request.op}")
         if not request.profile_name:
@@ -292,6 +297,108 @@ class OmniRouteOrchestrator(IOmniRouteAggregate):
                 logger.info("kilocode connection registered for %s", email)
                 return True
         logger.warning("Timed out waiting for kilocode connection of %s", email)
+        return False
+
+    # ── cline provider path (OAuth redirect flow, sync) ─────────
+
+    def _execute_cline(self, request: OmniRouteRequest) -> OmniRouteResponse:
+        """Connect profiles to Cline: auth URL -> Brave Google session -> callback paste."""
+        if self.cline is None:
+            return OmniRouteResponse(
+                op="cline_connect", ok=False, payload=None, error="Cline capability not configured"
+            )
+
+        import time as _time
+
+        creds = self._load_creds(request.csv_path)
+        if request.profile_name:
+            if request.profile_name not in creds:
+                return OmniRouteResponse(op="cline_connect", ok=False, payload=None,
+                                         error=f"Profile {request.profile_name!r} not found in CSV")
+            targets = {request.profile_name: creds[request.profile_name]}
+        else:
+            targets = creds
+
+        existing: set[str] = set()
+        if request.skip_existing:
+            existing = self.cline.existing_cline_emails()
+            logger.info("Already-connected cline emails (%d).", len(existing))
+
+        results: list[dict[str, Any]] = []
+        total = len(targets)
+        brave_proc: BraveProcess | None = None
+        dash_pw: object | None = None
+        dash_browser: object | None = None
+        current_profile = ""
+        try:
+            for idx, (profile_name, account) in enumerate(targets.items(), start=1):
+                current_profile = profile_name
+                email = account.get("username", f"{profile_name}@gmail.com") if isinstance(account, dict) else getattr(account, "username", "")
+                if request.skip_existing and email in existing:
+                    msg = f"[{idx}/{total}] {profile_name}: skip (already connected)"
+                    logger.info(msg)
+                    results.append({"profile": profile_name, "ok": True, "email": email, "skip": True})
+                    continue
+                msg = f"[{idx}/{total}] {profile_name} starting..."
+                logger.info(msg)
+                dash_pw, dash_browser, _dash_page, auth_url = self.cline.open_dashboard_and_get_auth_url(
+                    request.base_url, request.dash_password, headless=request.headless,
+                )
+                self.cline.close_brave(brave_proc)
+                brave_proc = self.cline.launch_brave_profile(profile_name)
+                outcome = self.cline.drive_cline_auth(
+                    auth_url,
+                    email,
+                    profile_name=profile_name,
+                    shared_pw=dash_pw,
+                    challenge_wait_seconds=request.challenge_wait_seconds,
+                )
+                callback_url = outcome.get("callback_url", "")
+                if not callback_url:
+                    summary = {"profile": profile_name, "ok": False, "email": email,
+                               "message": "no_callback_url"}
+                    results.append(summary)
+                    logger.warning("[%d/%d] %s -> no callback URL", idx, total, profile_name)
+                    continue
+                # Submit callback URL to dashboard
+                self.cline.dashboard_submit_callback(dash_browser, callback_url)
+                ok = bool(outcome.get("ok"))
+                if ok:
+                    ok = self._wait_cline_email(email, timeout=90)
+                self.cline.close_dashboard_session(dash_pw, dash_browser)
+                dash_browser = None
+                dash_pw = None
+                summary = {"profile": profile_name, "ok": ok, "email": email,
+                           "message": outcome.get("message", "")}
+                results.append(summary)
+                status = "OK" if ok else f"FAIL ({summary['message']})"
+                msg2 = f"[{idx}/{total}] {profile_name} -> {status}"
+                logger.info(msg2)
+                if request.delay_between > 0:
+                    _time.sleep(request.delay_between)
+        except Exception as exc:
+            logger.exception("Cline batch failed at profile %s", current_profile)
+            return OmniRouteResponse(op="cline_connect", ok=False, payload=results or None, error=str(exc))
+        finally:
+            self.cline.close_brave(brave_proc)
+            if dash_browser is not None:
+                self.cline.close_dashboard_session(dash_pw, dash_browser)
+        total_ok = sum(1 for r in results if r.get("ok"))
+        msg = f"Done — {total_ok}/{total} cline accounts connected."
+        logger.info(msg)
+        return OmniRouteResponse(op="cline_connect", ok=(total_ok == total), payload=results, error=None)
+
+    def _wait_cline_email(self, email: str, timeout: int = 90) -> bool:
+        """Poll the OmniRoute DB until the email appears as an active cline connection."""
+        import time as _time
+
+        start = _time.time()
+        while _time.time() - start < timeout:
+            _time.sleep(5)
+            if email in self.cline.existing_cline_emails():
+                logger.info("cline connection registered for %s", email)
+                return True
+        logger.warning("Timed out waiting for cline connection of %s", email)
         return False
 
     @staticmethod

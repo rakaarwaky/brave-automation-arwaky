@@ -432,4 +432,7 @@ def build_cli_parser(version: str = "0.3.0") -> argparse.ArgumentParser:
     kc_parser = omni_agy_cmd.add_parser("kilocode", help="Connect a profile to the Kilo Code provider via device-auth + Google session")
     kc_parser.add_argument("profile_name", nargs="?", default=None, help="Profile name to connect (omit for batch)")
 
+    cline_parser = omni_agy_cmd.add_parser("cline", help="Connect a profile to the Cline provider via OAuth + Google session")
+    cline_parser.add_argument("profile_name", nargs="?", default=None, help="Profile name to connect (omit for batch)")
+
     return parser

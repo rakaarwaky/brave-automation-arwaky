@@ -11,6 +11,7 @@ from functools import cached_property
 
 from modules.omniroute.src.agent_omniroute_orchestrator import OmniRouteOrchestrator
 from modules.omniroute.src.capabilities_agy_omniroute import AgyOmnirouteAutomation
+from modules.omniroute.src.capabilities_cline_omniroute import ClineOmnirouteAutomation
 from modules.omniroute.src.capabilities_kilocode_omniroute import (
     KilocodeOmnirouteAutomation,
 )
@@ -23,6 +24,7 @@ from modules.shared.src.omniroute.contract_omniroute_aggregate import (
     IOmniRouteAggregate,
 )
 from modules.shared.src.omniroute.contract_omniroute_protocol import (
+    IClineOmnirouteProtocol,
     IKilocodeOmnirouteProtocol,
     IOmniRouteAgyProtocol,
 )
@@ -38,10 +40,12 @@ class OmniRouteContainer(IOmniRouteAggregate):
         browser_agg: IBrowserAggregate | None = None,
         capability: IOmniRouteAgyProtocol | None = None,
         kilocode_capability: IKilocodeOmnirouteProtocol | None = None,
+        cline_capability: IClineOmnirouteProtocol | None = None,
     ):
         self._browser = browser_agg
         self._capability = capability
         self._kilocode_capability = kilocode_capability
+        self._cline_capability = cline_capability
 
     @cached_property
     def capability(self) -> IOmniRouteAgyProtocol:
@@ -56,11 +60,18 @@ class OmniRouteContainer(IOmniRouteAggregate):
         return KilocodeOmnirouteAutomation()
 
     @cached_property
+    def cline(self) -> IClineOmnirouteProtocol:
+        if self._cline_capability is not None:
+            return self._cline_capability
+        return ClineOmnirouteAutomation()
+
+    @cached_property
     def orchestrator(self) -> OmniRouteOrchestrator:
         return OmniRouteOrchestrator(
             capability=self.capability,
             browser_agg=self._browser,
             kilocode_capability=self.kilocode,
+            cline_capability=self.cline,
         )
 
     def execute(self, request: OmniRouteRequest) -> OmniRouteResponse:

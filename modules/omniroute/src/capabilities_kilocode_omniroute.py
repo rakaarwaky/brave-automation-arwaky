@@ -161,7 +161,7 @@ class KilocodeOmnirouteAutomation(IKilocodeOmnirouteProtocol):
 
     def launch_brave_profile(self, profile: ProfileName | str) -> subprocess.Popen[Any]:
         """Launch Brave with the given profile on a CDP debugging port."""
-        prof_name = str(profile)
+        str(profile)
         from modules.shared.src.common.utility_profile_guard import (
             brave_is_running,
             close_running_brave,

@@ -246,7 +246,7 @@ class ProfileResponse:
 
 
 # ─── OmniRoute feature aggregate VOs ──────────────────────
-OmniRouteRequestOp = Literal["agy_connect", "kilocode_connect"]
+OmniRouteRequestOp = Literal["agy_connect", "kilocode_connect", "cline_connect"]
 
 
 @dataclass(frozen=True)

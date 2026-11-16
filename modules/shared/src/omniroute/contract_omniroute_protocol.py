@@ -122,3 +122,43 @@ class IKilocodeOmnirouteProtocol(ABC):
     ) -> tuple[int, int]:
         """Return (ok_count, total_count) from a list of per-profile connect results."""
         ...
+
+
+class IClineOmnirouteProtocol(ABC):
+    """Protocol contract for Cline provider connection automation via OAuth redirect."""
+
+    @abstractmethod
+    def open_dashboard_and_get_auth_url(
+        self,
+        base_url: str,
+        dash_password: str,
+        headless: bool = True,
+    ) -> tuple[Any, Any, str]:
+        """Return (playwright_handle, browser_handle, cline_auth_url)."""
+        ...
+
+    @abstractmethod
+    def close_dashboard_session(self, pw: Any, browser: Any) -> None: ...
+
+    @abstractmethod
+    def launch_brave_profile(self, profile: ProfileName) -> BraveProcess: ...
+
+    @abstractmethod
+    def close_brave(self, proc: BraveProcess | None) -> None: ...
+
+    @abstractmethod
+    def drive_cline_auth(
+        self,
+        auth_url: str,
+        profile_email: str,
+        *,
+        profile_name: str | None = None,
+        shared_pw: Any,
+        challenge_wait_seconds: int = 90,
+    ) -> dict[str, Any]: ...
+
+    @abstractmethod
+    def dashboard_submit_callback(self, browser: Any, callback_url: str) -> dict[str, Any]: ...
+
+    @abstractmethod
+    def existing_cline_emails(self, storage_db: StorageDbPath | None = None) -> set[str]: ...
