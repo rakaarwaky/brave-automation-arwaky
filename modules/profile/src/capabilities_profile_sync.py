@@ -27,7 +27,7 @@ else:
         Page = object
         PlaywrightError = _FallbackPlaywrightError
 
-from modules.profile.src.utility_profile_sync import (
+from modules.shared.src.utility_profile_sync import (
     _get_or_create_sync_code_impl,
     _get_sync_status_impl,
     _join_sync_chain_impl,

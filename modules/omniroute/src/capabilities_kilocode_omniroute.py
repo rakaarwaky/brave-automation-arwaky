@@ -25,6 +25,10 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
+from modules.shared.src.common.taxonomy_common_vo import (
+    OmniRouteRequest,
+    OmniRouteResponse,
+)
 from modules.shared.src.omniroute.contract_omniroute_protocol import (
     IKilocodeOmnirouteProtocol,
 )

@@ -70,7 +70,7 @@ class TestProfileSyncAutomation:
 
         async def _run() -> None:
             with patch(
-                "modules.profile.src.utility_profile_sync._get_sync_status_impl",
+                "modules.shared.src.utility_profile_sync._get_sync_status_impl",
                 new_callable=AsyncMock,
                 side_effect=[
                     {"is_enrolled": False, "status": "not_configured"},
@@ -101,7 +101,7 @@ class TestProfileSyncAutomation:
 
         async def _run() -> None:
             with patch(
-                "modules.profile.src.utility_profile_sync._get_sync_status_impl",
+                "modules.shared.src.utility_profile_sync._get_sync_status_impl",
                 new_callable=AsyncMock,
                 side_effect=[
                     {"is_enrolled": False, "status": "not_configured"},
@@ -124,11 +124,11 @@ class TestProfileSyncAutomation:
         async def _run() -> None:
             with (
                 patch(
-                    "modules.profile.src.utility_profile_sync._navigate_to_sync_page",
+                    "modules.shared.src.utility_profile_sync._navigate_to_sync_page",
                     new_callable=AsyncMock,
                 ),
                 patch(
-                    "modules.profile.src.utility_profile_sync._extract_sync_code_from_modal",
+                    "modules.shared.src.utility_profile_sync._extract_sync_code_from_modal",
                     new_callable=AsyncMock,
                     return_value=VALID_24_WORDS,
                 ),
@@ -155,7 +155,7 @@ class TestProfileSyncAutomation:
 
         async def _run() -> None:
             with patch(
-                "modules.profile.src.utility_profile_sync._navigate_to_sync_page",
+                "modules.shared.src.utility_profile_sync._navigate_to_sync_page",
                 new_callable=AsyncMock,
             ):
                 mock_leave = MagicMock()

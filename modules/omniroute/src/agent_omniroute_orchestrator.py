@@ -8,9 +8,6 @@ import logging
 from collections.abc import Coroutine
 from typing import TYPE_CHECKING, Any
 
-from modules.omniroute.src.capabilities_kilocode_omniroute import (
-    KilocodeOmnirouteAutomation,
-)
 from modules.shared.src.browser.contract_browser_aggregate import IBrowserAggregate
 from modules.shared.src.common.taxonomy_common_vo import (
     OmniRouteRequest,
@@ -46,7 +43,7 @@ class OmniRouteOrchestrator(IOmniRouteAggregate):
     ):
         self.capability = capability
         self.browser = browser_agg
-        self.kilocode: IKilocodeOmnirouteProtocol = kilocode_capability or KilocodeOmnirouteAutomation()
+        self.kilocode: IKilocodeOmnirouteProtocol | None = kilocode_capability
 
     # ── aggregate entry point ───────────────────────────────────
 
@@ -207,6 +204,11 @@ class OmniRouteOrchestrator(IOmniRouteAggregate):
 
     def _execute_kilocode(self, request: OmniRouteRequest) -> OmniRouteResponse:
         """Connect profiles to Kilo Code: device-auth URL -> Brave Google session -> approval."""
+        if self.kilocode is None:
+            return OmniRouteResponse(
+                op="kilocode_connect", ok=False, payload=None, error="Kilocode capability not configured"
+            )
+
         import time as _time
 
         creds = self._load_creds(request.csv_path)

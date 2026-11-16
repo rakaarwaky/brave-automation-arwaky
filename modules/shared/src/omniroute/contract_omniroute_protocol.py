@@ -12,6 +12,7 @@ from modules.shared.src.common.taxonomy_common_vo import (
     BaseUrl,
     CallbackUrl,
     EmailAddress,
+    ProfileName,
     StorageDbPath,
 )
 
@@ -91,7 +92,7 @@ class IKilocodeOmnirouteProtocol(ABC):
     def close_dashboard_session(self, pw: Any, browser: Any) -> None: ...
 
     @abstractmethod
-    def launch_brave_profile(self, profile: str) -> BraveProcess: ...
+    def launch_brave_profile(self, profile: ProfileName) -> BraveProcess: ...
 
     @abstractmethod
     def close_brave(self, proc: BraveProcess | None) -> None: ...
@@ -108,10 +109,10 @@ class IKilocodeOmnirouteProtocol(ABC):
     ) -> dict[str, Any]: ...
 
     @abstractmethod
-    def existing_kilocode_emails(self, storage_db: str | None = None) -> set[str]: ...
+    def existing_kilocode_emails(self, storage_db: StorageDbPath | None = None) -> set[str]: ...
 
     @abstractmethod
-    def normalize_email(self, account: Any) -> str:
+    def normalize_email(self, account: Any) -> EmailAddress:
         """Extract an email string from either a dict or dataclass credential shape."""
         ...
 
