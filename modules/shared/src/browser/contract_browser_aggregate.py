@@ -24,12 +24,12 @@ class IBrowserExecAggregate(ABC):
 
     @abstractmethod
     def get_page(self, profile: ProfileName | str) -> Any:
-        """Return a context-scoped Page handle; raises BraveBrowserError outside an active session."""
+        """Return the Page handle bound to the caller's own active session; raises BraveBrowserError outside an active session."""
         ...
 
     @abstractmethod
     def get_page_for_profile(self, profile: ProfileName | str) -> Any:
-        """Cross-feature entry point; returns the Page bound to the caller's active BrowserExecSession."""
+        """Cross-feature entry point: return the Page handle bound to the caller's session, delegating to get_page; shares the same teardown scope."""
         ...
 
 

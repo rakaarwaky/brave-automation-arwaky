@@ -88,6 +88,7 @@ class IBrowserDriverProtocol(ABC):
         """Establish CDP connection to running browser."""
         ...
 
+
 class IBrowserSessionFlushProtocol(ABC):
     """Protocol for CDP session cookie flushing after disconnect."""
 
@@ -95,6 +96,7 @@ class IBrowserSessionFlushProtocol(ABC):
     def flush_cookies(self, proc: Any) -> None:
         """Hold teardown for the bounded flush window so Chromium flushes injected cookies."""
         ...
+
 
 class IBrowserKindSelectorProtocol(ABC):
     """Protocol for selecting the browser kind before binary resolution."""
