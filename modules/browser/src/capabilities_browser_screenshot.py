@@ -162,5 +162,6 @@ def _run_sync(coro: Any) -> Any:
             raise BraveBrowserError(str(exc)) from exc
     raise BraveBrowserError(
         "BrowserScreenshotCapability primitives are synchronous and must not be "
-        "called from inside a running event loop."
+        "called from inside a running event loop; use the async orchestrator "
+        "flow instead."
     )

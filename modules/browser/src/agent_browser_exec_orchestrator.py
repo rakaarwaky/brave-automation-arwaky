@@ -41,6 +41,10 @@ class BrowserExecOrchestrator(IBrowserExecAggregate):
         connector: IBrowserConnectorProtocol | None = None,
     ) -> None:
         self._exec = exec_capability
+        # ``connector`` is retained for forward-compat with PR-6's CDP attach-only
+        # flow where the orchestrator needs to attach to an already-running
+        # browser by port without spawning a new process. Not used by
+        # ``execute()`` today.
         self._connector = connector
         self._locks: dict[str, _ProfileLock] = {}
 
@@ -76,13 +80,14 @@ class BrowserExecOrchestrator(IBrowserExecAggregate):
             )
 
     def get_page(self, profile: ProfileName | str) -> object:
-        """Return the Page handle bound to the profile's active session.
+        """Return a read-only summary of the profile's active browser session.
 
         Raises ``BraveBrowserError`` when no Page is bound for the profile.
-        The orchestrator consults the capability's registry through the
-        ``has_page`` predicate; the raw Playwright Page lives in the
-        capability's private state per AES201, and callers needing it should
-        bind via ``BrowserExecCapability.bind_page`` directly.
+        Returns the capability's ``page_info`` dict (url / title / width /
+        height) as a stable view of the bound page; the raw Playwright
+        ``Page`` handle is owned by the capability per AES201 and is not
+        exposed through the aggregate protocol. Callers that need to drive
+        the page directly should bind via ``BrowserExecCapability.bind_page``.
         """
         key = str(profile)
         if not self._exec.has_page(key):
@@ -91,12 +96,10 @@ class BrowserExecOrchestrator(IBrowserExecAggregate):
                 "call bind_page(profile, page) before invoking "
                 "browser_exec primitives."
             )
-        # Summary view of the bound page (the raw Page handle is owned by the
-        # capability and is not exposed through the protocol).
         return self._exec.page_info(key)
 
     def get_page_for_profile(self, profile: ProfileName | str) -> object:
-        """Cross-feature entry: return the Page handle for the profile session."""
+        """Cross-feature entry: return a summary of the profile's session."""
         return self.get_page(profile)
 
     # ─── Block 3: Module Helpers ─────────────────────────

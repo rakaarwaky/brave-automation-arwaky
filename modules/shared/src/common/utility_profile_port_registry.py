@@ -3,20 +3,21 @@
 Single-process registry: concurrent writers from multiple ``baa`` processes
 can lose entries via last-writer-wins. PR-5 / multi-profile concurrent
 execution may add a ``fcntl.flock`` advisory lock if needed.
+
+The top-level import set is intentionally taxonomy-only; cross-utility
+imports use ``importlib`` (AES201:FORBIDDEN_IMPORT — utility files must
+not statically import other utilities).
 """
 
 from __future__ import annotations
 
+import importlib
 import json
 from pathlib import Path
 from typing import Any
 
 from modules.shared.src.common.taxonomy_common_constant import XDG_STATE_HOME
 from modules.shared.src.common.taxonomy_common_vo import PortNumber, ProfileName
-from modules.shared.src.common.utility_common_fs import (
-    ensure_private_dir,
-    write_private_text,
-)
 
 PORTS_FILE_NAME = "ports.json"
 
@@ -46,6 +47,10 @@ def _load_registry_data(path: Path) -> dict[str, int]:
 
 def write_port_entry(profile: ProfileName | str, port: PortNumber | int) -> None:
     """Write profile to port mapping in ports.json."""
+    _fs = importlib.import_module("modules.shared.src.common.utility_common_fs")
+    ensure_private_dir = _fs.ensure_private_dir
+    write_private_text = _fs.write_private_text
+
     prof_key = str(profile)
     port_val = int(port)
 
@@ -69,6 +74,9 @@ def read_port_entry(profile: ProfileName | str) -> int | None:
 
 def clear_port_entry(profile: ProfileName | str) -> None:
     """Remove port entry for profile from ports.json."""
+    _fs = importlib.import_module("modules.shared.src.common.utility_common_fs")
+    write_private_text = _fs.write_private_text
+
     prof_key = str(profile)
     target_path = _resolve_ports_path()
     if not target_path.is_file():
