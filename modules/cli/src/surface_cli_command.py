@@ -15,16 +15,18 @@ import sys
 import traceback
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from modules.cli.src.surface_cli_controller import run_interactive_wizard
 from modules.cli.src.surface_cli_router import build_cli_parser
+from modules.cli.src.surface_profile_command import cmd_profile_ensure
 from modules.shared.src.browser.contract_browser_aggregate import IBrowserExecAggregate
 from modules.shared.src.common.taxonomy_common_error import (
     BraveAutomationError,
     ConfigurationError,
 )
 from modules.shared.src.common.taxonomy_common_vo import (
+    BrowserExecOp,
     BrowserExecRequest,
     GoogleRequest,
     OmniRouteRequest,
@@ -171,99 +173,7 @@ class CliCommandSurface:
 
     def cmd_profile_ensure(self, args: argparse.Namespace) -> None:
         """Create any Brave profile that profile.csv lacks."""
-        browser = getattr(args, "browser", "brave")
-        base = browser_user_data_dir(browser)
-        names = list(args.names) if args.names else None
-        csv_path = getattr(args, "csv", None)
-        if names is None:
-            csv_file = Path(csv_path).expanduser() if csv_path else Path("profile.csv")
-            if not csv_file.is_file():
-                raise ConfigurationError(
-                    f"No profile entries found. File {csv_file} does not exist."
-                )
-            names = list(load_profile_credentials_from_csv(csv_file).keys())
-        if not names:
-            raise ConfigurationError(
-                f"No profile entries found. Provide {csv_path or 'profile.csv'} or pass names explicitly."
-            )
-        logger.info(
-            f"Ensuring {browser.title()} profiles",
-            user_data_dir=str(base),
-            requested=len(names),
-        )
-
-        # --strict: run reconcile as a pre-flight before ensuring.
-        strict = getattr(args, "strict", False)
-        prune = getattr(args, "prune", False)
-        auto_fix = getattr(args, "auto_fix", False)
-        if strict:
-            res = self._profile.execute(
-                ProfileRequest(
-                    op="reconcile_profiles",
-                    csv_path=csv_path,
-                    user_data_dir=str(base),
-                    browser_type=browser,
-                    dry_run=True,
-                    prune=False,
-                    auto_fix=False,
-                    force=False,
-                )
-            ).payload
-            drift = res["total_drift"]
-            if drift:
-                logger.warning(
-                    f"Drift detected ({drift} profile(s)): "
-                    f"unknown={len(res['unknown'])} "
-                    f"missing={len(res['missing'])} "
-                    f"mismatched={len(res['mismatched'])}"
-                )
-                if prune or auto_fix:
-                    logger.info("Remediating drift before ensure")
-                    remediation = self._profile.execute(
-                        ProfileRequest(
-                            op="reconcile_profiles",
-                            csv_path=csv_path,
-                            user_data_dir=str(base),
-                            browser_type=browser,
-                            dry_run=False,
-                            prune=prune,
-                            auto_fix=auto_fix,
-                            force=args.yes,
-                        )
-                    ).payload
-                    logger.info(
-                        "Remediation complete",
-                        status=remediation["status"],
-                        total_drift=remediation["total_drift"],
-                    )
-                else:
-                    raise ConfigurationError(
-                        "Drift detected and --strict is set. "
-                        "Run 'baa profile reconcile --prune --auto-fix' to remediate, "
-                        "or re-run with --strict --prune/--auto-fix."
-                    )
-
-        outcomes = self._profile.execute(
-            ProfileRequest(
-                op="ensure_profiles",
-                names=tuple(names) if names is not None else None,
-                user_data_dir=str(base),
-                dry_run=args.dry_run,
-                force=args.yes,
-                csv_path=csv_path,
-            )
-        ).payload
-        created = [o["dir_name"] for o in outcomes if o["status"] == "created"]
-        would = [o["dir_name"] for o in outcomes if o["status"] == "would-create"]
-        existing = [o["dir_name"] for o in outcomes if o["status"] == "exists"]
-        logger.info(
-            "Profile ensure complete",
-            created=len(created),
-            would_create=len(would),
-            existing=len(existing),
-        )
-        if created:
-            logger.info("New profiles created: " + ", ".join(created))
+        cmd_profile_ensure(self._profile, args)
 
     def cmd_profile_import(self, args: argparse.Namespace) -> None:
         """Import/ensure browser profiles from profile.csv."""
@@ -873,7 +783,7 @@ class CliCommandSurface:
                 )
 
         request = BrowserExecRequest(
-            op=args.op,
+            op=cast(BrowserExecOp, args.op),
             profile=str(getattr(args, "profile_name", "")),
             url=getattr(args, "url", None),
             x=getattr(args, "x", None),
@@ -889,7 +799,9 @@ class CliCommandSurface:
         )
         response = self._browser_exec.execute(request)
         if not response.ok:
-            raise ConfigurationError(response.error or "Browser exec failed.")
+            raise ConfigurationError(
+                f"Browser exec failed: {response.error or 'unknown error'}"
+            )
         res = response.payload
         logger.info(
             "Browser exec result",
@@ -897,40 +809,15 @@ class CliCommandSurface:
             op=args.op,
             payload=res,
         )
-        if args.op == "screenshot" and isinstance(res, dict):
+        if isinstance(res, dict):
             file_path = res.get("file") or res.get("path")
             if file_path:
-                logger.info("Browser exec screenshot file", file=file_path)
-            if not res.get("full_page", True):
-                logger.info("Browser exec screenshot viewport", full_page=False)
+                print(f"\nScreenshot saved: {file_path}\n")
 
     def cmd_browser_screenshot(self, args: argparse.Namespace) -> None:
         """Capture a screenshot of the profile's current browser view."""
-        request = BrowserExecRequest(
-            op="screenshot",
-            profile=str(getattr(args, "profile_name", "")),
-            full_page=getattr(args, "full_page", True),
-            attach_only=getattr(args, "attach_only", False),
-            cdp_port=getattr(args, "cdp_port", None),
-        )
-        response = self._browser_exec.execute(request)
-        if not response.ok:
-            raise ConfigurationError(response.error or "Browser screenshot failed.")
-        res = response.payload if isinstance(response.payload, dict) else {}
-        output_path = (
-            res.get("file")
-            or res.get("path")
-            or getattr(args, "output", "screenshot.png")
-        )
-        width = res.get("width")
-        height = res.get("height")
-        dims = f"{width}x{height}" if width is not None and height is not None else ""
-        logger.info(
-            "Browser screenshot captured",
-            output=output_path,
-            dimensions=dims,
-            full_page=res.get("full_page", True),
-        )
+        args.op = "screenshot"
+        self.cmd_browser_exec(args)
 
 
 def get_default_surface() -> CliCommandSurface:

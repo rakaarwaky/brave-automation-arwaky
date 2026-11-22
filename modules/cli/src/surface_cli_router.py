@@ -503,12 +503,6 @@ def build_cli_parser(version: str = "0.3.0") -> argparse.ArgumentParser:
         help="Target browser profile name",
     )
     exec_cmd.add_argument(
-        "--browser",
-        choices=SUPPORTED_BROWSERS,
-        default="brave",
-        help=f"Target browser type (default: brave; choices: {', '.join(SUPPORTED_BROWSERS)})",
-    )
-    exec_cmd.add_argument(
         "--op",
         required=True,
         help="Browser op: new_tab, goto_url, page_info, click_at_xy, type_text, js, cdp, wait_for_load, list_tabs, screenshot",
@@ -559,12 +553,6 @@ def build_cli_parser(version: str = "0.3.0") -> argparse.ArgumentParser:
         dest="profile_name",
         required=True,
         help="Target browser profile name",
-    )
-    scr_cmd.add_argument(
-        "--browser",
-        choices=SUPPORTED_BROWSERS,
-        default="brave",
-        help=f"Target browser type (default: brave; choices: {', '.join(SUPPORTED_BROWSERS)})",
     )
     scr_cmd.add_argument(
         "--output",
