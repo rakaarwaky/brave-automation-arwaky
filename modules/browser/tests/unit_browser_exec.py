@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from unittest.mock import AsyncMock, MagicMock
 
+import pytest
+
 from modules.browser.src.agent_browser_exec_orchestrator import (
     BrowserExecOrchestrator,
 )
@@ -177,14 +179,9 @@ class TestBrowserExecPrimitives:
         page.context.browser = None
         cap = _make_capability(page)
 
-        try:
+        with pytest.raises(BraveBrowserError) as exc:
             cap.cdp(_PROFILE, "Network.getCookies")
-        except BraveBrowserError as exc:
-            assert "no associated browser context" in str(exc)
-        else:
-            raise AssertionError(
-                "expected BraveBrowserError for missing browser context"
-            )
+        assert "no associated browser context" in str(exc.value)
 
 
 class TestRequirePage:
@@ -192,12 +189,9 @@ class TestRequirePage:
 
     def test_primitive_raises_outside_session(self) -> None:
         cap = BrowserExecCapability()
-        try:
+        with pytest.raises(BraveBrowserError) as exc:
             cap.page_info("unbound")
-        except BraveBrowserError as exc:
-            assert "No active browser session" in str(exc)
-        else:
-            raise AssertionError("expected BraveBrowserError outside a session")
+        assert "No active browser session" in str(exc.value)
 
 
 class TestOrchestratorDelegation:
@@ -206,6 +200,9 @@ class TestOrchestratorDelegation:
     def test_orchestrator_bind_release_lifecycle(self) -> None:
         orch = BrowserExecOrchestrator(exec_capability=BrowserExecCapability())
         orch.bind_page(_PROFILE, _make_page())
-        assert orch._exec.has_page(_PROFILE) is True
+        info = orch.get_page(_PROFILE)
+        assert isinstance(info, dict)
+        assert info["url"] == "https://example.com/page"
         orch.release_page(_PROFILE)
-        assert orch._exec.has_page(_PROFILE) is False
+        with pytest.raises(BraveBrowserError):
+            orch.get_page(_PROFILE)

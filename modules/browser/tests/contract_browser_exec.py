@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from typing import get_args
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -108,6 +109,9 @@ class TestBrowserExecAggregateContract:
                 f"{name} still abstract"
             )
 
+    def test_all_ops_matches_browser_exec_op_literal(self) -> None:
+        assert set(_ALL_OPS) == set(get_args(BrowserExecOp))
+
 
 class TestBrowserExecExecute:
     """Verify execute() returns a BrowserExecResponse for each op type."""
@@ -134,9 +138,8 @@ class TestBrowserExecExecute:
             BrowserExecRequest(op="list_tabs", profile="profile-1"),
             BrowserExecRequest(op="screenshot", profile="profile-1"),
         ]
+        assert {r.op for r in requests} == set(_ALL_OPS)
         for request in requests:
-            # Fresh orchestrator per op: new_tab replaces the bound page with a
-            # new tab whose async surface is a fresh mock.
             orch = _orchestrator_with_bound_page()
             response = orch.execute(request)
             assert isinstance(response, BrowserExecResponse)

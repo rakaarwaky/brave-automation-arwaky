@@ -76,8 +76,6 @@ class TestBrowserExecE2E:
             BrowserExecRequest(op="screenshot", profile=_PROFILE),
         ]
         for request in requests:
-            # Fresh orchestrator per op: new_tab replaces the bound page with a
-            # new tab whose async surface is a fresh mock.
             orch = _make_orchestrator()
             response = orch.execute(request)
             assert isinstance(response, BrowserExecResponse)
@@ -144,8 +142,6 @@ class TestBrowserExecE2E:
             BrowserExecRequest(op="screenshot", profile=_PROFILE),
         ]
         for request in cases:
-            # Fresh orchestrator per op: new_tab replaces the bound page with a
-            # new tab whose async surface is a fresh mock.
             orch = _make_orchestrator()
             response = orch.execute(request)
             assert response.ok is True
