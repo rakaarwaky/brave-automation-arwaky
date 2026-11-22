@@ -193,9 +193,7 @@ def build_cli_parser(version: str = "0.3.0") -> argparse.ArgumentParser:
     rename_cmd.add_argument(
         "old_name", help="Current profile name or folder name to rename"
     )
-    rename_cmd.add_argument(
-        "new_name", help="New profile name / folder name to use"
-    )
+    rename_cmd.add_argument("new_name", help="New profile name / folder name to use")
     rename_cmd.add_argument(
         "-y",
         "--yes",
@@ -210,7 +208,8 @@ def build_cli_parser(version: str = "0.3.0") -> argparse.ArgumentParser:
     )
 
     reconcile_cmd = prof_sub.add_parser(
-        "reconcile", help="Detect and optionally remediate profile drift vs. profile.csv"
+        "reconcile",
+        help="Detect and optionally remediate profile drift vs. profile.csv",
     )
     reconcile_cmd.add_argument(
         "--csv",
@@ -417,23 +416,184 @@ def build_cli_parser(version: str = "0.3.0") -> argparse.ArgumentParser:
     # ─── omni (OmniRoute) ────────────────────────────────────────
     omni_sub = sub.add_parser("omni", help="OmniRoute provider management")
     omni_sub.set_defaults(command="omni")
-    omni_sub.add_argument("--base-url", default="http://127.0.0.1:7777", dest="base_url", help="OmniRoute dashboard URL")
-    omni_sub.add_argument("--password", default="CHANGEME", dest="dash_password", help="Dashboard password")
+    omni_sub.add_argument(
+        "--base-url",
+        default="http://127.0.0.1:7777",
+        dest="base_url",
+        help="OmniRoute dashboard URL",
+    )
+    omni_sub.add_argument(
+        "--password",
+        default="CHANGEME",
+        dest="dash_password",
+        help="Dashboard password",
+    )
     omni_sub.add_argument("--csv", default=None, help="Path to profile.csv")
-    omni_sub.add_argument("--headless", action="store_true", help="Run dashboard/browser headlessly")
-    omni_sub.add_argument("--skip-existing", action="store_true", dest="skip_existing", help="Skip profiles already connected to agy")
-    omni_sub.add_argument("--delay", type=float, default=2.0, help="Delay between profiles in seconds")
-    omni_sub.add_argument("--challenge-wait", type=int, default=900, dest="challenge_wait_seconds", help="Max seconds to wait for CAPTCHA/2FA")
+    omni_sub.add_argument(
+        "--headless", action="store_true", help="Run dashboard/browser headlessly"
+    )
+    omni_sub.add_argument(
+        "--skip-existing",
+        action="store_true",
+        dest="skip_existing",
+        help="Skip profiles already connected to agy",
+    )
+    omni_sub.add_argument(
+        "--delay", type=float, default=2.0, help="Delay between profiles in seconds"
+    )
+    omni_sub.add_argument(
+        "--challenge-wait",
+        type=int,
+        default=900,
+        dest="challenge_wait_seconds",
+        help="Max seconds to wait for CAPTCHA/2FA",
+    )
 
     omni_agy_cmd = omni_sub.add_subparsers(dest="omni_action")
-    agy_parser = omni_agy_cmd.add_parser("agy", help="Connect a profile to the Antigravity (agy) CLI provider via Google OAuth")
-    agy_parser.add_argument("profile_name", nargs="?", default=None, help="Profile name to connect (omit for batch)")
+    agy_parser = omni_agy_cmd.add_parser(
+        "agy",
+        help="Connect a profile to the Antigravity (agy) CLI provider via Google OAuth",
+    )
+    agy_parser.add_argument(
+        "profile_name",
+        nargs="?",
+        default=None,
+        help="Profile name to connect (omit for batch)",
+    )
 
-    kc_parser = omni_agy_cmd.add_parser("kilocode", help="Connect a profile to the Kilo Code provider via device-auth + Google session")
-    kc_parser.add_argument("profile_name", nargs="?", default=None, help="Profile name to connect (omit for batch)")
+    kc_parser = omni_agy_cmd.add_parser(
+        "kilocode",
+        help="Connect a profile to the Kilo Code provider via device-auth + Google session",
+    )
+    kc_parser.add_argument(
+        "profile_name",
+        nargs="?",
+        default=None,
+        help="Profile name to connect (omit for batch)",
+    )
 
-    cline_parser = omni_agy_cmd.add_parser("cline", help="Connect a profile to the Cline provider via OAuth + Google session")
-    cline_parser.add_argument("profile_name", nargs="?", default=None, help="Profile name to connect (omit for batch)")
-    cline_parser.add_argument("--skip-existing", action="store_true", default=False, help="Skip profiles already connected")
+    cline_parser = omni_agy_cmd.add_parser(
+        "cline",
+        help="Connect a profile to the Cline provider via OAuth + Google session",
+    )
+    cline_parser.add_argument(
+        "profile_name",
+        nargs="?",
+        default=None,
+        help="Profile name to connect (omit for batch)",
+    )
+    cline_parser.add_argument(
+        "--skip-existing",
+        action="store_true",
+        default=False,
+        help="Skip profiles already connected",
+    )
+
+    # ─── browser (browser_exec primitives) ──────────────────────────
+    browser_p = sub.add_parser("browser", help="Drive browser automation primitives")
+    browser_sub = browser_p.add_subparsers(dest="browser_action")
+
+    exec_cmd = browser_sub.add_parser(
+        "exec", help="Execute a single browser_exec primitive"
+    )
+    exec_cmd.add_argument(
+        "--profile",
+        dest="profile_name",
+        required=True,
+        help="Target browser profile name",
+    )
+    exec_cmd.add_argument(
+        "--browser",
+        choices=SUPPORTED_BROWSERS,
+        default="brave",
+        help=f"Target browser type (default: brave; choices: {', '.join(SUPPORTED_BROWSERS)})",
+    )
+    exec_cmd.add_argument(
+        "--op",
+        required=True,
+        help="Browser op: new_tab, goto_url, page_info, click_at_xy, type_text, js, cdp, wait_for_load, list_tabs, screenshot",
+    )
+    exec_cmd.add_argument("--url", default=None, help="For goto_url / new_tab")
+    exec_cmd.add_argument("--x", type=int, default=None, help="For click_at_xy")
+    exec_cmd.add_argument("--y", type=int, default=None, help="For click_at_xy")
+    exec_cmd.add_argument("--text", default=None, help="For type_text")
+    exec_cmd.add_argument("--code", default=None, help="For js")
+    exec_cmd.add_argument("--method", default=None, help="For cdp")
+    exec_cmd.add_argument(
+        "--params", default=None, help="For cdp, parsed as JSON string"
+    )
+    exec_cmd.add_argument(
+        "--full-page",
+        dest="full_page",
+        action="store_true",
+        default=True,
+        help="Screenshot full page",
+    )
+    exec_cmd.add_argument(
+        "--no-full-page",
+        dest="full_page",
+        action="store_false",
+        help="Screenshot viewport only",
+    )
+    exec_cmd.add_argument(
+        "--attach-only",
+        action="store_true",
+        default=False,
+        help="Attach to already-running browser without spawning",
+    )
+    exec_cmd.add_argument(
+        "--cdp-port", type=int, default=None, help="CDP port for attach-only mode"
+    )
+    exec_cmd.add_argument(
+        "--headless",
+        action="store_true",
+        default=False,
+        help="Run browser headless",
+    )
+
+    scr_cmd = browser_sub.add_parser(
+        "screenshot", help="Capture screenshot of the profile's current browser view"
+    )
+    scr_cmd.add_argument(
+        "--profile",
+        dest="profile_name",
+        required=True,
+        help="Target browser profile name",
+    )
+    scr_cmd.add_argument(
+        "--browser",
+        choices=SUPPORTED_BROWSERS,
+        default="brave",
+        help=f"Target browser type (default: brave; choices: {', '.join(SUPPORTED_BROWSERS)})",
+    )
+    scr_cmd.add_argument(
+        "--output",
+        "-o",
+        dest="output",
+        default="screenshot.png",
+        help="Output file path (default: screenshot.png)",
+    )
+    scr_cmd.add_argument(
+        "--full-page",
+        dest="full_page",
+        action="store_true",
+        default=True,
+        help="Screenshot full page",
+    )
+    scr_cmd.add_argument(
+        "--no-full-page",
+        dest="full_page",
+        action="store_false",
+        help="Screenshot viewport only",
+    )
+    scr_cmd.add_argument(
+        "--attach-only",
+        action="store_true",
+        default=False,
+        help="Attach to already-running browser",
+    )
+    scr_cmd.add_argument(
+        "--cdp-port", type=int, default=None, help="CDP port for attach-only mode"
+    )
 
     return parser

@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import importlib
+import json
 import os
 import signal
 import sys
@@ -18,11 +19,13 @@ from typing import Any
 
 from modules.cli.src.surface_cli_controller import run_interactive_wizard
 from modules.cli.src.surface_cli_router import build_cli_parser
+from modules.shared.src.browser.contract_browser_aggregate import IBrowserExecAggregate
 from modules.shared.src.common.taxonomy_common_error import (
     BraveAutomationError,
     ConfigurationError,
 )
 from modules.shared.src.common.taxonomy_common_vo import (
+    BrowserExecRequest,
     GoogleRequest,
     OmniRouteRequest,
     PasswordRequest,
@@ -75,12 +78,14 @@ class CliCommandSurface:
         workspace_aggregate: IWorkspaceAggregate,
         google_aggregate: IGoogleAggregate,
         omni_aggregate: IOmniRouteAggregate,
+        browser_exec_aggregate: IBrowserExecAggregate,
     ) -> None:
         self._profile = profile_aggregate
         self._password = password_aggregate
         self._workspace = workspace_aggregate
         self._google = google_aggregate
         self._omni = omni_aggregate
+        self._browser_exec = browser_exec_aggregate
 
     def to_profile_name(self, name: str) -> ProfileName:
         """Wrap profile name in domain ProfileName VO."""
@@ -124,21 +129,23 @@ class CliCommandSurface:
                 state = "configured"
                 seen_names.add(display.lower())
                 seen_names.add(folder.lower())
-            rows.append(
-                {"name": display, "folder": folder, "state": state}
-            )
+            rows.append({"name": display, "folder": folder, "state": state})
 
         for name in wanted:
             key = name.lower()
             if key in seen_names:
                 continue
-            hit = name if key in folder_by_key else next(
-                (
-                    f
-                    for f, a in info.items()
-                    if str(a.get("name", "")).strip().lower() == key
-                ),
-                "MISSING",
+            hit = (
+                name
+                if key in folder_by_key
+                else next(
+                    (
+                        f
+                        for f, a in info.items()
+                        if str(a.get("name", "")).strip().lower() == key
+                    ),
+                    "MISSING",
+                )
             )
             if hit == "MISSING":
                 state = "missing"
@@ -152,9 +159,7 @@ class CliCommandSurface:
         logger.info(f"{browser.title()} profiles")
         logger.info(header.rstrip())
         for row in rows:
-            logger.info(
-                f"{row['name']:<12} {row['folder']:<10} {row['state']}"
-            )
+            logger.info(f"{row['name']:<12} {row['folder']:<10} {row['state']}")
 
         missing = [r for r in rows if r["state"] == "missing"]
         if missing:
@@ -770,7 +775,9 @@ class CliCommandSurface:
         if isinstance(payload, list):
             ok_count = sum(1 for r in payload if r.get("ok"))
             total = len(payload)
-            logger.info("agy connection batch complete — %d/%d succeeded.", ok_count, total)
+            logger.info(
+                "agy connection batch complete — %d/%d succeeded.", ok_count, total
+            )
             print(f"\n✅ Done: {ok_count}/{total} agy accounts connected.\n")
         else:
             status = "connected" if response.ok else "failed"
@@ -805,7 +812,9 @@ class CliCommandSurface:
         if isinstance(payload, list):
             ok_count = sum(1 for r in payload if r.get("ok"))
             total = len(payload)
-            logger.info("kilocode connection batch complete — %d/%d succeeded.", ok_count, total)
+            logger.info(
+                "kilocode connection batch complete — %d/%d succeeded.", ok_count, total
+            )
             print(f"\nDone: {ok_count}/{total} kilocode accounts connected.\n")
         else:
             status = "connected" if response.ok else "failed"
@@ -840,13 +849,88 @@ class CliCommandSurface:
         if isinstance(payload, list):
             ok_count = sum(1 for r in payload if r.get("ok"))
             total = len(payload)
-            logger.info("cline connection batch complete — %d/%d succeeded.", ok_count, total)
+            logger.info(
+                "cline connection batch complete — %d/%d succeeded.", ok_count, total
+            )
             print(f"\nDone: {ok_count}/{total} cline accounts connected.\n")
         else:
             status = "connected" if response.ok else "failed"
             logger.info("cline connection %s.", status)
             print(f"\n{status.title()} — cline connection complete.\n")
 
+    def cmd_browser_exec(self, args: argparse.Namespace) -> None:
+        """Execute a single browser_exec primitive."""
+        params_raw = getattr(args, "params", None)
+        params: dict[str, Any] | None = None
+        if params_raw:
+            try:
+                params = json.loads(params_raw)
+            except (json.JSONDecodeError, TypeError) as exc:
+                raise ConfigurationError(f"Invalid JSON for --params: {exc}") from exc
+            if not isinstance(params, dict):
+                raise ConfigurationError(
+                    f"Invalid JSON for --params: expected object, got {type(params).__name__}"
+                )
+
+        request = BrowserExecRequest(
+            op=args.op,
+            profile=str(getattr(args, "profile_name", "")),
+            url=getattr(args, "url", None),
+            x=getattr(args, "x", None),
+            y=getattr(args, "y", None),
+            text=getattr(args, "text", None),
+            code=getattr(args, "code", None),
+            method=getattr(args, "method", None),
+            params=params,
+            full_page=getattr(args, "full_page", True),
+            attach_only=getattr(args, "attach_only", False),
+            cdp_port=getattr(args, "cdp_port", None),
+            headless=getattr(args, "headless", False),
+        )
+        response = self._browser_exec.execute(request)
+        if not response.ok:
+            raise ConfigurationError(response.error or "Browser exec failed.")
+        res = response.payload
+        logger.info(
+            "Browser exec result",
+            profile=getattr(args, "profile_name", None),
+            op=args.op,
+            payload=res,
+        )
+        if args.op == "screenshot" and isinstance(res, dict):
+            file_path = res.get("file") or res.get("path")
+            if file_path:
+                logger.info("Browser exec screenshot file", file=file_path)
+            if not res.get("full_page", True):
+                logger.info("Browser exec screenshot viewport", full_page=False)
+
+    def cmd_browser_screenshot(self, args: argparse.Namespace) -> None:
+        """Capture a screenshot of the profile's current browser view."""
+        request = BrowserExecRequest(
+            op="screenshot",
+            profile=str(getattr(args, "profile_name", "")),
+            full_page=getattr(args, "full_page", True),
+            attach_only=getattr(args, "attach_only", False),
+            cdp_port=getattr(args, "cdp_port", None),
+        )
+        response = self._browser_exec.execute(request)
+        if not response.ok:
+            raise ConfigurationError(response.error or "Browser screenshot failed.")
+        res = response.payload if isinstance(response.payload, dict) else {}
+        output_path = (
+            res.get("file")
+            or res.get("path")
+            or getattr(args, "output", "screenshot.png")
+        )
+        width = res.get("width")
+        height = res.get("height")
+        dims = f"{width}x{height}" if width is not None and height is not None else ""
+        logger.info(
+            "Browser screenshot captured",
+            output=output_path,
+            dimensions=dims,
+            full_page=res.get("full_page", True),
+        )
 
 
 def get_default_surface() -> CliCommandSurface:
@@ -955,6 +1039,13 @@ def main(
                 active_surface.cmd_omni_kilocode(args)
             elif getattr(args, "omni_action", None) == "cline":
                 active_surface.cmd_omni_cline(args)
+            else:
+                parser.print_help()
+        elif args.command == "browser":
+            if args.browser_action == "exec":
+                active_surface.cmd_browser_exec(args)
+            elif args.browser_action == "screenshot":
+                active_surface.cmd_browser_screenshot(args)
             else:
                 parser.print_help()
     except (ConfigurationError, BraveAutomationError) as exc:
