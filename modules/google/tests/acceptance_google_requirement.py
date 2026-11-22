@@ -7,8 +7,8 @@ Proves the CSV column-validation business rule stated in the FRD.
 from __future__ import annotations
 
 import pytest
-from modules.google.src.capabilities_google_login import GoogleLoginAutomation
 
+from modules.google.src.capabilities_google_login import GoogleLoginAutomation
 from modules.shared.src.common.taxonomy_common_error import ConfigurationError
 
 

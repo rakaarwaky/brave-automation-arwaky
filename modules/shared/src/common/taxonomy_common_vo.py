@@ -272,6 +272,8 @@ class OmniRouteRequest:
     skip_existing: bool = False
     challenge_wait_seconds: int = 900
     delay_between: float = 2.0
+    attach_only: bool = False
+    cdp_port: PortNumber | None = None
 
 
 @dataclass(frozen=True)
@@ -299,6 +301,8 @@ class GoogleRequest:
     headless: bool = False
     delay_between: float = 2.0
     persist_session: bool = True
+    attach_only: bool = False
+    cdp_port: PortNumber | None = None
 
 
 @dataclass(frozen=True)

@@ -142,7 +142,10 @@ class GoogleOrchestrator(IGoogleAggregate):
 
                 try:
                     async with browser.execute(
-                        profile=dir_name, headless=request.headless
+                        profile=dir_name,
+                        headless=request.headless,
+                        attach_only=getattr(request, "attach_only", False),
+                        cdp_port=getattr(request, "cdp_port", None),
                     ) as page:
                         if request.persist_session:
                             await self._session.load_session_cookies(page, p_name)
@@ -221,7 +224,10 @@ class GoogleOrchestrator(IGoogleAggregate):
 
         async def _run_logout() -> dict[str, Any]:
             async with browser.execute(
-                profile=dir_name, headless=request.headless
+                profile=dir_name,
+                headless=request.headless,
+                attach_only=getattr(request, "attach_only", False),
+                cdp_port=getattr(request, "cdp_port", None),
             ) as page:
                 result = await self._logout.logout_google(
                     page=page,

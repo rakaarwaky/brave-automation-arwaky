@@ -7,6 +7,7 @@ while keeping profiles parallel.
 
 from __future__ import annotations
 
+import asyncio
 import threading
 
 from modules.shared.src.browser.contract_browser_aggregate import (
@@ -21,8 +22,10 @@ from modules.shared.src.common.taxonomy_common_vo import (
     BrowserExecOp,
     BrowserExecRequest,
     BrowserExecResponse,
+    PortNumber,
     ProfileName,
 )
+from modules.shared.src.common.utility_profile_port_registry import read_port_entry
 
 
 # ─── Block 1: Module Declaration ─────────────────────────
@@ -41,10 +44,9 @@ class BrowserExecOrchestrator(IBrowserExecAggregate):
         connector: IBrowserConnectorProtocol | None = None,
     ) -> None:
         self._exec = exec_capability
-        # ``connector`` is retained for forward-compat with PR-6's CDP attach-only
-        # flow where the orchestrator needs to attach to an already-running
-        # browser by port without spawning a new process. Not used by
-        # ``execute()`` today.
+        # ``connector`` is used by the attach-only flow where the orchestrator
+        # connects to an already-running browser by port without spawning a new
+        # process.
         self._connector = connector
         self._locks: dict[str, _ProfileLock] = {}
 
@@ -56,6 +58,16 @@ class BrowserExecOrchestrator(IBrowserExecAggregate):
         failures) is captured and returned as
         ``BrowserExecResponse(ok=False, error=...)`` so callers always see
         the response envelope.
+
+        When ``request.attach_only`` is True and the profile has no page
+        bound yet, the orchestrator first connects CDP to an already-running
+        browser on ``request.cdp_port`` (or the profile's port-registry
+        entry), binds the resulting Page to the capability, and then dispatches
+        the op. The bound Page is context-scoped to the caller's session; the
+        orchestrator does not spawn or terminate a browser process.
+        ``request.headless`` is forwarded by callers that launch via
+        ``BrowserOrchestrator.execute``; this orchestrator itself never
+        launches a process.
         """
         profile = str(request.profile)
 
@@ -63,6 +75,7 @@ class BrowserExecOrchestrator(IBrowserExecAggregate):
 
         try:
             with lock:
+                self._maybe_attach_only(request, profile)
                 payload = self._dispatch(request, profile)
             return BrowserExecResponse(
                 op=request.op,
@@ -121,6 +134,33 @@ class BrowserExecOrchestrator(IBrowserExecAggregate):
             lock = _ProfileLock()
             self._locks.update({profile: lock})
         return lock
+
+    def _maybe_attach_only(self, request: BrowserExecRequest, profile: str) -> None:
+        """Connect CDP and bind a Page when attach_only is set and no page is bound."""
+        if not request.attach_only or self._exec.has_page(profile):
+            return
+        if self._connector is None:
+            raise BraveBrowserError(
+                "attach_only requires a browser connector; none injected into "
+                "BrowserExecOrchestrator"
+            )
+        port: int | None
+        if request.cdp_port is not None:
+            port = int(request.cdp_port)
+        else:
+            port = read_port_entry(profile)
+        if port is None:
+            raise BraveBrowserError(
+                "attach_only requires a resolvable CDP port "
+                "(pass cdp_port or ensure the profile has a port registry entry)"
+            )
+        conn = self._connector.connect_cdp(PortNumber(port))
+        page = asyncio.run(conn.__aenter__())
+        try:
+            self._exec.bind_page(profile, page)
+        except BraveBrowserError:
+            asyncio.run(conn.__aexit__(None, None, None))
+            raise
 
     def _dispatch(self, request: BrowserExecRequest, profile: str) -> object:
         """Dispatch a request to the bound capability and profile handle."""
