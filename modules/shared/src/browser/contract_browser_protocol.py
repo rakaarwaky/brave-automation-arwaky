@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from collections.abc import Mapping
 from contextlib import AbstractAsyncContextManager
 from typing import Any
 
@@ -166,7 +167,7 @@ class IBrowserExecProtocol(ABC):
         self,
         profile: ProfileName | str,
         method: str,
-        params: dict | None = None,
+        params: Mapping[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Send a raw Chrome DevTools Protocol command."""
         ...
