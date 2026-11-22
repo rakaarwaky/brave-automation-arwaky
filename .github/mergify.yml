@@ -40,7 +40,9 @@ pull_request_rules:
 
   - name: auto-merge-queue
     conditions:
-      - check-success-or-neutral=~ci
+      - or:
+          - check-success=~ci
+          - check-neutral=~ci
       - -draft
       - -closed
       - author = rakaarwaky
