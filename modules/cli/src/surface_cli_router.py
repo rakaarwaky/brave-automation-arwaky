@@ -555,13 +555,6 @@ def build_cli_parser(version: str = "0.3.0") -> argparse.ArgumentParser:
         help="Target browser profile name",
     )
     scr_cmd.add_argument(
-        "--output",
-        "-o",
-        dest="output",
-        default="screenshot.png",
-        help="Output file path (default: screenshot.png)",
-    )
-    scr_cmd.add_argument(
         "--full-page",
         dest="full_page",
         action="store_true",
@@ -582,6 +575,12 @@ def build_cli_parser(version: str = "0.3.0") -> argparse.ArgumentParser:
     )
     scr_cmd.add_argument(
         "--cdp-port", type=int, default=None, help="CDP port for attach-only mode"
+    )
+    scr_cmd.add_argument(
+        "--headless",
+        action="store_true",
+        default=False,
+        help="Run browser headless",
     )
 
     return parser
