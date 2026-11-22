@@ -1,0 +1,132 @@
+"""Browser Screenshot Capability (FR-BAA-009).
+
+Implements screenshot capture primitive of IBrowserExecProtocol.
+"""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import Mapping
+from typing import Any
+
+from modules.shared.src.browser.contract_browser_protocol import IBrowserExecProtocol
+from modules.shared.src.common.taxonomy_common_error import BraveBrowserError
+from modules.shared.src.common.taxonomy_common_vo import ProfileName
+
+
+# ─── Block 1: Module Declaration ─────────────────────────────
+class BrowserScreenshotCapability(IBrowserExecProtocol):
+    """Capability capturing screenshots for the profile's current view."""
+
+    def __init__(self) -> None:
+        self._active_pages: dict[str, Any] = {}
+
+    # ─── Block 2: Module Contract ─────────────────────────────
+    def new_tab(
+        self,
+        profile: ProfileName | str,
+        url: str,
+    ) -> dict[str, Any]:
+        """Not supported on screenshot capability."""
+        raise BraveBrowserError("new_tab not supported on BrowserScreenshotCapability")
+
+    def goto_url(
+        self,
+        profile: ProfileName | str,
+        url: str,
+    ) -> dict[str, Any]:
+        """Not supported on screenshot capability."""
+        raise BraveBrowserError("goto_url not supported on BrowserScreenshotCapability")
+
+    def page_info(self, profile: ProfileName | str) -> dict[str, Any]:
+        """Not supported on screenshot capability."""
+        raise BraveBrowserError("page_info not supported on BrowserScreenshotCapability")
+
+    def click_at_xy(
+        self,
+        profile: ProfileName | str,
+        x: int,
+        y: int,
+    ) -> dict[str, Any]:
+        """Not supported on screenshot capability."""
+        raise BraveBrowserError("click_at_xy not supported on BrowserScreenshotCapability")
+
+    def type_text(
+        self,
+        profile: ProfileName | str,
+        text: str,
+    ) -> dict[str, Any]:
+        """Not supported on screenshot capability."""
+        raise BraveBrowserError("type_text not supported on BrowserScreenshotCapability")
+
+    def js(
+        self,
+        profile: ProfileName | str,
+        code: str,
+    ) -> dict[str, Any]:
+        """Not supported on screenshot capability."""
+        raise BraveBrowserError("js not supported on BrowserScreenshotCapability")
+
+    def cdp(
+        self,
+        profile: ProfileName | str,
+        method: str,
+        params: Mapping[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        """Not supported on screenshot capability."""
+        raise BraveBrowserError("cdp not supported on BrowserScreenshotCapability")
+
+    def wait_for_load(self, profile: ProfileName | str) -> dict[str, Any]:
+        """Not supported on screenshot capability."""
+        raise BraveBrowserError("wait_for_load not supported on BrowserScreenshotCapability")
+
+    def list_tabs(self, profile: ProfileName | str) -> dict[str, Any]:
+        """Not supported on screenshot capability."""
+        raise BraveBrowserError("list_tabs not supported on BrowserScreenshotCapability")
+
+    def screenshot(
+        self, profile: ProfileName | str, full_page: bool = True
+    ) -> dict[str, Any]:
+        """Capture a screenshot of the profile's current browser view."""
+        page = self._require_page(profile)
+
+        async def _op() -> dict[str, Any]:
+            data = await page.screenshot(full_page=full_page)
+            return {"bytes": len(data), "full_page": full_page}
+
+        return _run_sync(_op())
+
+    # ─── Block 3: Module Helpers ─────────────────────────────
+    def bind_page(self, profile: ProfileName | str, page: Any) -> None:
+        """Register an active Page handle for a profile's session."""
+        self._active_pages.update({str(profile): page})
+
+    def release_page(self, profile: ProfileName | str) -> None:
+        """Remove the Page handle for a profile's session."""
+        self._active_pages.pop(str(profile), None)
+
+    def _require_page(self, profile: ProfileName | str) -> Any:
+        """Return the Page handle for an active session; raise outside one."""
+        key = str(profile)
+        page = self._active_pages.get(key)
+        if page is None:
+            raise BraveBrowserError(
+                f"No active browser session for profile {key!r}; "
+                "enter BrowserOrchestrator.execute(profile=...) first."
+            )
+        return page
+
+    def __repr__(self) -> str:
+        return "BrowserScreenshotCapability()"
+
+
+def _run_sync(coro: Any) -> Any:
+    """Await an async Playwright operation synchronously."""
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        return asyncio.run(coro)
+    raise BraveBrowserError(
+        "BrowserScreenshotCapability primitives are synchronous and must not be "
+        "called from inside a running event loop."
+    )

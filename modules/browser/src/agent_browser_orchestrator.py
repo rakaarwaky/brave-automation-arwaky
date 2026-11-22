@@ -23,6 +23,10 @@ from modules.shared.src.browser.contract_browser_protocol import (
 )
 from modules.shared.src.common.taxonomy_common_error import BraveBrowserError
 from modules.shared.src.common.taxonomy_common_vo import BrowserKind, ProfileName
+from modules.shared.src.common.utility_profile_port_registry import (
+    clear_port_entry,
+    write_port_entry,
+)
 
 
 # ─── Block 1: Module Declaration ─────────────────────────────
@@ -86,10 +90,14 @@ class BrowserOrchestrator(IBrowserAggregate):
                 profile=profile,
                 headless=headless,
             )
+            if profile is not None:
+                write_port_entry(profile, port)
             conn = self._connector.connect_cdp(port)
             try:
                 page = await conn.__aenter__()
             except (BraveBrowserError, OSError, ConnectionError, RuntimeError) as exc:
+                if profile is not None:
+                    clear_port_entry(profile)
                 self._executor.terminate_process(proc)
                 last_error = exc
                 continue
@@ -97,6 +105,8 @@ class BrowserOrchestrator(IBrowserAggregate):
             try:
                 yield page
             finally:
+                if profile is not None:
+                    clear_port_entry(profile)
                 await conn.__aexit__(None, None, None)
                 self._flush_cookies_blocking(proc)
                 self._executor.terminate_process(proc)
