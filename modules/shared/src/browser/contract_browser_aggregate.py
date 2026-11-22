@@ -6,7 +6,31 @@ from abc import ABC, abstractmethod
 from contextlib import AbstractAsyncContextManager
 from typing import Any
 
-from modules.shared.src.common.taxonomy_common_vo import BrowserKind, ProfileName
+from modules.shared.src.common.taxonomy_common_vo import (
+    BrowserExecRequest,
+    BrowserExecResponse,
+    BrowserKind,
+    ProfileName,
+)
+
+
+class IBrowserExecAggregate(ABC):
+    """Aggregate facade coordinating multi-profile browser execution primitives."""
+
+    @abstractmethod
+    def execute(self, request: BrowserExecRequest) -> BrowserExecResponse:
+        """Execute a single browser_exec primitive on the request's profile."""
+        ...
+
+    @abstractmethod
+    def get_page(self, profile: ProfileName | str) -> Any:
+        """Return a context-scoped Page handle; raises BraveBrowserError outside an active session."""
+        ...
+
+    @abstractmethod
+    def get_page_for_profile(self, profile: ProfileName | str) -> Any:
+        """Cross-feature entry point; returns the Page bound to the caller's active BrowserExecSession."""
+        ...
 
 
 class IBrowserAggregate(ABC):

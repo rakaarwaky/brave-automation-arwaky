@@ -307,3 +307,59 @@ class GoogleResponse:
     ok: bool
     payload: Any
     error: str | None = None
+
+
+# ─── Browser exec feature aggregate VOs ──────────────────────
+BrowserExecOp = Literal[
+    "new_tab", "goto_url", "page_info", "click_at_xy",
+    "type_text", "js", "cdp", "wait_for_load", "list_tabs", "screenshot",
+]
+
+
+@dataclass(frozen=True)
+class PageInfo:
+    """Current page info returned by a browser_exec primitive."""
+
+    url: str
+    title: str
+    width: int
+    height: int
+
+
+@dataclass(frozen=True)
+class TabInfo:
+    """Info about one open tab in the profile's browser."""
+
+    page_id: str
+    url: str
+    title: str
+
+
+@dataclass(frozen=True)
+class BrowserExecRequest:
+    """Request envelope for the browser exec feature aggregate."""
+
+    op: BrowserExecOp
+    profile: ProfileName | str
+    url: str | None = None
+    x: int | None = None
+    y: int | None = None
+    text: str | None = None
+    code: str | None = None
+    method: str | None = None
+    params: dict[str, Any] | None = None
+    full_page: bool = True
+    attach_only: bool = False
+    cdp_port: int | None = None
+    headless: bool = False
+
+
+@dataclass(frozen=True)
+class BrowserExecResponse:
+    """Response envelope for the browser exec feature aggregate."""
+
+    op: BrowserExecOp
+    profile: str
+    ok: bool
+    payload: Any
+    error: str | None = None

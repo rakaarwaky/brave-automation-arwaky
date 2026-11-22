@@ -103,3 +103,85 @@ class IBrowserKindSelectorProtocol(ABC):
     def select_browser_kind(self, browser_type: BrowserKind | str) -> BrowserKind:
         """Validate the requested browser kind against the known Chromium-based set."""
         ...
+
+
+class IBrowserExecProtocol(ABC):
+    """Protocol contract for multi-profile browser execution primitives."""
+
+    @abstractmethod
+    def new_tab(
+        self,
+        profile: ProfileName | str,
+        url: str,
+    ) -> dict[str, Any]:
+        """Open a new tab in the profile's browser and navigate to url."""
+        ...
+
+    @abstractmethod
+    def goto_url(
+        self,
+        profile: ProfileName | str,
+        url: str,
+    ) -> dict[str, Any]:
+        """Navigate the current tab of the profile's browser to url."""
+        ...
+
+    @abstractmethod
+    def page_info(self, profile: ProfileName | str) -> dict[str, Any]:
+        """Return current page info: url, title, width, height, etc."""
+        ...
+
+    @abstractmethod
+    def click_at_xy(
+        self,
+        profile: ProfileName | str,
+        x: int,
+        y: int,
+    ) -> dict[str, Any]:
+        """Click at screen coordinates in the profile's browser."""
+        ...
+
+    @abstractmethod
+    def type_text(
+        self,
+        profile: ProfileName | str,
+        text: str,
+    ) -> dict[str, Any]:
+        """Type text into the focused element of the profile's browser."""
+        ...
+
+    @abstractmethod
+    def js(
+        self,
+        profile: ProfileName | str,
+        code: str,
+    ) -> dict[str, Any]:
+        """Run JavaScript in the profile's current page."""
+        ...
+
+    @abstractmethod
+    def cdp(
+        self,
+        profile: ProfileName | str,
+        method: str,
+        params: dict | None = None,
+    ) -> dict[str, Any]:
+        """Send a raw Chrome DevTools Protocol command."""
+        ...
+
+    @abstractmethod
+    def wait_for_load(self, profile: ProfileName | str) -> dict[str, Any]:
+        """Wait for the profile's current page to finish loading."""
+        ...
+
+    @abstractmethod
+    def list_tabs(self, profile: ProfileName | str) -> dict[str, Any]:
+        """List all open tabs in the profile's browser."""
+        ...
+
+    @abstractmethod
+    def screenshot(
+        self, profile: ProfileName | str, full_page: bool = True
+    ) -> dict[str, Any]:
+        """Capture a screenshot of the profile's current browser view."""
+        ...
