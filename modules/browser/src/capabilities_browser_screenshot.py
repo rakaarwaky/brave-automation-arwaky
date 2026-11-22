@@ -20,6 +20,7 @@ class BrowserScreenshotCapability(IBrowserExecProtocol):
 
     def __init__(self) -> None:
         self._active_pages: dict[str, Any] = {}
+        self._active_connections: dict[str, Any] = {}
 
     # ─── Block 2: Module Contract ─────────────────────────────
     def new_tab(
@@ -121,9 +122,28 @@ class BrowserScreenshotCapability(IBrowserExecProtocol):
         """Register an active Page handle for a profile's session."""
         self._active_pages.update({str(profile): page})
 
+    def bind_connection(self, profile: ProfileName | str, conn: Any) -> None:
+        """Register a CDP connection for a profile's attach-only session.
+
+        The connection is closed by ``release_page`` so attach-only sessions
+        do not leak Playwright/CDP resources.
+        """
+        self._active_connections.update({str(profile): conn})
+
     def release_page(self, profile: ProfileName | str) -> None:
-        """Remove the Page handle for a profile's session."""
-        self._active_pages.pop(str(profile), None)
+        """Remove the Page handle for a profile's session.
+
+        Closes any CDP connection registered via ``bind_connection`` before
+        dropping the page handle.
+        """
+        key = str(profile)
+        conn = self._active_connections.pop(key, None)
+        if conn is not None:
+            try:
+                asyncio.run(conn.__aexit__(None, None, None))
+            except (OSError, RuntimeError):
+                pass
+        self._active_pages.pop(key, None)
 
     def has_page(self, profile: ProfileName | str) -> bool:
         """Return True if a Page handle is bound for the profile's session."""

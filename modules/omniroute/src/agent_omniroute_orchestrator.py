@@ -305,7 +305,13 @@ class OmniRouteOrchestrator(IOmniRouteAggregate):
                 payload=payload,
                 error=ok_result.get("message"),
             )
-        except (OSError, RuntimeError, TimeoutError) as exc:
+        except (
+            OSError,
+            RuntimeError,
+            TimeoutError,
+            ValueError,
+            BraveBrowserError,
+        ) as exc:
             logger.warning(
                 "OAuth run for %s failed with exception.", email, exc_info=True
             )

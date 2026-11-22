@@ -195,8 +195,21 @@ class IBrowserExecProtocol(ABC):
         ...
 
     @abstractmethod
+    def bind_connection(self, profile: ProfileName | str, conn: Any) -> None:
+        """Register a CDP connection for a profile's attach-only session.
+
+        The connection is closed by ``release_page`` so attach-only sessions
+        do not leak Playwright/CDP resources.
+        """
+        ...
+
+    @abstractmethod
     def release_page(self, profile: ProfileName | str) -> None:
-        """Remove the Page handle for a profile's session."""
+        """Remove the Page handle for a profile's session.
+
+        Closes any CDP connection registered via ``bind_connection`` before
+        dropping the page handle.
+        """
         ...
 
     @abstractmethod

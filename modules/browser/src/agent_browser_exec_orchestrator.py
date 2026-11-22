@@ -158,6 +158,7 @@ class BrowserExecOrchestrator(IBrowserExecAggregate):
         page = asyncio.run(conn.__aenter__())
         try:
             self._exec.bind_page(profile, page)
+            self._exec.bind_connection(profile, conn)
         except BraveBrowserError:
             asyncio.run(conn.__aexit__(None, None, None))
             raise
