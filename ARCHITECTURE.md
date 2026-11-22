@@ -137,7 +137,7 @@ Group 2 enforces layer dependency boundaries to maintain architectural integrity
 | Scope | Every scanned source file whose stem maps to one of the 13 layer scopes |
 | Fix | Remove or redirect the import to a layer the scope's Allowed cell permits |
 
-#### Import Matrix (13 Scopes)
+#### Import Matrix (11 Scopes)
 
 | # | Scope | Allowed | Mandatory | Forbidden |
 | - | ----- | ------- | --------- | --------- |

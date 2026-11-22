@@ -60,16 +60,7 @@ Roadmap status and project requirement tracking.
 | Dependencies | — |
 | Updated | 2026-11-16 |
 
-### PR-BAA-007: Shared Foundation and Taxonomy
-
-| Aspect | Detail |
-|---|---|
-| Priority | P2 |
-| State | Done |
-| Dependencies | — |
-| Updated | 2026-11-16 |
-
-### PR-BAA-008: Workspace Provisioning and Setup
+### PR-BAA-007: Workspace Provisioning and Setup
 
 | Aspect | Detail |
 |---|---|

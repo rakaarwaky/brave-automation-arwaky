@@ -162,7 +162,7 @@ Discover, register, backup, reconcile, and sync Brave profiles in Chromium Local
 2. `baa profile ensure` registers missing profiles into Local State.
 3. `baa profile sync` connects profiles into sync chains.
 
-### PR-BAA-007: Shared Foundation and Taxonomy
+### PR-BAA-007: Workspace Provisioning and Setup
 
 #### User Stories
 
@@ -180,19 +180,7 @@ Maintain shared value objects, error hierarchies, contract ABCs, and cross-cutti
 2. Boundary crossings enforce taxonomy types instead of raw primitives.
 3. Shared utilities provide consistent path, logging, and cryptographic primitives.
 
-### PR-BAA-008: Workspace Provisioning and Setup
-
-#### User Stories
-
-| As a | I want | So that | Priority |
-|------|--------|---------|----------|
-| New User | Initialize workspace with standard XDG layout and templates | The project is ready for profile configuration and automation | P2 |
-
-#### Proposed Solution
-
 Provision XDG directories, configure local symlinks, produce template `profile.csv`, and set up gitignore rules via `baa init`.
-
-#### Main User Flow
 
 1. User runs `baa init`.
 2. Workspace provisioner creates XDG directories and `.baa/` symlinks.
