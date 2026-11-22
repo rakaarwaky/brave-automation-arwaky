@@ -198,6 +198,46 @@ Provision XDG directories, configure local symlinks, produce template `profile.c
 2. Workspace provisioner creates XDG directories and `.baa/` symlinks.
 3. Template `profile.csv` and default configs are established.
 
+### PR-BAA-009: Multi-Profile Browser Execution (browser_exec + browser_screenshot)
+<!-- Tier P2: multi-profile browser execution primitives. -->
+
+> **Not yet implemented — proposed.** The commands below (`baa browser exec`, `baa browser screenshot`) do not exist in the current CLI; they are planned work for this feature. State is `proposed` (ROADMAP.md). This entry describes the intended design and behavior; none of it is available in a released build today.
+
+#### User Stories
+
+| As a | I want | So that | Priority |
+|------|--------|---------|----------|
+| Automation Engineer | Run a checkout flow, scrape a page, or fill a form against a named Brave profile from a single command | A multi-profile workflow completes in one command instead of manual per-profile clicks (e.g. run `goto_url` + `type_text` across 3 profiles in seconds, rather than minutes of GUI work) | P2 |
+
+#### Proposed Solution
+
+Add `browser_exec` (primitives: `new_tab`, `goto_url`, `page_info`, `click_at_xy`, `type_text`, `js`, `cdp`, `wait_for_load`, `list_tabs`) and `browser_screenshot`, each taking an explicit `profile` argument. Reuse the existing launch+CDP machinery (`BrowserOrchestrator`, `BrowserCdpConnector`, `BrowserProcessExecutor`, `BrowserPortSelector`, `BrowserBinaryResolver`) via Playwright `connect_over_cdp`, and implement under AES layering with `IBrowserExecProtocol` + `IBrowserExecAggregate` contracts and a `BrowserExecOrchestrator` agent wired into `ApplicationContainer`.
+
+#### Main User Flow
+
+1. User invokes `baa browser exec --profile <NAME> <op> [...]` or `baa browser screenshot --profile <NAME>`.
+2. The executor validates the named profile, attaches to a Brave instance for it via CDP, and yields the target page.
+3. The requested primitive runs against that profile's page; on teardown cookies are flushed and the browser process for the profile terminates.
+
+**Example — run and capture:**
+
+```text
+$ baa browser exec --profile work-gmail goto_url https://example.com
+page: https://example.com (Example Domain)
+
+$ baa browser exec --profile work-gmail list_tabs
+- [0] https://example.com
+
+$ baa browser screenshot --profile work-gmail
+wrote screenshot: $XDG_STATE_HOME/baa/screenshots/work-gmail-<timestamp>.png
+```
+
+**Common failures and recovery:**
+
+- Profile does not exist: run `baa profile list` to confirm the name and `baa profile ensure <NAME>` to register it.
+- Brave already running with that profile: close the Brave window for the profile first (a running instance owns the CDP port).
+- CDP attach or primitive timeout: re-run with `BAA_LOG_LEVEL=DEBUG` for details.
+
 ## Reference
 
 | Artifact | Purpose | Link |

@@ -33,6 +33,7 @@ class ApplicationContainer:
             workspace_aggregate=self.workspace.get_aggregate(),
             google_aggregate=self.google.get_aggregate(),
             omni_aggregate=self.omni.get_aggregate(),
+            browser_exec_aggregate=self.browser.get_browser_exec(),
         )
 
 

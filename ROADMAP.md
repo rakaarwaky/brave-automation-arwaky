@@ -78,6 +78,15 @@ Roadmap status and project requirement tracking.
 | Dependencies | — |
 | Updated | 2026-11-16 |
 
+### PR-BAA-009: Multi-Profile Browser Execution (browser_exec + browser_screenshot)
+
+| Aspect | Detail |
+|---|---|
+| Priority | P2 |
+| State | proposed |
+| Dependencies | PR-BAA-001, PR-BAA-002 |
+| Updated | 2026-11-22 |
+
 ## Reference
 
 | Artifact | Purpose | Link |

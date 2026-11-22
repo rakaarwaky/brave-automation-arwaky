@@ -272,6 +272,8 @@ class OmniRouteRequest:
     skip_existing: bool = False
     challenge_wait_seconds: int = 900
     delay_between: float = 2.0
+    attach_only: bool = False
+    cdp_port: PortNumber | None = None
 
 
 @dataclass(frozen=True)
@@ -286,6 +288,8 @@ class OmniRouteResponse:
 
 # ─── Google feature aggregate VOs ──────────────────────────
 GoogleRequestOp = Literal["login", "logout", "list_sessions", "clear_session"]
+
+
 @dataclass(frozen=True)
 class GoogleRequest:
     """Request envelope for the Google feature aggregate."""
@@ -297,6 +301,8 @@ class GoogleRequest:
     headless: bool = False
     delay_between: float = 2.0
     persist_session: bool = True
+    attach_only: bool = False
+    cdp_port: PortNumber | None = None
 
 
 @dataclass(frozen=True)
@@ -304,6 +310,70 @@ class GoogleResponse:
     """Response envelope for the Google feature aggregate."""
 
     op: GoogleRequestOp
+    ok: bool
+    payload: Any
+    error: str | None = None
+
+
+# ─── Browser exec feature aggregate VOs ──────────────────────
+BrowserExecOp = Literal[
+    "new_tab",
+    "goto_url",
+    "page_info",
+    "click_at_xy",
+    "type_text",
+    "js",
+    "cdp",
+    "wait_for_load",
+    "list_tabs",
+    "screenshot",
+]
+
+
+@dataclass(frozen=True)
+class PageInfo:
+    """Current page info returned by a browser_exec primitive."""
+
+    url: str
+    title: str
+    width: int
+    height: int
+
+
+@dataclass(frozen=True)
+class TabInfo:
+    """Info about one open tab in the profile's browser."""
+
+    page_id: str
+    url: str
+    title: str
+
+
+@dataclass(frozen=True)
+class BrowserExecRequest:
+    """Request envelope for the browser exec feature aggregate."""
+
+    op: BrowserExecOp
+    profile: ProfileName | str
+    url: str | None = None
+    x: int | None = None
+    y: int | None = None
+    text: str | None = None
+    code: str | None = None
+    method: str | None = None
+    params: Mapping[str, Any] | None = None
+    full_page: bool = True
+    attach_only: bool = False
+    cdp_port: PortNumber | None = None
+    headless: bool = False
+
+
+@dataclass(frozen=True)
+class BrowserExecResponse:
+    """Response envelope for the browser exec feature aggregate."""
+
+    op: BrowserExecOp
+    profile: ProfileName | str
     ok: bool
     payload: Any
     error: str | None = None

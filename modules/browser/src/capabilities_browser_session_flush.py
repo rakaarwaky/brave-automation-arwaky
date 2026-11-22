@@ -16,7 +16,7 @@ from modules.shared.src.common.taxonomy_common_error import BraveAutomationError
 from modules.shared.src.common.utility_common_logger import logger
 
 
-# ─── Block 1: Module Declaration ─────────────────────────────
+# ─── Block 1: Module Declaration ─────────────────────────
 class BrowserSessionFlusher(IBrowserSessionFlushProtocol):
     """Capability implementing bounded CDP session cookie flushing."""
 
@@ -27,7 +27,7 @@ class BrowserSessionFlusher(IBrowserSessionFlushProtocol):
             wait_seconds if wait_seconds is not None else self._FLUSH_WAIT_SECONDS
         )
 
-    # ─── Block 2: Module Contract ─────────────────────────────
+    # ─── Block 2: Module Contract ─────────────────────────
     def flush_cookies(self, proc: Any) -> None:
         """Hold teardown for the bounded flush window so Chromium flushes cookies."""
         try:
@@ -38,11 +38,13 @@ class BrowserSessionFlusher(IBrowserSessionFlushProtocol):
                     continue
                 break
             if self._process_alive(proc):
-                logger.warning("Cookie flush window exhausted; browser process still alive")
+                logger.warning(
+                    "Cookie flush window exhausted; browser process still alive"
+                )
         except (BraveAutomationError, OSError) as exc:
             logger.warning("Cookie flush aborted: %s", exc)
 
-    # ─── Block 3: Module Helpers ─────────────────────────────
+    # ─── Block 3: Module Helpers ─────────────────────────
     def __repr__(self) -> str:
         return f"BrowserSessionFlusher(wait={self._wait_seconds}s)"
 

@@ -1,21 +1,31 @@
 """Browser Feature DI Container.
 
-Wires browser capabilities (Resolver, Selector, Executor, Connector)
-to BrowserOrchestrator and provides driver access.
+Wires browser capabilities (Resolver, Selector, Executor, Connector, Exec)
+to BrowserOrchestrator and BrowserExecOrchestrator and provides driver access.
 """
 
 from __future__ import annotations
 
 from typing import Any
 
+from modules.browser.src.agent_browser_exec_orchestrator import (
+    BrowserExecOrchestrator,
+)
 from modules.browser.src.agent_browser_orchestrator import BrowserOrchestrator
 from modules.browser.src.capabilities_browser_connector import BrowserCdpConnector
+from modules.browser.src.capabilities_browser_exec import BrowserExecCapability
 from modules.browser.src.capabilities_browser_executor import BrowserProcessExecutor
 from modules.browser.src.capabilities_browser_kind_selector import BrowserKindSelector
 from modules.browser.src.capabilities_browser_resolver import BrowserBinaryResolver
+from modules.browser.src.capabilities_browser_screenshot import (
+    BrowserScreenshotCapability,
+)
 from modules.browser.src.capabilities_browser_selector import BrowserPortSelector
 from modules.browser.src.capabilities_browser_session_flush import BrowserSessionFlusher
-from modules.shared.src.browser.contract_browser_aggregate import IBrowserAggregate
+from modules.shared.src.browser.contract_browser_aggregate import (
+    IBrowserAggregate,
+    IBrowserExecAggregate,
+)
 from modules.shared.src.browser.contract_browser_protocol import (
     IBrowserConnectorProtocol,
     IBrowserDriverProtocol,
@@ -63,7 +73,7 @@ class BraveProcessManager(IBrowserDriverProtocol):
 
 
 class BrowserContainer:
-    """DI container wiring browser capabilities to orchestrator."""
+    """DI container wiring browser capabilities to orchestrators."""
 
     def __init__(self, port: int = 0) -> None:
         self.resolver: IBrowserResolverProtocol = BrowserBinaryResolver()
@@ -72,6 +82,14 @@ class BrowserContainer:
         self.connector: IBrowserConnectorProtocol = BrowserCdpConnector()
         self.session_flusher: IBrowserSessionFlushProtocol = BrowserSessionFlusher()
         self.kind_selector: IBrowserKindSelectorProtocol = BrowserKindSelector()
+        self.exec_capability: BrowserExecCapability = BrowserExecCapability()
+        self.screenshot_capability: BrowserScreenshotCapability = (
+            BrowserScreenshotCapability()
+        )
+        self.exec_orchestrator: IBrowserExecAggregate = BrowserExecOrchestrator(
+            exec_capability=self.exec_capability,
+            connector=self.connector,
+        )
         self.orchestrator: IBrowserAggregate = BrowserOrchestrator(
             resolver=self.resolver,
             selector=self.selector,
@@ -85,6 +103,18 @@ class BrowserContainer:
     def get_orchestrator(self) -> IBrowserAggregate:
         """Return initialized browser domain aggregate."""
         return self.orchestrator
+
+    def get_browser_exec(self) -> IBrowserExecAggregate:
+        """Return initialized browser execution domain aggregate."""
+        return self.exec_orchestrator
+
+    def get_exec_capability(self) -> BrowserExecCapability:
+        """Return browser execution capability."""
+        return self.exec_capability
+
+    def get_screenshot_capability(self) -> BrowserScreenshotCapability:
+        """Return browser screenshot capability."""
+        return self.screenshot_capability
 
     def get_driver(self) -> IBrowserDriverProtocol:
         """Return backward-compatible browser driver."""
