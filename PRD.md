@@ -49,7 +49,7 @@
 
 ## Project Requirements
 
-### PR-BAA-001: Browser Infrastructure
+### PR-BAA-001: Browser Module
 <!-- Tier P0: entry -001 is always P0. -->
 
 #### User Stories
@@ -162,7 +162,7 @@ Discover, register, backup, reconcile, and sync Brave profiles in Chromium Local
 2. `baa profile ensure` registers missing profiles into Local State.
 3. `baa profile sync` connects profiles into sync chains.
 
-### PR-BAA-007: Workspace Provisioning and Setup
+### PR-BAA-007: Workspace Module
 
 #### User Stories
 

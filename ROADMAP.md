@@ -6,7 +6,7 @@ Roadmap status and project requirement tracking.
 
 ## Roadmap Status
 
-### PR-BAA-001: Browser Infrastructure
+### PR-BAA-001: Browser Module
 
 | Aspect | Detail |
 |---|---|
@@ -60,7 +60,7 @@ Roadmap status and project requirement tracking.
 | Dependencies | — |
 | Updated | 2026-11-16 |
 
-### PR-BAA-007: Workspace Provisioning and Setup
+### PR-BAA-007: Workspace Module
 
 | Aspect | Detail |
 |---|---|
