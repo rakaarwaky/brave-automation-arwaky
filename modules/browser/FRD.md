@@ -260,6 +260,42 @@ connections through Playwright.
 | Success Rate | 99.9% |
 | p95 Latency | < 2s |
 
+### FR-BROWSER-008: Multi-Profile Browser Execution
+
+**Description:** The orchestrator exposes multi-profile browser execution primitives (tab, navigation, pointer, keyboard, JS, CDP, screenshot, wait, and attach/release) so a caller can drive several isolated Brave sessions through one stable interface.
+
+#### Business Logic
+- Every execution primitive is scoped to a profile so two profiles' tabs and CDP connections stay isolated.
+- Raw CDP commands are sent through the session's connection, and the connection is released when the profile's attach-only session ends.
+- Tab and page handles are bound and released through the same primitives so sessions do not leak Playwright/CDP resources.
+
+#### Edge Cases
+- When the profile's session has no bound page, the orchestrator raises the documented error.
+- When a raw CDP method is unknown, the orchestrator propagates the CDP error to the caller.
+- When a screenshot or wait targets an unloaded page, the orchestrator raises the documented timeout error.
+
+#### Technical Specification
+| Aspect | Detail |
+|--------|--------|
+| **Input** | profile: ProfileName \| str, method: str, params: Mapping \| None |
+| **Output** | dict[str, Any] |
+| **Protocol** | IBrowserExecProtocol.new_tab |
+| **Method** | new_tab(profile: ProfileName \| str, url: str) -> dict[str, Any] |
+| **Event** | Multi-profile browser execution primitive dispatched |
+| **Error** | BraveBrowserError when the profile session is unavailable or the CDP command fails |
+
+#### Test
+| Context | When Action | Then Observable Result |
+|---------|-------------|------------------------|
+| The profile's session is active | The caller invokes a primitive | The primitive's documented result is returned |
+| The profile's session is unavailable | The caller invokes a primitive | The documented error type is raised |
+
+#### Metric
+| Target Metric | Value |
+|---------------|-------|
+| Success Rate | 99.9% |
+| p95 Latency | < 2s |
+
 ## Public Interface
 
 | Aspect | Detail |

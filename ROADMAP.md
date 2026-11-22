@@ -6,7 +6,7 @@ Roadmap status and project requirement tracking.
 
 ## Roadmap Status
 
-### PR-BAA-001: Browser Infrastructure
+### PR-BAA-001: Browser Module
 
 | Aspect | Detail |
 |---|---|
@@ -60,7 +60,7 @@ Roadmap status and project requirement tracking.
 | Dependencies | — |
 | Updated | 2026-11-16 |
 
-### PR-BAA-007: Shared Foundation and Taxonomy
+### PR-BAA-007: Workspace Module
 
 | Aspect | Detail |
 |---|---|
@@ -68,24 +68,6 @@ Roadmap status and project requirement tracking.
 | State | Done |
 | Dependencies | — |
 | Updated | 2026-11-16 |
-
-### PR-BAA-008: Workspace Provisioning and Setup
-
-| Aspect | Detail |
-|---|---|
-| Priority | P2 |
-| State | Done |
-| Dependencies | — |
-| Updated | 2026-11-16 |
-
-### PR-BAA-009: Multi-Profile Browser Execution (browser_exec + browser_screenshot)
-
-| Aspect | Detail |
-|---|---|
-| Priority | P2 |
-| State | proposed |
-| Dependencies | PR-BAA-001, PR-BAA-002 |
-| Updated | 2026-11-22 |
 
 ## Reference
 

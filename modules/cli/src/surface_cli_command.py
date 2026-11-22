@@ -43,6 +43,8 @@ from modules.shared.src.common.utility_profile_discovery import (
     discover_profiles,
     get_existing_brave_profiles,
 )
+
+_active_surface: CliCommandSurface | None = None
 from modules.shared.src.google.contract_google_aggregate import IGoogleAggregate
 from modules.shared.src.omniroute.contract_omniroute_aggregate import (
     IOmniRouteAggregate,

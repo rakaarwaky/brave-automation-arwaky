@@ -1,0 +1,61 @@
+defaults:
+  queue_rule:
+    update_method: merge
+    merge_method: squash
+    checks_timeout: 15m
+    merge_conditions:
+      - check-success = lint
+      - check-success = test
+
+merge_queue:
+  max_parallel_checks: 1
+  status_comments: outcomes
+  queue_controls_comment: true
+
+merge_protections_settings:
+  auto_merge_conditions:
+    - base = main
+    - -draft
+    - -conflict
+    - author = rakaarwaky
+  post_comment: true
+  reporting_method: check-runs
+
+queue_rules:
+  - name: default
+    queue_conditions:
+      - base = main
+      - author = rakaarwaky
+
+pull_request_rules:
+  - name: warn-on-conflicts
+    conditions:
+      - conflict
+      - -merged
+      - -closed
+    actions:
+      label:
+        add:
+          - conflict
+
+  - name: auto-merge-queue
+    conditions:
+      - check-success-or-neutral=~ci
+      - -draft
+      - -closed
+      - author = rakaarwaky
+    actions:
+      queue:
+        name: default
+
+  - name: merged-notification
+    conditions:
+      - merged
+      - base = main
+    actions:
+      comment:
+        message: Merged via the merge queue. Thanks for the contribution!
+
+scopes:
+  source:
+    files: {}

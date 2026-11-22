@@ -76,6 +76,16 @@ Done: `pytest tests/contract_browser.py -q` → 247 passed, 1 unrelated pre-exis
 | Risk | None |
 | Updated | 2026-11-04 |
 
+### FR-BROWSER-008: Multi-Profile Browser Execution
+
+| Aspect | Detail |
+|--------|--------|
+| State | New |
+| Done | — |
+| In Progress | None |
+| Risk | None |
+| Updated | 2026-11-22 |
+
 ## Reference
 
 | Artifact | Purpose | Link |
