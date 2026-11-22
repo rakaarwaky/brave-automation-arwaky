@@ -11,6 +11,7 @@ Page API through the module-level event-loop helper `_run()`.
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 from collections.abc import Mapping
 from typing import Any
 
@@ -23,27 +24,37 @@ from modules.shared.src.common.taxonomy_common_vo import (
 )
 
 
-# ─── Block 1: Module Declaration ─────────────────────────────
+# ─── Block 1: Module Declaration ─────────────────────────
 class BrowserExecCapability(IBrowserExecProtocol):
     """Capability implementing multi-profile browser execution primitives."""
 
     def __init__(self) -> None:
         self._active_pages: dict[str, Any] = {}
 
-    # ─── Block 2: Module Contract ─────────────────────────────
+    # ─── Block 2: Module Contract ─────────────────────────
     def new_tab(
         self,
         profile: ProfileName | str,
         url: str,
     ) -> dict[str, Any]:
-        """Open a new tab in the profile's browser and navigate to url."""
+        """Open a new tab in the profile's browser and navigate to url.
+
+        The newly opened tab is registered as the profile's active page, so
+        subsequent primitives (goto_url, page_info, etc.) operate on it.
+        The ``title`` field is read from the freshly loaded tab.
+        """
         page = self._require_page(profile)
         context = page.context
 
         async def _op() -> dict[str, Any]:
             tab = await context.new_page()
             await tab.goto(url, wait_until="domcontentloaded")
-            return {"page_id": str(id(tab)), "url": url, "title": ""}
+            self._active_pages[str(profile)] = tab
+            return {
+                "page_id": str(id(tab)),
+                "url": url,
+                "title": await tab.title(),
+            }
 
         return _run(_op())
 
@@ -62,17 +73,23 @@ class BrowserExecCapability(IBrowserExecProtocol):
         return _run(_op())
 
     def page_info(self, profile: ProfileName | str) -> dict[str, Any]:
-        """Return current page info: url, title, width, height, etc."""
+        """Return current page info: url, title, width, height, etc.
+
+        ``viewport_size`` is ``None`` for headless pages launched with
+        ``no_viewport=True``; in that case ``width`` and ``height`` are
+        reported as 0.
+        """
         page = self._require_page(profile)
 
         async def _op() -> dict[str, Any]:
+            viewport = page.viewport_size or {}
             info = PageInfo(
                 url=page.url,
                 title=await page.title(),
-                width=page.viewport_size["width"],
-                height=page.viewport_size["height"],
+                width=viewport.get("width", 0),
+                height=viewport.get("height", 0),
             )
-            return info.__dict__.copy()
+            return dataclasses.asdict(info)
 
         return _run(_op())
 
@@ -125,11 +142,19 @@ class BrowserExecCapability(IBrowserExecProtocol):
         method: str,
         params: Mapping[str, Any] | None = None,
     ) -> dict[str, Any]:
-        """Send a raw Chrome DevTools Protocol command."""
+        """Send a raw Chrome DevTools Protocol command.
+
+        Raises ``BraveBrowserError`` if the page has no associated browser
+        context (e.g. a non-browser page) or if the CDP round-trip fails.
+        """
         page = self._require_page(profile)
         browser = page.context.browser
 
         async def _op() -> dict[str, Any]:
+            if browser is None:
+                raise BraveBrowserError(
+                    "Page has no associated browser context for CDP"
+                )
             session = await browser.new_browser_cdp_session(page)
             try:
                 result = await session.send(
@@ -158,7 +183,9 @@ class BrowserExecCapability(IBrowserExecProtocol):
 
         async def _op() -> dict[str, Any]:
             tabs = [
-                TabInfo(page_id=str(id(p)), url=p.url, title=await p.title()).__dict__
+                dataclasses.asdict(
+                    TabInfo(page_id=str(id(p)), url=p.url, title=await p.title())
+                )
                 for p in context.pages
             ]
             return {"tabs": tabs}
@@ -168,16 +195,24 @@ class BrowserExecCapability(IBrowserExecProtocol):
     def screenshot(
         self, profile: ProfileName | str, full_page: bool = True
     ) -> dict[str, Any]:
-        """Capture a screenshot of the profile's current browser view."""
+        """Capture a screenshot of the profile's current browser view.
+
+        Returns ``{"data": <raw png bytes>, "bytes": N, "full_page": bool}``
+        so callers can persist or transmit the image.
+        """
         page = self._require_page(profile)
 
         async def _op() -> dict[str, Any]:
             data = await page.screenshot(full_page=full_page)
-            return {"bytes": len(data), "full_page": full_page}
+            return {
+                "data": data,
+                "bytes": len(data),
+                "full_page": full_page,
+            }
 
         return _run(_op())
 
-    # ─── Block 3: Module Helpers ─────────────────────────────
+    # ─── Block 3: Module Helpers ─────────────────────────
     def bind_page(self, profile: ProfileName | str, page: Any) -> None:
         """Register an active Page handle for a profile's session."""
         self._active_pages.update({str(profile): page})
@@ -185,6 +220,10 @@ class BrowserExecCapability(IBrowserExecProtocol):
     def release_page(self, profile: ProfileName | str) -> None:
         """Remove the Page handle for a profile's session."""
         self._active_pages.pop(str(profile), None)
+
+    def has_page(self, profile: ProfileName | str) -> bool:
+        """Return True if a Page handle is bound for the profile's session."""
+        return str(profile) in self._active_pages
 
     def __repr__(self) -> str:
         return "BrowserExecCapability()"
@@ -196,17 +235,29 @@ class BrowserExecCapability(IBrowserExecProtocol):
         if page is None:
             raise BraveBrowserError(
                 f"No active browser session for profile {key!r}; "
-                "enter BrowserOrchestrator.execute(profile=...) first."
+                "call bind_page(profile, page) before invoking "
+                "browser_exec primitives."
             )
         return page
 
 
 def _run(coro: Any) -> Any:
-    """Await an async Playwright operation synchronously."""
+    """Await an async Playwright operation synchronously.
+
+    Raises ``BraveBrowserError`` if called from inside a running event loop,
+    or wraps any non-``BraveBrowserError`` exception raised by the awaited
+    operation (e.g. ``playwright.Error``, ``TimeoutError``, ``OSError``) so
+    callers only see ``BraveBrowserError``.
+    """
     try:
         asyncio.get_running_loop()
     except RuntimeError:
-        return asyncio.run(coro)
+        try:
+            return asyncio.run(coro)
+        except BraveBrowserError:
+            raise
+        except Exception as exc:
+            raise BraveBrowserError(str(exc)) from exc
     raise BraveBrowserError(
         "BrowserExecCapability primitives are synchronous and must not be "
         "called from inside a running event loop; use the async orchestrator "

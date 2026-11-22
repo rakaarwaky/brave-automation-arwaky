@@ -188,3 +188,18 @@ class IBrowserExecProtocol(ABC):
     ) -> dict[str, Any]:
         """Capture a screenshot of the profile's current browser view."""
         ...
+
+    @abstractmethod
+    def bind_page(self, profile: ProfileName | str, page: Any) -> None:
+        """Register an active Page handle for a profile's session."""
+        ...
+
+    @abstractmethod
+    def release_page(self, profile: ProfileName | str) -> None:
+        """Remove the Page handle for a profile's session."""
+        ...
+
+    @abstractmethod
+    def has_page(self, profile: ProfileName | str) -> bool:
+        """Return True if a Page handle is bound for the profile's session."""
+        ...

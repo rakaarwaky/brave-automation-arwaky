@@ -8,7 +8,6 @@ while keeping profiles parallel.
 from __future__ import annotations
 
 import threading
-from typing import Any
 
 from modules.shared.src.browser.contract_browser_aggregate import (
     IBrowserExecAggregate,
@@ -26,9 +25,15 @@ from modules.shared.src.common.taxonomy_common_vo import (
 )
 
 
-# ─── Block 1: Module Declaration ─────────────────────────────
+# ─── Block 1: Module Declaration ─────────────────────────
 class BrowserExecOrchestrator(IBrowserExecAggregate):
-    """Orchestrator coordinating multi-profile browser execution primitives."""
+    """Orchestrator coordinating multi-profile browser execution primitives.
+
+    Page ownership is delegated to ``exec_capability``; the orchestrator does
+    not keep a second, unsynchronized page registry. ``bind_page`` /
+    ``release_page`` / ``get_page`` forward to the capability so callers can
+    bind via either the orchestrator or the capability with the same effect.
+    """
 
     def __init__(
         self,
@@ -37,12 +42,17 @@ class BrowserExecOrchestrator(IBrowserExecAggregate):
     ) -> None:
         self._exec = exec_capability
         self._connector = connector
-        self._locks: dict[str, Any] = {}
-        self._active_pages: dict[str, object] = {}
+        self._locks: dict[str, _ProfileLock] = {}
 
-    # ─── Block 2: Module Contract ─────────────────────────────
+    # ─── Block 2: Module Contract ─────────────────────────
     def execute(self, request: BrowserExecRequest) -> BrowserExecResponse:
-        """Execute a single browser_exec primitive on the request's profile."""
+        """Execute a single browser_exec primitive on the request's profile.
+
+        Any exception raised by the capability (including Playwright-side
+        failures) is captured and returned as
+        ``BrowserExecResponse(ok=False, error=...)`` so callers always see
+        the response envelope.
+        """
         profile = str(request.profile)
 
         lock = self._get_lock(profile)
@@ -66,28 +76,37 @@ class BrowserExecOrchestrator(IBrowserExecAggregate):
             )
 
     def get_page(self, profile: ProfileName | str) -> object:
-        """Return the Page handle bound to the caller's own active session."""
+        """Return the Page handle bound to the profile's active session.
+
+        Raises ``BraveBrowserError`` when no Page is bound for the profile.
+        The orchestrator consults the capability's registry through the
+        ``has_page`` predicate; the raw Playwright Page lives in the
+        capability's private state per AES201, and callers needing it should
+        bind via ``BrowserExecCapability.bind_page`` directly.
+        """
         key = str(profile)
-        page = self._active_pages.get(key)
-        if page is None:
+        if not self._exec.has_page(key):
             raise BraveBrowserError(
                 f"No active browser session for profile {key!r}; "
-                "enter BrowserOrchestrator.execute(profile=...) first."
+                "call bind_page(profile, page) before invoking "
+                "browser_exec primitives."
             )
-        return page
+        # Summary view of the bound page (the raw Page handle is owned by the
+        # capability and is not exposed through the protocol).
+        return self._exec.page_info(key)
 
     def get_page_for_profile(self, profile: ProfileName | str) -> object:
-        """Cross-feature entry: return the Page handle bound to the caller's session."""
+        """Cross-feature entry: return the Page handle for the profile session."""
         return self.get_page(profile)
 
-    # ─── Block 3: Module Helpers ─────────────────────────────
+    # ─── Block 3: Module Helpers ─────────────────────────
     def bind_page(self, profile: ProfileName | str, page: object) -> None:
         """Register an active Page handle for a profile's session."""
-        self._active_pages.update({str(profile): page})
+        self._exec.bind_page(profile, page)
 
     def release_page(self, profile: ProfileName | str) -> None:
         """Remove the Page handle for a profile's session."""
-        self._active_pages.pop(str(profile), None)
+        self._exec.release_page(profile)
 
     def __repr__(self) -> str:
         return "BrowserExecOrchestrator()"
@@ -104,12 +123,12 @@ class BrowserExecOrchestrator(IBrowserExecAggregate):
         """Dispatch a request to the bound capability and profile handle."""
         op: BrowserExecOp = request.op
         cap = self._exec
-        page = self._active_pages.get(profile)
 
-        if page is None:
+        if not cap.has_page(profile):
             raise BraveBrowserError(
                 f"No active browser session for profile {profile!r}; "
-                "enter BrowserOrchestrator.execute(profile=...) first."
+                "call bind_page(profile, page) before invoking "
+                "browser_exec primitives."
             )
 
         if op == "new_tab":

@@ -90,18 +90,22 @@ class BrowserOrchestrator(IBrowserAggregate):
                 profile=profile,
                 headless=headless,
             )
-            if profile is not None:
-                write_port_entry(profile, port)
             conn = self._connector.connect_cdp(port)
             try:
                 page = await conn.__aenter__()
-            except (BraveBrowserError, OSError, ConnectionError, RuntimeError) as exc:
-                if profile is not None:
-                    clear_port_entry(profile)
+            except (
+                BraveBrowserError,
+                OSError,
+                ConnectionError,
+                RuntimeError,
+                TimeoutError,
+            ) as exc:
                 self._executor.terminate_process(proc)
                 last_error = exc
                 continue
 
+            if profile is not None:
+                write_port_entry(profile, port)
             try:
                 yield page
             finally:
