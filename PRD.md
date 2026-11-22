@@ -198,6 +198,25 @@ Provision XDG directories, configure local symlinks, produce template `profile.c
 2. Workspace provisioner creates XDG directories and `.baa/` symlinks.
 3. Template `profile.csv` and default configs are established.
 
+### PR-BAA-009: Multi-Profile Browser Execution (browser_exec + browser_screenshot)
+<!-- Tier P2: multi-profile browser execution primitives. -->
+
+#### User Stories
+
+| As a | I want | So that | Priority |
+|------|--------|---------|----------|
+| Automation Engineer | Execute arbitrary browser primitives against a named Brave profile | Isolated profiles can be driven for scraping, testing, or agent flows without per-feature browser code | P2 |
+
+#### Proposed Solution
+
+Add `browser_exec` (primitives: `new_tab`, `goto_url`, `page_info`, `click_at_xy`, `type_text`, `js`, `cdp`, `wait_for_load`, `list_tabs`) and `browser_screenshot`, each taking an explicit `profile` argument. Reuse the existing launch+CDP machinery (`BrowserOrchestrator`, `BrowserCdpConnector`, `BrowserProcessExecutor`, `BrowserPortSelector`, `BrowserBinaryResolver`) via Playwright `connect_over_cdp`, and implement under AES layering with `IBrowserExecProtocol` + `IBrowserExecAggregate` contracts and a `BrowserExecOrchestrator` agent wired into `ApplicationContainer`.
+
+#### Main User Flow
+
+1. User invokes `baa browser exec --profile <NAME> <op> [...]` or `baa browser screenshot --profile <NAME>`.
+2. `BrowserExecOrchestrator` validates the profile, enters `BrowserOrchestrator.execute(profile=...)`, attaches via CDP, and yields a `Page`.
+3. The requested primitive runs against the profile's page; on teardown cookies are flushed and the browser process terminates.
+
 ## Reference
 
 | Artifact | Purpose | Link |
