@@ -184,7 +184,7 @@ class AgyOmnirouteAutomation(IOmniRouteAgyProtocol):
 
     def existing_agy_emails(self, storage_db: StorageDbPath | None = None) -> set[str]:
         """Return set of emails already connected to agy in the local OmniRoute DB."""
-        db_path = str(storage_db.value) if storage_db is not None else "/home/raka/.omniroute/storage.sqlite"
+        db_path = str(storage_db.value) if storage_db is not None else "$HOME/.omniroute/storage.sqlite"
         try:
             conn = sqlite3.connect(db_path)
             cur = conn.execute(

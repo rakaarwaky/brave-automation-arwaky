@@ -221,7 +221,7 @@ class KilocodeOmnirouteAutomation(IKilocodeOmnirouteProtocol):
     def inject_session_cookies(self, ctx: Any, profile: ProfileName) -> ProfileCount:
         """Inject saved session cookies into the browser context if present."""
         prof_str = str(profile)
-        cookie_path = Path(f"/home/raka/.local/share/baa/session/{prof_str}_cookies.json")
+        cookie_path = Path(f"$HOME/.local/share/baa/session/{prof_str}_cookies.json")
         if not cookie_path.is_file():
             logger.warning("No session cookies file for profile %s", profile)
             return ProfileCount(0)
@@ -345,7 +345,7 @@ class KilocodeOmnirouteAutomation(IKilocodeOmnirouteProtocol):
 
     def existing_kilocode_emails(self, storage_db: StorageDbPath | str | None = None) -> set[str]:
         """Return set of emails already connected to kilocode in the local OmniRoute DB."""
-        db_path = str(storage_db) if storage_db else "/home/raka/.omniroute/storage.sqlite"
+        db_path = str(storage_db) if storage_db else "$HOME/.omniroute/storage.sqlite"
         try:
             conn = sqlite3.connect(db_path)
             cur = conn.execute(
