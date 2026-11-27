@@ -6,7 +6,6 @@ drive a no-op aggregate operation through the full request/response cycle.
 from __future__ import annotations
 
 from modules.google.src.root_google_container import GoogleContainer
-
 from modules.shared.src.common.taxonomy_common_vo import GoogleRequest, GoogleResponse
 
 

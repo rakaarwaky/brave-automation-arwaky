@@ -3,6 +3,7 @@ Contract tests for Browser feature.
 Verifies that concrete capabilities implement protocol ABCs (AES403)
 and orchestrator implements aggregate ABCs (AES405).
 """
+
 from __future__ import annotations
 
 import inspect
@@ -19,6 +20,7 @@ from modules.shared.src.browser.contract_browser_protocol import (
     IBrowserResolverProtocol,
     IBrowserSelectorProtocol,
 )
+from modules.shared.src.common.taxonomy_common_vo import PortNumber
 
 
 class TestBrowserContract:
@@ -74,3 +76,36 @@ class TestBrowserContract:
         assert not inspect.isabstract(BrowserProcessExecutor)
         assert not inspect.isabstract(BrowserCdpConnector)
         assert not inspect.isabstract(BrowserOrchestrator)
+
+    def test_browser_orchestrator_execute_accepts_attach_only_and_cdp_port(
+        self,
+    ) -> None:
+        """IBrowserAggregate.execute must accept attach_only and cdp_port params."""
+        orchestrator = BrowserOrchestrator(
+            resolver=BrowserBinaryResolver(),
+            selector=BrowserPortSelector(),
+            executor=BrowserProcessExecutor(),
+            connector=BrowserCdpConnector(),
+        )
+        # These kwargs must be accepted without TypeError
+        ctx = orchestrator.execute(
+            profile="profile-1",
+            headless=False,
+            attach_only=True,
+            cdp_port=PortNumber(9222),
+        )
+        assert ctx is not None
+
+        # Defaults must still work
+        ctx2 = orchestrator.execute(profile="profile-1")
+        assert ctx2 is not None
+
+    def test_ibrowser_aggregate_signature_has_attach_only_and_cdp_port(self) -> None:
+        """IBrowserAggregate.execute abstract signature includes attach_only and cdp_port."""
+        import inspect as _inspect
+
+        sig = _inspect.signature(IBrowserAggregate.execute)
+        assert "attach_only" in sig.parameters
+        assert "cdp_port" in sig.parameters
+        assert sig.parameters["attach_only"].default is False
+        assert sig.parameters["cdp_port"].default is None

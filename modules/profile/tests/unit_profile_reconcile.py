@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 
 import pytest
+
 from modules.profile.src.capabilities_profile_reconciler import ProfileReconciler
 from modules.profile.src.capabilities_profile_renamer import ProfileRenamer
 from modules.shared.src.common.utility_profile_discovery import (

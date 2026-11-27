@@ -61,6 +61,11 @@ from .common.utility_profile_credential import (
     sort_profile_records,
     validate_profile_name,
 )
+from .common.utility_profile_port_registry import (
+    clear_port_entry,
+    read_port_entry,
+    write_port_entry,
+)
 
 __all__ = [
     "APP_NAME",
@@ -85,6 +90,7 @@ __all__ = [
     "ProfileError",
     "ProfileOutcome",
     "ProfileStatus",
+    "clear_port_entry",
     "configure_logger",
     "constants",
     "copy_private_file",
@@ -99,6 +105,7 @@ __all__ = [
     "logger_module",
     "parse_profile_credentials",
     "platform_default",
+    "read_port_entry",
     "resolve_base_dir",
     "sort_credentials_by_site",
     "sort_password_rows",
@@ -108,5 +115,6 @@ __all__ = [
     "types",
     "validate_profile_name",
     "validate_totp_secret",
+    "write_port_entry",
     "write_private_text",
 ]
