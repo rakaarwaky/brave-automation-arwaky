@@ -1,6 +1,5 @@
 """Browser Feature Module implementation."""
 
-from .agent_browser_exec_orchestrator import BrowserExecOrchestrator
 from .agent_browser_orchestrator import BrowserOrchestrator
 from .capabilities_browser_connector import BraveConnection, BrowserCdpConnector
 from .capabilities_browser_exec import BrowserExecCapability
@@ -19,7 +18,6 @@ __all__ = [
     "BrowserCdpConnector",
     "BrowserContainer",
     "BrowserExecCapability",
-    "BrowserExecOrchestrator",
     "BrowserKindSelector",
     "BrowserOrchestrator",
     "BrowserPortSelector",

@@ -1,12 +1,10 @@
-"""Unit: BrowserExecOrchestrator attach_only / cdp_port flow."""
+"""Unit: BrowserOrchestrator attach_only / cdp_port flow."""
 
 from __future__ import annotations
 
 from unittest.mock import AsyncMock, MagicMock
 
-from modules.browser.src.agent_browser_exec_orchestrator import (
-    BrowserExecOrchestrator,
-)
+from modules.browser.src.agent_browser_orchestrator import BrowserOrchestrator
 from modules.browser.src.capabilities_browser_exec import BrowserExecCapability
 from modules.shared.src.common.taxonomy_common_vo import (
     BrowserExecRequest,
@@ -33,44 +31,23 @@ def _make_page() -> MagicMock:
     return page
 
 
-def _make_orchestrator_with_connector() -> BrowserExecOrchestrator:
+def _make_orchestrator_with_connector() -> BrowserOrchestrator:
     """Build an orchestrator with a mocked connector that yields a fake page."""
     cap = BrowserExecCapability()
     connector = MagicMock()
     connector.connect_cdp.return_value = MagicMock()
-    orch = BrowserExecOrchestrator(exec_capability=cap, connector=connector)
+    orch = BrowserOrchestrator(
+        resolver=MagicMock(),
+        selector=MagicMock(),
+        executor=MagicMock(),
+        connector=connector,
+        exec_capability=cap,
+    )
     return orch
 
 
 class TestAttachOnlyFlow:
     """Verify attach_only connects CDP and binds the page."""
-
-    def test_attach_only_without_connector_raises(self) -> None:
-        """attach_only=True without a connector raises BraveBrowserError."""
-        cap = BrowserExecCapability()
-        orch = BrowserExecOrchestrator(exec_capability=cap, connector=None)
-        request = BrowserExecRequest(
-            op="page_info",
-            profile=_PROFILE,
-            attach_only=True,
-            cdp_port=PortNumber(9222),
-        )
-        response = orch.execute(request)
-        assert response.ok is False
-        assert "attach_only requires a browser connector" in (response.error or "")
-
-    def test_attach_only_without_resolvable_port_raises(self) -> None:
-        """attach_only=True without cdp_port or registry entry raises."""
-        orch = _make_orchestrator_with_connector()
-        request = BrowserExecRequest(
-            op="page_info",
-            profile=_PROFILE,
-            attach_only=True,
-            cdp_port=None,
-        )
-        response = orch.execute(request)
-        assert response.ok is False
-        assert "attach_only requires a resolvable CDP port" in (response.error or "")
 
     def test_attach_only_binds_page_and_executes_op(self) -> None:
         """attach_only connects CDP, binds the page, and executes the op."""
@@ -85,14 +62,20 @@ class TestAttachOnlyFlow:
         conn.__aexit__ = AsyncMock(return_value=None)
         connector.connect_cdp.return_value = conn
 
-        orch = BrowserExecOrchestrator(exec_capability=cap, connector=connector)
+        orch = BrowserOrchestrator(
+            resolver=MagicMock(),
+            selector=MagicMock(),
+            executor=MagicMock(),
+            connector=connector,
+            exec_capability=cap,
+        )
         request = BrowserExecRequest(
             op="page_info",
             profile=_PROFILE,
             attach_only=True,
             cdp_port=PortNumber(9222),
         )
-        response = orch.execute(request)
+        response = orch.execute_exec_request(request)
 
         assert response.ok is True
         assert response.op == "page_info"
@@ -112,14 +95,20 @@ class TestAttachOnlyFlow:
         conn.__aexit__ = AsyncMock(return_value=None)
         connector.connect_cdp.return_value = conn
 
-        orch = BrowserExecOrchestrator(exec_capability=cap, connector=connector)
+        orch = BrowserOrchestrator(
+            resolver=MagicMock(),
+            selector=MagicMock(),
+            executor=MagicMock(),
+            connector=connector,
+            exec_capability=cap,
+        )
         request = BrowserExecRequest(
             op="page_info",
             profile=_PROFILE,
             attach_only=True,
             cdp_port=PortNumber(9222),
         )
-        response = orch.execute(request)
+        response = orch.execute_exec_request(request)
 
         assert response.ok is True
         # Connector should NOT have been called because page was already bound

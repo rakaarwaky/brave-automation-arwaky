@@ -1,4 +1,4 @@
-"""Unit: BrowserExecCapability and BrowserExecOrchestrator primitives."""
+"""Unit: BrowserExecCapability and BrowserOrchestrator primitives."""
 
 from __future__ import annotations
 
@@ -6,8 +6,8 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from modules.browser.src.agent_browser_exec_orchestrator import (
-    BrowserExecOrchestrator,
+from modules.browser.src.agent_browser_orchestrator import (
+    BrowserOrchestrator,
 )
 from modules.browser.src.capabilities_browser_exec import BrowserExecCapability
 from modules.shared.src.common.taxonomy_common_error import BraveBrowserError
@@ -34,6 +34,19 @@ def _make_capability(page: MagicMock | None = None) -> BrowserExecCapability:
     cap = BrowserExecCapability()
     cap.bind_page(_PROFILE, page if page is not None else _make_page())
     return cap
+
+
+def _make_orchestrator(
+    page: MagicMock | None = None,
+) -> BrowserOrchestrator:
+    cap = _make_capability(page)
+    return BrowserOrchestrator(
+        resolver=MagicMock(),
+        selector=MagicMock(),
+        executor=MagicMock(),
+        connector=MagicMock(),
+        exec_capability=cap,
+    )
 
 
 class TestPageLifecycle:
@@ -195,10 +208,10 @@ class TestRequirePage:
 
 
 class TestOrchestratorDelegation:
-    """BrowserExecOrchestrator forwards to the bound capability."""
+    """BrowserOrchestrator forwards to the bound capability."""
 
     def test_orchestrator_bind_release_lifecycle(self) -> None:
-        orch = BrowserExecOrchestrator(exec_capability=BrowserExecCapability())
+        orch = _make_orchestrator()
         orch.bind_page(_PROFILE, _make_page())
         info = orch.get_page(_PROFILE)
         assert isinstance(info, dict)

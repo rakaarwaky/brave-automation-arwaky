@@ -4,9 +4,7 @@ from __future__ import annotations
 
 from unittest.mock import AsyncMock, MagicMock
 
-from modules.browser.src.agent_browser_exec_orchestrator import (
-    BrowserExecOrchestrator,
-)
+from modules.browser.src.agent_browser_orchestrator import BrowserOrchestrator
 from modules.browser.src.capabilities_browser_exec import BrowserExecCapability
 from modules.shared.src.common.taxonomy_common_vo import (
     BrowserExecRequest,
@@ -44,10 +42,16 @@ def _make_page() -> MagicMock:
     return page
 
 
-def _make_orchestrator() -> BrowserExecOrchestrator:
+def _make_orchestrator() -> BrowserOrchestrator:
     cap = BrowserExecCapability()
     cap.bind_page(_PROFILE, _make_page())
-    return BrowserExecOrchestrator(exec_capability=cap)
+    return BrowserOrchestrator(
+        resolver=MagicMock(),
+        selector=MagicMock(),
+        executor=MagicMock(),
+        connector=MagicMock(),
+        exec_capability=cap,
+    )
 
 
 class TestBrowserExecE2E:
@@ -77,7 +81,7 @@ class TestBrowserExecE2E:
         ]
         for request in requests:
             orch = _make_orchestrator()
-            response = orch.execute(request)
+            response = orch.execute_exec_request(request)
             assert isinstance(response, BrowserExecResponse)
             assert response.ok is True
             assert response.op == request.op
@@ -85,9 +89,15 @@ class TestBrowserExecE2E:
             assert response.error is None
 
     def test_ok_false_response_is_handled(self) -> None:
-        orch = BrowserExecOrchestrator(exec_capability=BrowserExecCapability())
+        orch = BrowserOrchestrator(
+            resolver=MagicMock(),
+            selector=MagicMock(),
+            executor=MagicMock(),
+            connector=MagicMock(),
+            exec_capability=BrowserExecCapability(),
+        )
         request = BrowserExecRequest(op="page_info", profile="no-session")
-        response = orch.execute(request)
+        response = orch.execute_exec_request(request)
         assert isinstance(response, BrowserExecResponse)
         assert response.ok is False
         assert response.payload is None
@@ -104,7 +114,7 @@ class TestBrowserExecE2E:
         assert request.cdp_port == 9222
 
         orch = _make_orchestrator()
-        response = orch.execute(request)
+        response = orch.execute_exec_request(request)
         # attach_only / cdp_port are request-level fields the capability does not
         # act on yet; the op still executes against the bound page.
         assert response.ok is True
@@ -143,6 +153,6 @@ class TestBrowserExecE2E:
         ]
         for request in cases:
             orch = _make_orchestrator()
-            response = orch.execute(request)
+            response = orch.execute_exec_request(request)
             assert response.ok is True
             assert response.op == request.op
