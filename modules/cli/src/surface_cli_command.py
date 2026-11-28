@@ -20,7 +20,7 @@ from typing import Any, cast
 from modules.cli.src.surface_cli_controller import run_interactive_wizard
 from modules.cli.src.surface_cli_router import build_cli_parser
 from modules.cli.src.surface_profile_command import cmd_profile_ensure
-from modules.shared.src.browser.contract_browser_aggregate import IBrowserExecAggregate
+from modules.shared.src.browser.contract_browser_aggregate import IBrowserAggregate
 from modules.shared.src.common.taxonomy_common_error import (
     BraveAutomationError,
     ConfigurationError,
@@ -82,14 +82,14 @@ class CliCommandSurface:
         workspace_aggregate: IWorkspaceAggregate,
         google_aggregate: IGoogleAggregate,
         omni_aggregate: IOmniRouteAggregate,
-        browser_exec_aggregate: IBrowserExecAggregate,
+        browser_aggregate: IBrowserAggregate,
     ) -> None:
         self._profile = profile_aggregate
         self._password = password_aggregate
         self._workspace = workspace_aggregate
         self._google = google_aggregate
         self._omni = omni_aggregate
-        self._browser_exec = browser_exec_aggregate
+        self._browser = browser_aggregate
 
     def to_profile_name(self, name: str) -> ProfileName:
         """Wrap profile name in domain ProfileName VO."""
@@ -799,7 +799,7 @@ class CliCommandSurface:
             cdp_port=getattr(args, "cdp_port", None),
             headless=getattr(args, "headless", False),
         )
-        response = self._browser_exec.execute(request)
+        response = self._browser.execute_exec_request(request)
         if not response.ok:
             raise ConfigurationError(
                 f"Browser exec failed: {response.error or 'unknown error'}"

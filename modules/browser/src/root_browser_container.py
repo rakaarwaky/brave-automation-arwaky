@@ -1,16 +1,13 @@
 """Browser Feature DI Container.
 
 Wires browser capabilities (Resolver, Selector, Executor, Connector, Exec)
-to BrowserOrchestrator and BrowserExecOrchestrator and provides driver access.
+to BrowserOrchestrator and provides driver access.
 """
 
 from __future__ import annotations
 
 from typing import Any
 
-from modules.browser.src.agent_browser_exec_orchestrator import (
-    BrowserExecOrchestrator,
-)
 from modules.browser.src.agent_browser_orchestrator import BrowserOrchestrator
 from modules.browser.src.capabilities_browser_connector import BrowserCdpConnector
 from modules.browser.src.capabilities_browser_exec import BrowserExecCapability
@@ -22,10 +19,7 @@ from modules.browser.src.capabilities_browser_screenshot import (
 )
 from modules.browser.src.capabilities_browser_selector import BrowserPortSelector
 from modules.browser.src.capabilities_browser_session_flush import BrowserSessionFlusher
-from modules.shared.src.browser.contract_browser_aggregate import (
-    IBrowserAggregate,
-    IBrowserExecAggregate,
-)
+from modules.shared.src.browser.contract_browser_aggregate import IBrowserAggregate
 from modules.shared.src.browser.contract_browser_protocol import (
     IBrowserConnectorProtocol,
     IBrowserDriverProtocol,
@@ -86,10 +80,6 @@ class BrowserContainer:
         self.screenshot_capability: BrowserScreenshotCapability = (
             BrowserScreenshotCapability()
         )
-        self.exec_orchestrator: IBrowserExecAggregate = BrowserExecOrchestrator(
-            exec_capability=self.exec_capability,
-            connector=self.connector,
-        )
         self.orchestrator: IBrowserAggregate = BrowserOrchestrator(
             resolver=self.resolver,
             selector=self.selector,
@@ -97,6 +87,7 @@ class BrowserContainer:
             connector=self.connector,
             session_flusher=self.session_flusher,
             kind_selector=self.kind_selector,
+            exec_capability=self.exec_capability,
         )
         self.driver: IBrowserDriverProtocol = BraveProcessManager(port=port)
 
@@ -104,9 +95,13 @@ class BrowserContainer:
         """Return initialized browser domain aggregate."""
         return self.orchestrator
 
-    def get_browser_exec(self) -> IBrowserExecAggregate:
-        """Return initialized browser execution domain aggregate."""
-        return self.exec_orchestrator
+    def get_browser_exec(self) -> IBrowserAggregate:
+        """Return initialized browser execution domain aggregate.
+
+        Browser execution primitives are absorbed into ``BrowserOrchestrator``
+        behind the single aggregate, so this returns the same orchestrator.
+        """
+        return self.orchestrator
 
     def get_exec_capability(self) -> BrowserExecCapability:
         """Return browser execution capability."""

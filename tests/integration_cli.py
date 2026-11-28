@@ -13,7 +13,7 @@ import pytest
 
 from modules.cli.src.root_cli_container import CliContainer
 from modules.cli.src.surface_cli_command import CliCommandSurface
-from modules.shared.src.browser.contract_browser_aggregate import IBrowserExecAggregate
+from modules.shared.src.browser.contract_browser_aggregate import IBrowserAggregate
 from modules.shared.src.common.taxonomy_common_vo import (
     BrowserExecResponse,
     GoogleRequest,
@@ -126,8 +126,8 @@ def mock_google_aggregate() -> MagicMock:
 
 
 @pytest.fixture
-def mock_browser_exec_aggregate() -> MagicMock:
-    return MagicMock(spec=IBrowserExecAggregate)
+def mock_browser_aggregate() -> MagicMock:
+    return MagicMock(spec=IBrowserAggregate)
 
 
 @pytest.fixture
@@ -141,7 +141,7 @@ def cli_container(
     mock_password_aggregate: MagicMock,
     mock_workspace_aggregate: MagicMock,
     mock_google_aggregate: MagicMock,
-    mock_browser_exec_aggregate: MagicMock,
+    mock_browser_aggregate: MagicMock,
     mock_omni_aggregate: MagicMock,
 ) -> CliContainer:
     return CliContainer(
@@ -150,7 +150,7 @@ def cli_container(
         workspace_aggregate=mock_workspace_aggregate,
         google_aggregate=mock_google_aggregate,
         omni_aggregate=mock_omni_aggregate,
-        browser_exec_aggregate=mock_browser_exec_aggregate,
+        browser_aggregate=mock_browser_aggregate,
     )
 
 
@@ -313,9 +313,9 @@ class TestCliIntegration:
         )
 
     def test_cmd_browser_exec_delegates(
-        self, cli_container: CliContainer, mock_browser_exec_aggregate: MagicMock
+        self, cli_container: CliContainer, mock_browser_aggregate: MagicMock
     ) -> None:
-        mock_browser_exec_aggregate.execute.return_value = BrowserExecResponse(
+        mock_browser_aggregate.execute_exec_request.return_value = BrowserExecResponse(
             op="goto_url", profile="Default", ok=True, payload={"url": "about:blank"}
         )
         surface = cli_container.get_surface()
@@ -335,13 +335,13 @@ class TestCliIntegration:
             headless=False,
         )
         surface.cmd_browser_exec(args)
-        mock_browser_exec_aggregate.execute.assert_called_once()
-        req = mock_browser_exec_aggregate.execute.call_args.args[0]
+        mock_browser_aggregate.execute_exec_request.assert_called_once()
+        req = mock_browser_aggregate.execute_exec_request.call_args.args[0]
         assert req.op == "goto_url"
         assert req.url == "https://example.com"
 
     def test_cmd_browser_exec_invalid_params_json(
-        self, cli_container: CliContainer, mock_browser_exec_aggregate: MagicMock
+        self, cli_container: CliContainer, mock_browser_aggregate: MagicMock
     ) -> None:
         from modules.shared.src.common.taxonomy_common_error import ConfigurationError
 
@@ -364,9 +364,9 @@ class TestCliIntegration:
             surface.cmd_browser_exec(args)
 
     def test_cmd_browser_screenshot_delegates(
-        self, cli_container: CliContainer, mock_browser_exec_aggregate: MagicMock
+        self, cli_container: CliContainer, mock_browser_aggregate: MagicMock
     ) -> None:
-        mock_browser_exec_aggregate.execute.return_value = BrowserExecResponse(
+        mock_browser_aggregate.execute_exec_request.return_value = BrowserExecResponse(
             op="screenshot",
             profile="Default",
             ok=True,
@@ -380,6 +380,6 @@ class TestCliIntegration:
             cdp_port=None,
         )
         surface.cmd_browser_screenshot(args)
-        mock_browser_exec_aggregate.execute.assert_called_once()
-        req = mock_browser_exec_aggregate.execute.call_args.args[0]
+        mock_browser_aggregate.execute_exec_request.assert_called_once()
+        req = mock_browser_aggregate.execute_exec_request.call_args.args[0]
         assert req.op == "screenshot"
