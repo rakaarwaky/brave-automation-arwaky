@@ -1,4 +1,4 @@
-"""Contract: IBrowserExecAggregate and IBrowserExecProtocol."""
+"""Contract: IBrowserAggregate and IBrowserExecProtocol for the merged browser orchestrator."""
 
 from __future__ import annotations
 
@@ -7,16 +7,10 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from modules.browser.src.agent_browser_exec_orchestrator import (
-    BrowserExecOrchestrator,
-)
+from modules.browser.src.agent_browser_orchestrator import BrowserOrchestrator
 from modules.browser.src.capabilities_browser_exec import BrowserExecCapability
-from modules.shared.src.browser.contract_browser_aggregate import (
-    IBrowserExecAggregate,
-)
-from modules.shared.src.browser.contract_browser_protocol import (
-    IBrowserExecProtocol,
-)
+from modules.shared.src.browser.contract_browser_aggregate import IBrowserAggregate
+from modules.shared.src.browser.contract_browser_protocol import IBrowserExecProtocol
 from modules.shared.src.common.taxonomy_common_error import BraveBrowserError
 from modules.shared.src.common.taxonomy_common_vo import (
     BrowserExecOp,
@@ -70,15 +64,21 @@ def _bound_capability(profile: str = "profile-1") -> BrowserExecCapability:
     return cap
 
 
-def _orchestrator_with_bound_page() -> BrowserExecOrchestrator:
-    return BrowserExecOrchestrator(exec_capability=_bound_capability())
+def _orchestrator_with_bound_page() -> BrowserOrchestrator:
+    return BrowserOrchestrator(
+        resolver=MagicMock(),
+        selector=MagicMock(),
+        executor=MagicMock(),
+        connector=MagicMock(),
+        exec_capability=_bound_capability(),
+    )
 
 
 class TestBrowserExecAggregateContract:
-    """Verify BrowserExecOrchestrator satisfies IBrowserExecAggregate."""
+    """Verify BrowserOrchestrator satisfies IBrowserAggregate."""
 
     def test_orchestrator_implements_aggregate(self) -> None:
-        assert issubclass(BrowserExecOrchestrator, IBrowserExecAggregate)
+        assert issubclass(BrowserOrchestrator, IBrowserAggregate)
 
     def test_capability_implements_protocol(self) -> None:
         assert issubclass(BrowserExecCapability, IBrowserExecProtocol)
@@ -86,12 +86,12 @@ class TestBrowserExecAggregateContract:
     def test_all_aggregate_abstract_methods_implemented(self) -> None:
         abstract = {
             name
-            for name, method in vars(IBrowserExecAggregate).items()
+            for name, method in vars(IBrowserAggregate).items()
             if getattr(method, "__isabstractmethod__", False)
         }
         for name in abstract:
-            assert hasattr(BrowserExecOrchestrator, name), f"missing {name}"
-            method = getattr(BrowserExecOrchestrator, name)
+            assert hasattr(BrowserOrchestrator, name), f"missing {name}"
+            method = getattr(BrowserOrchestrator, name)
             assert not getattr(method, "__isabstractmethod__", False), (
                 f"{name} still abstract"
             )
@@ -114,9 +114,9 @@ class TestBrowserExecAggregateContract:
 
 
 class TestBrowserExecExecute:
-    """Verify execute() returns a BrowserExecResponse for each op type."""
+    """Verify execute_exec_request() returns a BrowserExecResponse for each op type."""
 
-    def test_execute_returns_response_for_each_op(self) -> None:
+    def test_execute_exec_request_returns_response_for_each_op(self) -> None:
         requests = [
             BrowserExecRequest(
                 op="new_tab", profile="profile-1", url="https://example.com/"
@@ -141,28 +141,34 @@ class TestBrowserExecExecute:
         assert {r.op for r in requests} == set(_ALL_OPS)
         for request in requests:
             orch = _orchestrator_with_bound_page()
-            response = orch.execute(request)
+            response = orch.execute_exec_request(request)
             assert isinstance(response, BrowserExecResponse)
             assert response.ok is True
             assert response.op == request.op
             assert response.profile == request.profile
 
-    def test_execute_returns_ok_false_when_no_page_bound(self) -> None:
-        orch = BrowserExecOrchestrator(exec_capability=BrowserExecCapability())
+    def test_execute_exec_request_returns_ok_false_when_no_page_bound(self) -> None:
+        orch = BrowserOrchestrator(
+            resolver=MagicMock(),
+            selector=MagicMock(),
+            executor=MagicMock(),
+            connector=MagicMock(),
+            exec_capability=BrowserExecCapability(),
+        )
         request = BrowserExecRequest(op="page_info", profile="unbound")
-        response = orch.execute(request)
+        response = orch.execute_exec_request(request)
         assert isinstance(response, BrowserExecResponse)
         assert response.ok is False
         assert response.payload is None
         assert response.error is not None
 
-    def test_execute_returns_ok_false_for_unknown_op(self) -> None:
+    def test_execute_exec_request_returns_ok_false_for_unknown_op(self) -> None:
         orch = _orchestrator_with_bound_page()
         request = BrowserExecRequest(
             op="__unknown_op__",  # type: ignore[arg-type]
             profile="profile-1",
         )
-        response = orch.execute(request)
+        response = orch.execute_exec_request(request)
         assert isinstance(response, BrowserExecResponse)
         assert response.ok is False
         assert response.error is not None
@@ -172,7 +178,13 @@ class TestBrowserExecGetPage:
     """Verify get_page() behavior."""
 
     def test_get_page_raises_when_no_page_bound(self) -> None:
-        orch = BrowserExecOrchestrator(exec_capability=BrowserExecCapability())
+        orch = BrowserOrchestrator(
+            resolver=MagicMock(),
+            selector=MagicMock(),
+            executor=MagicMock(),
+            connector=MagicMock(),
+            exec_capability=BrowserExecCapability(),
+        )
         with pytest.raises(BraveBrowserError):
             orch.get_page("unbound")
 
@@ -184,3 +196,9 @@ class TestBrowserExecGetPage:
         assert info["title"] == "Example"
         assert info["width"] == 800
         assert info["height"] == 600
+
+    def test_get_page_for_profile_delegates_to_get_page(self) -> None:
+        orch = _orchestrator_with_bound_page()
+        info = orch.get_page_for_profile("profile-1")
+        assert isinstance(info, dict)
+        assert info["url"] == "https://example.com/"

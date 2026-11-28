@@ -7,35 +7,16 @@ from contextlib import AbstractAsyncContextManager
 from typing import Any
 
 from modules.shared.src.common.taxonomy_common_vo import (
-    BrowserExecRequest,
-    BrowserExecResponse,
     BrowserKind,
     PortNumber,
     ProfileName,
 )
 
 
-class IBrowserExecAggregate(ABC):
-    """Aggregate facade coordinating multi-profile browser execution primitives."""
-
-    @abstractmethod
-    def execute(self, request: BrowserExecRequest) -> BrowserExecResponse:
-        """Execute a single browser_exec primitive on the request's profile."""
-        ...
-
-    @abstractmethod
-    def get_page(self, profile: ProfileName | str) -> Any:
-        """Return the Page handle bound to the caller's own active session; raises BraveBrowserError outside an active session."""
-        ...
-
-    @abstractmethod
-    def get_page_for_profile(self, profile: ProfileName | str) -> Any:
-        """Cross-feature entry point: return the Page handle bound to the caller's session, delegating to get_page; shares the same teardown scope."""
-        ...
-
-
 class IBrowserAggregate(ABC):
-    """Aggregate facade coordinating browser resolution, port allocation, process execution, and CDP."""
+    """Aggregate facade coordinating browser resolution, port allocation, process
+    execution, and CDP connection.
+    """
 
     @abstractmethod
     def execute(
