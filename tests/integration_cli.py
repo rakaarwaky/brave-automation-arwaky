@@ -13,7 +13,9 @@ import pytest
 
 from modules.cli.src.root_cli_container import CliContainer
 from modules.cli.src.surface_cli_command import CliCommandSurface
-from modules.shared.src.browser.contract_browser_aggregate import IBrowserAggregate
+from modules.shared.src.browser.contract_browser_exec_aggregate import (
+    IBrowserExecOrchestrator,
+)
 from modules.shared.src.common.taxonomy_common_vo import (
     BrowserExecResponse,
     GoogleRequest,
@@ -127,7 +129,7 @@ def mock_google_aggregate() -> MagicMock:
 
 @pytest.fixture
 def mock_browser_aggregate() -> MagicMock:
-    return MagicMock(spec=IBrowserAggregate)
+    return MagicMock(spec=IBrowserExecOrchestrator)
 
 
 @pytest.fixture

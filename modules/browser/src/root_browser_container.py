@@ -6,7 +6,7 @@ to BrowserOrchestrator and provides driver access.
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, cast
 
 from modules.browser.src.agent_browser_orchestrator import BrowserOrchestrator
 from modules.browser.src.capabilities_browser_connector import BrowserCdpConnector
@@ -19,7 +19,12 @@ from modules.browser.src.capabilities_browser_screenshot import (
 )
 from modules.browser.src.capabilities_browser_selector import BrowserPortSelector
 from modules.browser.src.capabilities_browser_session_flush import BrowserSessionFlusher
-from modules.shared.src.browser.contract_browser_aggregate import IBrowserAggregate
+from modules.shared.src.browser.contract_browser_aggregate import (
+    IBrowserAggregate,
+)
+from modules.shared.src.browser.contract_browser_exec_aggregate import (
+    IBrowserExecOrchestrator,
+)
 from modules.shared.src.browser.contract_browser_protocol import (
     IBrowserConnectorProtocol,
     IBrowserDriverProtocol,
@@ -80,7 +85,7 @@ class BrowserContainer:
         self.screenshot_capability: BrowserScreenshotCapability = (
             BrowserScreenshotCapability()
         )
-        self.orchestrator: IBrowserAggregate = BrowserOrchestrator(
+        self.orchestrator: BrowserOrchestrator = BrowserOrchestrator(
             resolver=self.resolver,
             selector=self.selector,
             executor=self.executor,
@@ -95,13 +100,13 @@ class BrowserContainer:
         """Return initialized browser domain aggregate."""
         return self.orchestrator
 
-    def get_browser_exec(self) -> IBrowserAggregate:
+    def get_browser_exec(self) -> IBrowserExecOrchestrator:
         """Return initialized browser execution domain aggregate.
 
         Browser execution primitives are absorbed into ``BrowserOrchestrator``
         behind the single aggregate, so this returns the same orchestrator.
         """
-        return self.orchestrator
+        return cast(IBrowserExecOrchestrator, self.orchestrator)
 
     def get_exec_capability(self) -> BrowserExecCapability:
         """Return browser execution capability."""

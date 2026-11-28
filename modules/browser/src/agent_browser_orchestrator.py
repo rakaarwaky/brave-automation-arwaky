@@ -1,11 +1,9 @@
 """Browser Feature Orchestrator Agent.
 
 Single orchestrator class (BrowserOrchestrator) behind the single browser
-aggregate (IBrowserAggregate). Coordinates browser resolution, port
+aggregate (IBrowserAggregate). Coordinates binary resolution, port
 allocation, process lifecycle execution, CDP connection, and multi-profile
-browser execution primitives (new_tab, goto_url, page_info, click_at_xy,
-type_text, js, cdp, wait_for_load, list_tabs, screenshot) plus session page
-binding (bind_page / release_page / get_page).
+browser execution primitives via an injected IBrowserExecProtocol capability.
 
 Orchestration only: coordinates capabilities without direct I/O.
 """
@@ -20,7 +18,6 @@ from collections.abc import AsyncIterator, Mapping
 from contextlib import AbstractAsyncContextManager
 from typing import Any
 
-from modules.browser.src.capabilities_browser_exec import BrowserExecCapability
 from modules.shared.src.browser.contract_browser_aggregate import IBrowserAggregate
 from modules.shared.src.browser.contract_browser_protocol import (
     IBrowserConnectorProtocol,
@@ -52,18 +49,15 @@ class BrowserOrchestrator(IBrowserAggregate):
     """Single browser orchestrator: lifecycle, CDP, and exec primitives.
 
     Implements ``IBrowserAggregate`` (async launch/connect/teardown via
-    ``execute``) and absorbs the multi-profile browser exec primitives
+    ``execute``) and exposes the multi-profile browser exec primitives
     (new_tab, goto_url, page_info, click_at_xy, type_text, js, cdp,
     wait_for_load, list_tabs, screenshot) plus session page binding
-    (bind_page / release_page / get_page / bind_connection / has_page).
+    (bind_page / release_page / get_page / bind_connection / has_page)
+    through an injected ``IBrowserExecProtocol`` capability.
 
     Page ownership is delegated to ``exec_capability``; the orchestrator does
-    not keep a second, unsynchronized page registry. ``bind_page`` /
-    ``release_page`` / ``get_page`` forward to the capability so callers can
-    bind via either the orchestrator or the capability with the same effect.
-
-    A per-profile lock map serializes calls per profile while keeping profiles
-    parallel.
+    not keep a second, unsynchronized page registry. A per-profile lock map
+    serializes calls per profile while keeping profiles parallel.
     """
 
     # Seconds to wait after CDP disconnect before terminating browser process,
@@ -86,14 +80,10 @@ class BrowserOrchestrator(IBrowserAggregate):
         self._connector = connector
         self._session_flusher = session_flusher
         self._kind_selector = kind_selector
-        self._exec = (
-            exec_capability
-            if exec_capability is not None
-            else BrowserExecCapability()
-        )
+        self._exec = exec_capability
         self._locks: dict[str, _ProfileLock] = {}
 
-    # ─── Block 2: Module Contract (IBrowserAggregate) ─────────
+    # ─── Block 2: Module Contract ────────────────────────────
     def execute(
         self,
         profile: ProfileName | str | None = None,
@@ -118,24 +108,21 @@ class BrowserOrchestrator(IBrowserAggregate):
             cdp_port=cdp_port,
         )
 
-    # ─── Block 3: Module Contract (browser exec primitives) ────
     def execute_exec_request(self, request: BrowserExecRequest) -> BrowserExecResponse:
         """Execute a single browser_exec primitive on the request's profile.
 
-        Any exception raised by the capability (including Playwright-side
-        failures) is captured and returned as
-        ``BrowserExecResponse(ok=False, error=...)`` so callers always see
-        the response envelope.
+        Any exception raised by the capability is captured and returned as
+        ``BrowserExecResponse(ok=False, error=...)``.
 
-        When ``request.attach_only`` is True and the profile has no page
-        bound yet, the orchestrator first connects CDP to an already-running
-        browser on ``request.cdp_port`` (or the profile's port-registry
-        entry), binds the resulting Page to the capability, and then dispatches
-        the op. The bound Page is context-scoped to the caller's session; the
-        orchestrator does not spawn or terminate a browser process.
-        ``request.headless`` is forwarded by callers that launch via
-        ``execute``; this orchestrator itself never launches a process.
+        When ``request.attach_only`` is True and the profile has no page bound
+        yet, the orchestrator first connects CDP to an already-running browser
+        on ``request.cdp_port`` (or the profile's port-registry entry), binds
+        the resulting Page to the capability, and then dispatches the op.
         """
+        if self._exec is None:
+            raise BraveBrowserError(
+                "No browser execution capability wired into BrowserOrchestrator"
+            )
         profile = str(request.profile)
 
         lock = self._get_lock(profile)
@@ -163,20 +150,14 @@ class BrowserOrchestrator(IBrowserAggregate):
         """Return a read-only summary of the profile's active browser session.
 
         Raises ``BraveBrowserError`` when no Page is bound for the profile.
-        Returns the capability's ``page_info`` dict (url / title / width /
-        height) as a stable view of the bound page; the raw Playwright
-        ``Page`` handle is owned by the capability and is not exposed through
-        the aggregate. Callers that need to drive the page directly should
-        bind via ``bind_page(profile, page)``.
         """
-        key = str(profile)
-        if not self._exec.has_page(key):
+        if self._exec is None or not self._exec.has_page(profile):
             raise BraveBrowserError(
-                f"No active browser session for profile {key!r}; "
+                f"No active browser session for profile {profile!r}; "
                 "call bind_page(profile, page) before invoking "
                 "browser_exec primitives."
             )
-        return self._exec.page_info(key)
+        return self._exec.page_info(profile)
 
     def get_page_for_profile(self, profile: ProfileName | str) -> object:
         """Cross-feature entry: return a summary of the profile's session."""
@@ -184,18 +165,32 @@ class BrowserOrchestrator(IBrowserAggregate):
 
     def bind_page(self, profile: ProfileName | str, page: object) -> None:
         """Register an active Page handle for a profile's session."""
+        if self._exec is None:
+            raise BraveBrowserError(
+                "No browser execution capability wired into BrowserOrchestrator"
+            )
         self._exec.bind_page(profile, page)
 
     def bind_connection(self, profile: ProfileName | str, conn: object) -> None:
         """Register a CDP connection for a profile's attach-only session."""
+        if self._exec is None:
+            raise BraveBrowserError(
+                "No browser execution capability wired into BrowserOrchestrator"
+            )
         self._exec.bind_connection(profile, conn)
 
     def release_page(self, profile: ProfileName | str) -> None:
         """Remove the Page handle for a profile's session."""
+        if self._exec is None:
+            raise BraveBrowserError(
+                "No browser execution capability wired into BrowserOrchestrator"
+            )
         self._exec.release_page(profile)
 
     def has_page(self, profile: ProfileName | str) -> bool:
         """Return True if a Page handle is bound for the profile's session."""
+        if self._exec is None:
+            return False
         return self._exec.has_page(profile)
 
     def new_tab(self, profile: ProfileName | str, url: str) -> dict[str, Any]:
@@ -255,7 +250,7 @@ class BrowserOrchestrator(IBrowserAggregate):
         self._require_page(profile)
         return self._exec.screenshot(profile, full_page)
 
-    # ─── Block 4: Module Helpers (lifecycle) ──────────────────
+    # ─── Block 3: Module Helpers ─────────────────────────────
     @contextlib.asynccontextmanager
     async def _create_session_context(
         self,
@@ -369,7 +364,6 @@ class BrowserOrchestrator(IBrowserAggregate):
             return
         time.sleep(self._COOKIE_FLUSH_WAIT_SECONDS)
 
-    # ─── Block 5: Module Helpers (exec primitives) ────────────
     def _get_lock(self, profile: str) -> _ProfileLock:
         """Return or create the threading lock for a profile."""
         lock = self._locks.get(profile)
@@ -380,7 +374,11 @@ class BrowserOrchestrator(IBrowserAggregate):
 
     def _maybe_attach_only(self, request: BrowserExecRequest, profile: str) -> None:
         """Connect CDP and bind a Page when attach_only is set and no page is bound."""
-        if not request.attach_only or self._exec.has_page(profile):
+        if (
+            not request.attach_only
+            or self._exec is None
+            or self._exec.has_page(profile)
+        ):
             return
         if self._connector is None:
             raise BraveBrowserError(
@@ -408,6 +406,10 @@ class BrowserOrchestrator(IBrowserAggregate):
 
     def _dispatch(self, request: BrowserExecRequest, profile: str) -> object:
         """Dispatch a request to the bound capability and profile handle."""
+        if self._exec is None:
+            raise BraveBrowserError(
+                "No browser execution capability wired into BrowserOrchestrator"
+            )
         op: BrowserExecOp = request.op
         cap = self._exec
 
@@ -447,7 +449,7 @@ class BrowserOrchestrator(IBrowserAggregate):
     def _require_page(self, profile: ProfileName | str) -> None:
         """Ensure a Page is bound for the profile; raise outside a session."""
         key = str(profile)
-        if not self._exec.has_page(key):
+        if self._exec is None or not self._exec.has_page(key):
             raise BraveBrowserError(
                 f"No active browser session for profile {key!r}; "
                 "call bind_page(profile, page) before invoking "

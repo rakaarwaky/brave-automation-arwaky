@@ -20,7 +20,9 @@ from typing import Any, cast
 from modules.cli.src.surface_cli_controller import run_interactive_wizard
 from modules.cli.src.surface_cli_router import build_cli_parser
 from modules.cli.src.surface_profile_command import cmd_profile_ensure
-from modules.shared.src.browser.contract_browser_aggregate import IBrowserAggregate
+from modules.shared.src.browser.contract_browser_exec_aggregate import (
+    IBrowserExecOrchestrator,
+)
 from modules.shared.src.common.taxonomy_common_error import (
     BraveAutomationError,
     ConfigurationError,
@@ -82,7 +84,7 @@ class CliCommandSurface:
         workspace_aggregate: IWorkspaceAggregate,
         google_aggregate: IGoogleAggregate,
         omni_aggregate: IOmniRouteAggregate,
-        browser_aggregate: IBrowserAggregate,
+        browser_aggregate: IBrowserExecOrchestrator,
     ) -> None:
         self._profile = profile_aggregate
         self._password = password_aggregate
