@@ -6,7 +6,7 @@ from time import perf_counter
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
-from modules.browser.src.capabilities_browser_exec import BrowserExecCapability
+from modules.browser.src.capabilities_browser_executor import BrowserExecCapability
 
 _ITERATIONS = 100
 _PROFILE = "bench-profile"

@@ -6,7 +6,7 @@ import inspect
 from modules.shared.src.browser.contract_browser_protocol import (
     IBrowserConnectorProtocol,
     IBrowserDriverProtocol,
-    IBrowserExecutorProtocol,
+    IBrowserLifecycleProtocol,
     IBrowserResolverProtocol,
     IBrowserSelectorProtocol,
 )
@@ -22,7 +22,7 @@ class TestBrowserContract:
         assert inspect.isabstract(IBrowserSelectorProtocol)
 
     def test_executor_is_abstract(self) -> None:
-        assert inspect.isabstract(IBrowserExecutorProtocol)
+        assert inspect.isabstract(IBrowserLifecycleProtocol)
 
     def test_connector_is_abstract(self) -> None:
         assert inspect.isabstract(IBrowserConnectorProtocol)
