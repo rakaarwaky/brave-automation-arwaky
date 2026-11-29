@@ -7,21 +7,21 @@ from __future__ import annotations
 
 import asyncio
 from contextlib import AbstractAsyncContextManager
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
-if TYPE_CHECKING:
-    from playwright.async_api import Browser, Page, Playwright, async_playwright
-    from playwright.async_api import Error as PlaywrightError
-else:
-    try:
-        from playwright.async_api import Browser, Page, Playwright, async_playwright
-        from playwright.async_api import Error as PlaywrightError
-    except ImportError:
-        async_playwright = None
-        Browser = object
-        Page = object
-        Playwright = object
-        PlaywrightError = Exception
+try:
+    from playwright.async_api import (
+        Error as PlaywrightError,
+    )
+    from playwright.async_api import (
+        Page,
+        async_playwright,
+    )
+except ImportError as exc:
+    raise ImportError(
+        "playwright is required for CDP browser connections. "
+        "Install it with: uv pip install playwright"
+    ) from exc
 
 from modules.shared.src.browser.contract_browser_protocol import (
     IBrowserConnectorProtocol,
@@ -58,10 +58,6 @@ class BraveConnection:
 
     async def __aenter__(self) -> Page:
         """Connect over CDP with bounded retries and return primary Page object."""
-        if async_playwright is None:
-            raise BraveBrowserError(
-                "Playwright is not installed or available in this environment."
-            )
         last_exc: Exception | None = None
         for attempt in range(3):
             try:

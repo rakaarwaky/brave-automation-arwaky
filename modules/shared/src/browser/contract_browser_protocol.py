@@ -34,7 +34,7 @@ class IBrowserSelectorProtocol(ABC):
         ...
 
 
-class IBrowserExecutorProtocol(ABC):
+class IBrowserLifecycleProtocol(ABC):
     """Protocol for browser subprocess lifecycle management."""
 
     @abstractmethod

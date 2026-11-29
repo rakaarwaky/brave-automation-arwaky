@@ -10,13 +10,8 @@ from typing import Any, cast
 
 from modules.browser.src.agent_browser_orchestrator import BrowserOrchestrator
 from modules.browser.src.capabilities_browser_connector import BrowserCdpConnector
-from modules.browser.src.capabilities_browser_exec import BrowserExecCapability
-from modules.browser.src.capabilities_browser_executor import BrowserProcessExecutor
 from modules.browser.src.capabilities_browser_kind_selector import BrowserKindSelector
 from modules.browser.src.capabilities_browser_resolver import BrowserBinaryResolver
-from modules.browser.src.capabilities_browser_screenshot import (
-    BrowserScreenshotCapability,
-)
 from modules.browser.src.capabilities_browser_selector import BrowserPortSelector
 from modules.browser.src.capabilities_browser_session_flush import BrowserSessionFlusher
 from modules.shared.src.browser.contract_browser_aggregate import (
@@ -28,13 +23,16 @@ from modules.shared.src.browser.contract_browser_exec_aggregate import (
 from modules.shared.src.browser.contract_browser_protocol import (
     IBrowserConnectorProtocol,
     IBrowserDriverProtocol,
-    IBrowserExecutorProtocol,
     IBrowserKindSelectorProtocol,
+    IBrowserLifecycleProtocol,
     IBrowserResolverProtocol,
     IBrowserSelectorProtocol,
     IBrowserSessionFlushProtocol,
 )
 from modules.shared.src.common.taxonomy_common_vo import PortNumber, ProfileName
+
+from .capabilities_browser_executor import BrowserExecCapability
+from .capabilities_browser_lifecycle import BrowserProcessExecutor
 
 
 class BraveProcessManager(IBrowserDriverProtocol):
@@ -44,7 +42,7 @@ class BraveProcessManager(IBrowserDriverProtocol):
         self.port: PortNumber = PortNumber(port)
         self._resolver: IBrowserResolverProtocol = BrowserBinaryResolver()
         self._selector: IBrowserSelectorProtocol = BrowserPortSelector()
-        self._executor: IBrowserExecutorProtocol = BrowserProcessExecutor()
+        self._executor: IBrowserLifecycleProtocol = BrowserProcessExecutor()
         self._connector: IBrowserConnectorProtocol = BrowserCdpConnector()
         self.proc: Any = None
 
@@ -77,14 +75,11 @@ class BrowserContainer:
     def __init__(self, port: int = 0) -> None:
         self.resolver: IBrowserResolverProtocol = BrowserBinaryResolver()
         self.selector: IBrowserSelectorProtocol = BrowserPortSelector()
-        self.executor: IBrowserExecutorProtocol = BrowserProcessExecutor()
+        self.executor: IBrowserLifecycleProtocol = BrowserProcessExecutor()
         self.connector: IBrowserConnectorProtocol = BrowserCdpConnector()
         self.session_flusher: IBrowserSessionFlushProtocol = BrowserSessionFlusher()
         self.kind_selector: IBrowserKindSelectorProtocol = BrowserKindSelector()
         self.exec_capability: BrowserExecCapability = BrowserExecCapability()
-        self.screenshot_capability: BrowserScreenshotCapability = (
-            BrowserScreenshotCapability()
-        )
         self.orchestrator: BrowserOrchestrator = BrowserOrchestrator(
             resolver=self.resolver,
             selector=self.selector,
@@ -108,22 +103,6 @@ class BrowserContainer:
         """
         return cast(IBrowserExecOrchestrator, self.orchestrator)
 
-    def get_exec_capability(self) -> BrowserExecCapability:
-        """Return browser execution capability."""
-        return self.exec_capability
-
-    def get_screenshot_capability(self) -> BrowserScreenshotCapability:
-        """Return browser screenshot capability."""
-        return self.screenshot_capability
-
     def get_driver(self) -> IBrowserDriverProtocol:
         """Return backward-compatible browser driver."""
         return self.driver
-
-    def get_session_flusher(self) -> IBrowserSessionFlushProtocol:
-        """Return the CDP session cookie flush capability."""
-        return self.session_flusher
-
-    def get_kind_selector(self) -> IBrowserKindSelectorProtocol:
-        """Return the browser kind selection capability."""
-        return self.kind_selector
