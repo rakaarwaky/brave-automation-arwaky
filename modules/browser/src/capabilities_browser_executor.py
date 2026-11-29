@@ -1,215 +1,285 @@
-"""Browser Subprocess Process Executor Capability (FR-003).
+"""Browser Exec Capability (FR-BAA-009).
 
-Launches, monitors, and terminates isolated Chromium browser processes.
+Implements IBrowserExecProtocol primitives over a Playwright Page handle
+acquired per-profile via BrowserOrchestrator. Calls outside an active
+session raise BraveBrowserError rather than auto-launching a browser.
+
+Each primitive is a synchronous call that dispatches to the async Playwright
+Page API through the module-level event-loop helper `_run()`.
 """
 
 from __future__ import annotations
 
-import os
-import shutil
-import signal
-import subprocess  # nosec B404
-import time
-import urllib.error
-import urllib.request
-from typing import Any, Final
+import asyncio
+import dataclasses
+from collections.abc import Mapping
+from typing import Any
 
-from modules.shared.src.browser.contract_browser_protocol import (
-    IBrowserExecutorProtocol,
-)
+from modules.shared.src.browser.contract_browser_protocol import IBrowserExecProtocol
 from modules.shared.src.common.taxonomy_common_error import BraveBrowserError
-from modules.shared.src.common.taxonomy_common_vo import PortNumber, ProfileName
-from modules.shared.src.common.utility_common_logger import logger
-
-_STANDARD_BROWSER_FLAGS: Final[list[str]] = [
-    "--no-first-run",
-    "--no-default-browser-check",
-    "--disable-blink-features=AutomationControlled",
-    "--lang=en-US",
-]
+from modules.shared.src.common.taxonomy_common_vo import (
+    PageInfo,
+    ProfileName,
+    TabInfo,
+)
 
 
-# ─── Block 1: Module Declaration ──────────────────────────
-class BrowserProcessExecutor(IBrowserExecutorProtocol):
-    """Capability implementing browser process lifecycle execution."""
+# ─── Block 1: Module Declaration ─────────────────────────
+class BrowserExecCapability(IBrowserExecProtocol):
+    """Capability implementing multi-profile browser execution primitives."""
 
-    def __init__(
+    def __init__(self) -> None:
+        self._active_pages: dict[str, Any] = {}
+        self._active_connections: dict[str, Any] = {}
+
+    # ─── Block 2: Module Contract ─────────────────────────
+    def new_tab(
         self,
-        readiness_timeout_seconds: int = 60,
-        poll_interval_seconds: float = 0.2,
-    ) -> None:
-        self._timeout_seconds = readiness_timeout_seconds
-        self._poll_interval = poll_interval_seconds
+        profile: ProfileName | str,
+        url: str,
+    ) -> dict[str, Any]:
+        """Open a new tab in the profile's browser and navigate to url.
 
-    # ─── Block 2: Module Contract ──────────────────────────
-    def execute_process(
+        The newly opened tab is registered as the profile's active page, so
+        subsequent primitives (goto_url, page_info, etc.) operate on it.
+        The ``title`` field is read from the freshly loaded tab.
+        """
+        page = self._require_page(profile)
+        context = page.context
+
+        async def _op() -> dict[str, Any]:
+            tab = await context.new_page()
+            await tab.goto(url, wait_until="domcontentloaded")
+            self._active_pages[str(profile)] = tab
+            return {
+                "page_id": str(id(tab)),
+                "url": url,
+                "title": await tab.title(),
+            }
+
+        return _run(_op())
+
+    def goto_url(
         self,
-        binary: str,
-        args: list[str],
-        port: PortNumber,
-        profile: ProfileName | str | None = None,
-        headless: bool = False,
-    ) -> subprocess.Popen[Any]:
-        """Spawn and monitor browser subprocess until debugging endpoint responds."""
-        prof_name = str(profile) if profile is not None else "Default"
-        cmd = [
-            binary,
-            *args,
-            f"--remote-debugging-port={port}",
-            f"--profile-directory={prof_name}",
-            *_STANDARD_BROWSER_FLAGS,
-            *_resolve_password_store_flags(),
-        ]
-        if headless:
-            cmd.append("--headless=new")
-        cmd.append("about:blank")
+        profile: ProfileName | str,
+        url: str,
+    ) -> dict[str, Any]:
+        """Navigate the current tab of the profile's browser to url."""
+        page = self._require_page(profile)
 
-        from modules.shared.src.common.utility_profile_guard import (
-            brave_is_running,
-            close_running_brave,
-        )
+        async def _op() -> dict[str, Any]:
+            await page.goto(url, wait_until="domcontentloaded")
+            return {"url": url}
 
-        if brave_is_running():
-            logger.info(
-                "Closing active Brave instance to acquire CDP remote debugging lock"
+        return _run(_op())
+
+    def page_info(self, profile: ProfileName | str) -> dict[str, Any]:
+        """Return current page info: url, title, width, height, etc.
+
+        ``viewport_size`` is ``None`` for headless pages launched with
+        ``no_viewport=True``; in that case ``width`` and ``height`` are
+        reported as 0.
+        """
+        page = self._require_page(profile)
+
+        async def _op() -> dict[str, Any]:
+            viewport = page.viewport_size or {}
+            info = PageInfo(
+                url=page.url,
+                title=await page.title(),
+                width=viewport.get("width", 0),
+                height=viewport.get("height", 0),
             )
-            close_running_brave()
+            return dataclasses.asdict(info)
 
-        logger.info(
-            "Executing browser process",
-            binary=binary,
-            port=port,
-            profile=prof_name,
-            headless=headless,
-        )
-        try:
-            proc = subprocess.Popen(  # nosec
-                cmd,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                start_new_session=True,
-            )
-        except FileNotFoundError as exc:
-            raise BraveBrowserError(f"Browser executable not found: {binary}") from exc
-        except Exception as exc:
-            raise BraveBrowserError(f"Failed to spawn browser process: {exc}") from exc
+        return _run(_op())
 
-        # Poll endpoint for readiness (200ms per attempt)
-        attempts = max(1, int(self._timeout_seconds / self._poll_interval))
-        endpoint = f"http://127.0.0.1:{port}/json/version"
-        last_exc: Exception | None = None
+    def click_at_xy(
+        self,
+        profile: ProfileName | str,
+        x: int,
+        y: int,
+    ) -> dict[str, Any]:
+        """Click at screen coordinates in the profile's browser."""
+        page = self._require_page(profile)
 
-        for i in range(attempts):
-            if proc.poll() is not None:
+        async def _op() -> dict[str, Any]:
+            await page.mouse.click(x, y)
+            return {"x": x, "y": y}
+
+        return _run(_op())
+
+    def type_text(
+        self,
+        profile: ProfileName | str,
+        text: str,
+    ) -> dict[str, Any]:
+        """Type text into the focused element of the profile's browser."""
+        page = self._require_page(profile)
+
+        async def _op() -> dict[str, Any]:
+            await page.keyboard.type(text)
+            return {"length": len(text)}
+
+        return _run(_op())
+
+    def js(
+        self,
+        profile: ProfileName | str,
+        code: str,
+    ) -> dict[str, Any]:
+        """Run JavaScript in the profile's current page."""
+        page = self._require_page(profile)
+
+        async def _op() -> dict[str, Any]:
+            result = await page.evaluate(code)
+            return {"result": result}
+
+        return _run(_op())
+
+    def cdp(
+        self,
+        profile: ProfileName | str,
+        method: str,
+        params: Mapping[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        """Send a raw Chrome DevTools Protocol command.
+
+        Raises ``BraveBrowserError`` if the page has no associated browser
+        context (e.g. a non-browser page) or if the CDP round-trip fails.
+        """
+        page = self._require_page(profile)
+        browser = page.context.browser
+
+        async def _op() -> dict[str, Any]:
+            if browser is None:
                 raise BraveBrowserError(
-                    f"Browser process exited prematurely with code {proc.returncode} "
-                    f"before CDP became ready (port {port})."
+                    "Page has no associated browser context for CDP"
                 )
-
-            time.sleep(self._poll_interval)
+            session = await browser.new_browser_cdp_session(page)
             try:
-                with urllib.request.urlopen(endpoint, timeout=2) as resp:  # nosec B310
-                    if resp.status == 200:
-                        logger.info(
-                            "Browser CDP endpoint ready",
-                            port=port,
-                            seconds=round((i + 1) * self._poll_interval, 2),
-                        )
-                        return proc
-            except (urllib.error.URLError, OSError, TimeoutError) as exc:
-                last_exc = exc
-                logger.debug(
-                    "CDP readiness probe failed",
-                    port=port,
-                    attempt=i + 1,
-                    error=str(exc),
+                result = await session.send(
+                    method, dict(params) if params is not None else {}
                 )
+            finally:
+                await session.detach()
+            return {"method": method, "result": result}
 
-        self.terminate_process(proc)
-        detail = f" Last error: {last_exc}" if last_exc else ""
-        raise BraveBrowserError(
-            f"Browser CDP did not respond at {endpoint} within {self._timeout_seconds}s.{detail}"
-        )
+        return _run(_op())
 
-    def terminate_process(self, proc: Any) -> None:
-        """Gracefully terminate or force-kill browser subprocess and its process tree."""
-        if proc is None:
-            return
-        if not isinstance(proc, subprocess.Popen):
-            return
+    def wait_for_load(self, profile: ProfileName | str) -> dict[str, Any]:
+        """Wait for the profile's current page to finish loading."""
+        page = self._require_page(profile)
 
-        pid = proc.pid
+        async def _op() -> dict[str, Any]:
+            await page.wait_for_load_state("load")
+            return {"url": page.url}
 
-        # Wait for the process to exit naturally (e.g. after CDP Browser.close).
-        # Chromium under Flatpak needs time to flush SQLite databases
-        # (Cookies, Web Data, Local Storage) to the profile directory on disk
-        # before it exits. Waiting here avoids interrupting that flush.
-        try:
-            proc.wait(timeout=60)
-            logger.info("Browser process exited naturally", pid=pid, code=proc.returncode)
-            return
-        except subprocess.TimeoutExpired:
-            pass
+        return _run(_op())
 
-        # Graceful termination: send SIGTERM so Chromium can shut down cleanly.
-        try:
-            pgid = os.getpgid(pid)
-            os.killpg(pgid, signal.SIGTERM)
-        except (ProcessLookupError, OSError):
-            pass
+    def list_tabs(self, profile: ProfileName | str) -> dict[str, Any]:
+        """List all open tabs in the profile's browser."""
+        page = self._require_page(profile)
+        context = page.context
 
-        proc.terminate()
-        try:
-            proc.wait(timeout=5)
-            logger.info("Browser process terminated gracefully", pid=pid)
-            return
-        except subprocess.TimeoutExpired:
-            logger.warning(
-                "Browser process did not exit within timeout, force killing", pid=pid
-            )
+        async def _op() -> dict[str, Any]:
+            tabs = [
+                dataclasses.asdict(
+                    TabInfo(page_id=str(id(p)), url=p.url, title=await p.title())
+                )
+                for p in context.pages
+            ]
+            return {"tabs": tabs}
 
-        # Flatpak sandbox kill as last resort only (sends SIGKILL to whole sandbox).
-        if shutil.which("flatpak"):
-            subprocess.run(  # nosec
-                ["flatpak", "kill", "com.brave.Browser"],
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                check=False,
-            )
+        return _run(_op())
 
-        try:
-            pgid = os.getpgid(pid)
-            os.killpg(pgid, signal.SIGKILL)
-        except (ProcessLookupError, OSError):
-            pass
+    def screenshot(
+        self, profile: ProfileName | str, full_page: bool = True
+    ) -> dict[str, Any]:
+        """Capture a screenshot of the profile's current browser view.
 
-        try:
-            proc.kill()
-        except (subprocess.SubprocessError, OSError) as exc:
-            logger.error(
-                "Error while terminating browser process", pid=pid, error=str(exc)
-            )
-        finally:
-            time.sleep(0.8)
+        Returns ``{"data": <raw png bytes>, "bytes": N, "full_page": bool}``
+        so callers can persist or transmit the image.
+        """
+        page = self._require_page(profile)
 
-    def is_process_running(self, proc: Any) -> bool:
-        """Check if browser process is currently active."""
-        if proc is None:
-            return False
-        if isinstance(proc, subprocess.Popen):
-            return proc.poll() is None
-        return False
+        async def _op() -> dict[str, Any]:
+            data = await page.screenshot(full_page=full_page)
+            return {
+                "data": data,
+                "bytes": len(data),
+                "full_page": full_page,
+            }
 
-    # ─── Block 3: Module Helpers ──────────────────────────
+        return _run(_op())
+
+    # ─── Block 3: Module Helpers ─────────────────────────
+    def bind_page(self, profile: ProfileName | str, page: Any) -> None:
+        """Register an active Page handle for a profile's session."""
+        self._active_pages.update({str(profile): page})
+
+    def bind_connection(self, profile: ProfileName | str, conn: Any) -> None:
+        """Register the CDP connection for a profile's attach-only session.
+
+        The connection is closed by ``release_page`` so attach-only sessions
+        do not leak Playwright/CDP resources.
+        """
+        self._active_connections.update({str(profile): conn})
+
+    def release_page(self, profile: ProfileName | str) -> None:
+        """Remove the Page handle for a profile's session.
+
+        If a CDP connection was registered via ``bind_connection``, close it
+        first so attach-only sessions release their Playwright/CDP resources.
+        """
+        key = str(profile)
+        conn = self._active_connections.pop(key, None)
+        if conn is not None:
+            try:
+                asyncio.run(conn.__aexit__(None, None, None))
+            except (OSError, RuntimeError):
+                pass
+        self._active_pages.pop(key, None)
+
+    def has_page(self, profile: ProfileName | str) -> bool:
+        """Return True if a Page handle is bound for the profile's session."""
+        return str(profile) in self._active_pages
+
     def __repr__(self) -> str:
-        return f"BrowserProcessExecutor(readiness_timeout={self._timeout_seconds})"
+        return "BrowserExecCapability()"
+
+    def _require_page(self, profile: ProfileName | str) -> Any:
+        """Return the Page handle for an active session; raise outside one."""
+        key = str(profile)
+        page = self._active_pages.get(key)
+        if page is None:
+            raise BraveBrowserError(
+                f"No active browser session for profile {key!r}; "
+                "call bind_page(profile, page) before invoking "
+                "browser_exec primitives."
+            )
+        return page
 
 
-def _resolve_password_store_flags() -> list[str]:
-    """Auto-detect OS keyring by default; allow explicit opt-in to basic store."""
-    if os.environ.get("BAA_INSECURE_PASSWORD_STORE") == "1":
-        logger.warning(
-            "Using basic (plaintext SQLite) password store via BAA_INSECURE_PASSWORD_STORE=1"
-        )
-        return ["--password-store=basic"]
-    return []
+def _run(coro: Any) -> Any:
+    """Await an async Playwright operation synchronously.
+
+    Raises ``BraveBrowserError`` if called from inside a running event loop,
+    or wraps any non-``BraveBrowserError`` exception raised by the awaited
+    operation (e.g. ``playwright.Error``, ``TimeoutError``, ``OSError``) so
+    callers only see ``BraveBrowserError``.
+    """
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        try:
+            return asyncio.run(coro)
+        except BraveBrowserError:
+            raise
+        except Exception as exc:
+            raise BraveBrowserError(str(exc)) from exc
+    raise BraveBrowserError(
+        "BrowserExecCapability primitives are synchronous and must not be "
+        "called from inside a running event loop; use the async orchestrator "
+        "flow instead."
+    )

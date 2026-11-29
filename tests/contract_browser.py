@@ -10,13 +10,13 @@ import inspect
 
 from modules.browser.src.agent_browser_orchestrator import BrowserOrchestrator
 from modules.browser.src.capabilities_browser_connector import BrowserCdpConnector
-from modules.browser.src.capabilities_browser_executor import BrowserProcessExecutor
+from modules.browser.src.capabilities_browser_lifecycle import BrowserProcessExecutor
 from modules.browser.src.capabilities_browser_resolver import BrowserBinaryResolver
 from modules.browser.src.capabilities_browser_selector import BrowserPortSelector
 from modules.shared.src.browser.contract_browser_aggregate import IBrowserAggregate
 from modules.shared.src.browser.contract_browser_protocol import (
     IBrowserConnectorProtocol,
-    IBrowserExecutorProtocol,
+    IBrowserLifecycleProtocol,
     IBrowserResolverProtocol,
     IBrowserSelectorProtocol,
 )
@@ -41,9 +41,9 @@ class TestBrowserContract:
         assert callable(selector.select_free_port)
 
     def test_browser_executor_implements_protocol(self) -> None:
-        assert issubclass(BrowserProcessExecutor, IBrowserExecutorProtocol)
+        assert issubclass(BrowserProcessExecutor, IBrowserLifecycleProtocol)
         executor = BrowserProcessExecutor()
-        assert isinstance(executor, IBrowserExecutorProtocol)
+        assert isinstance(executor, IBrowserLifecycleProtocol)
         assert hasattr(executor, "execute_process")
         assert hasattr(executor, "terminate_process")
         assert hasattr(executor, "is_process_running")

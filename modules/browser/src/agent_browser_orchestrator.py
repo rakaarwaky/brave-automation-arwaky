@@ -22,8 +22,8 @@ from modules.shared.src.browser.contract_browser_aggregate import IBrowserAggreg
 from modules.shared.src.browser.contract_browser_protocol import (
     IBrowserConnectorProtocol,
     IBrowserExecProtocol,
-    IBrowserExecutorProtocol,
     IBrowserKindSelectorProtocol,
+    IBrowserLifecycleProtocol,
     IBrowserResolverProtocol,
     IBrowserSelectorProtocol,
     IBrowserSessionFlushProtocol,
@@ -68,7 +68,7 @@ class BrowserOrchestrator(IBrowserAggregate):
         self,
         resolver: IBrowserResolverProtocol,
         selector: IBrowserSelectorProtocol,
-        executor: IBrowserExecutorProtocol,
+        executor: IBrowserLifecycleProtocol,
         connector: IBrowserConnectorProtocol,
         session_flusher: IBrowserSessionFlushProtocol | None = None,
         kind_selector: IBrowserKindSelectorProtocol | None = None,
@@ -420,31 +420,29 @@ class BrowserOrchestrator(IBrowserAggregate):
                 "browser_exec primitives."
             )
 
-        if op == "new_tab":
-            return cap.new_tab(profile, request.url or "about:blank")
-        if op == "goto_url":
-            return cap.goto_url(profile, request.url or "about:blank")
-        if op == "page_info":
-            return cap.page_info(profile)
         if op == "click_at_xy":
             if request.x is None or request.y is None:
                 raise BraveBrowserError("click_at_xy requires x and y.")
             return cap.click_at_xy(profile, request.x, request.y)
-        if op == "type_text":
-            return cap.type_text(profile, request.text or "")
-        if op == "js":
-            return cap.js(profile, request.code or "")
         if op == "cdp":
             if not request.method:
                 raise BraveBrowserError("cdp requires a method.")
             return cap.cdp(profile, request.method, request.params)
-        if op == "wait_for_load":
-            return cap.wait_for_load(profile)
-        if op == "list_tabs":
-            return cap.list_tabs(profile)
-        if op == "screenshot":
-            return cap.screenshot(profile, request.full_page)
-        raise BraveBrowserError(f"Unknown browser exec op: {op!r}")
+
+        table = {
+            "new_tab": lambda: cap.new_tab(profile, request.url or "about:blank"),
+            "goto_url": lambda: cap.goto_url(profile, request.url or "about:blank"),
+            "page_info": lambda: cap.page_info(profile),
+            "type_text": lambda: cap.type_text(profile, request.text or ""),
+            "js": lambda: cap.js(profile, request.code or ""),
+            "wait_for_load": lambda: cap.wait_for_load(profile),
+            "list_tabs": lambda: cap.list_tabs(profile),
+            "screenshot": lambda: cap.screenshot(profile, request.full_page),
+        }
+        handler = table.get(op)
+        if handler is None:
+            raise BraveBrowserError(f"Unknown browser exec op: {op!r}")
+        return handler()
 
     def _require_page(self, profile: ProfileName | str) -> None:
         """Ensure a Page is bound for the profile; raise outside a session."""
