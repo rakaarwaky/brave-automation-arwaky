@@ -6,6 +6,7 @@ launching a browser.
 from __future__ import annotations
 
 from modules.omniroute.src.root_omniroute_container import OmniRouteContainer
+
 from modules.shared.src.common.taxonomy_common_vo import (
     OmniRouteRequest,
     OmniRouteResponse,

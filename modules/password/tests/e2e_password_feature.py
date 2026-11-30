@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from modules.password.src.root_password_container import PasswordContainer
+
 from modules.shared.src.common.taxonomy_common_vo import (
     PasswordRequest,
     PasswordResponse,

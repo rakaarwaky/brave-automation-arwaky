@@ -15,13 +15,14 @@ from modules.google.src.capabilities_google_login import GoogleLoginAutomation
 from modules.google.src.capabilities_google_logout import GoogleLogoutAutomation
 from modules.google.src.capabilities_google_session import GoogleSessionStorage
 from modules.google.src.root_google_container import GoogleContainer
-from modules.shared.src.common.taxonomy_common_vo import GoogleRequest, GoogleResponse
 from modules.shared.src.google.contract_google_aggregate import IGoogleAggregate
 from modules.shared.src.google.contract_google_protocol import (
     IGoogleLoginProtocol,
     IGoogleLogoutProtocol,
     IGoogleSessionProtocol,
 )
+
+from modules.shared.src.common.taxonomy_common_vo import GoogleRequest, GoogleResponse
 
 
 class TestGoogleContract:

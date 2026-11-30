@@ -118,3 +118,20 @@ __all__ = [
     "write_port_entry",
     "write_private_text",
 ]
+
+
+# ─── 9router shared kernel ──────────────────────────────────────────────
+# The directory is named ``9router`` but Python package names cannot start
+# with a digit. Register a ``ninerouter`` alias so callers can use normal
+# ``from modules.shared.src.ninerouter... import`` syntax.
+import sys as _sys
+from importlib import import_module as _import_module
+
+_ninerouter = _import_module("modules.shared.src.9router")
+_sys.modules.setdefault("modules.shared.src.ninerouter", _ninerouter)
+
+# The 9router feature module (modules/9router) is not a valid Python package
+# name either. Import it so its submodules resolve, and expose it under a
+# digit-safe alias for ``from ... import`` syntax.
+_feature_9router = _import_module("modules.9router")
+_sys.modules.setdefault("modules.feature_9router", _feature_9router)

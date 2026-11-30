@@ -1,0 +1,629 @@
+"""Orchestrator for agy / kilocode / cline provider connections on 9router.
+
+9router clone of ``modules.omniroute.src.agent_omniroute_orchestrator``.
+
+Wires a shared browser aggregate + one 9router capability each for agy,
+kilocode, and cline into a single ``INineRouterAggregate.execute`` entry
+point. The three consumer verbs (``agy_connect``, ``kilocode_connect``,
+``cline_connect``) are dispatched on the shared ``OmniRouteRequest`` envelope;
+all provider-dialog and SQLite specifics live in the 9router capability files.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import concurrent.futures
+import logging
+from collections.abc import Coroutine
+from typing import TYPE_CHECKING, Any
+
+from modules.shared.src.browser.contract_browser_aggregate import IBrowserAggregate
+from modules.shared.src.common.taxonomy_common_error import BraveBrowserError
+from modules.shared.src.common.taxonomy_common_vo import (
+    AuthUrl,
+    BaseUrl,
+    CallbackUrl,
+    EmailAddress,
+    OmniRouteRequest,
+    OmniRouteResponse,
+    ProfileName,
+    TimeoutSeconds,
+)
+from modules.shared.src.ninerouter.contract_9router_aggregate import (
+    INineRouterAggregate,
+)
+from modules.shared.src.ninerouter.contract_9router_protocol import (
+    BraveProcess,
+    INineRouterAgyProtocol,
+    INineRouterClineProtocol,
+    INineRouterKilocodeProtocol,
+    NineRouterDashboardSession,
+)
+from modules.shared.src.ninerouter.taxonomy_9router_constant import (
+    NINE_ROUTER_DEFAULT_BASE_URL,
+)
+
+if TYPE_CHECKING:
+    from playwright.async_api import Page
+
+logger = logging.getLogger(__name__)
+
+
+class NineRouterOrchestrator(INineRouterAggregate):
+    """Wires browser + 9router capability into a single aggregate execute()."""
+
+    def __init__(
+        self,
+        capability: INineRouterAgyProtocol,
+        browser_agg: IBrowserAggregate | None = None,
+        kilocode_capability: INineRouterKilocodeProtocol | None = None,
+        cline_capability: INineRouterClineProtocol | None = None,
+    ):
+        self.capability = capability
+        self.browser = browser_agg
+        self.kilocode: INineRouterKilocodeProtocol | None = kilocode_capability
+        self.cline: INineRouterClineProtocol | None = cline_capability
+
+    # ── aggregate entry point ───────────────────────────────────
+
+    def execute(self, request: OmniRouteRequest) -> OmniRouteResponse:
+        request = self._normalize_request(request)
+        if request.op == "kilocode_connect":
+            return self._execute_kilocode(request)
+        if request.op == "cline_connect":
+            return self._execute_cline(request)
+        if request.op != "agy_connect":
+            return OmniRouteResponse(
+                op=request.op,
+                ok=False,
+                payload=None,
+                error=f"Unsupported op: {request.op}",
+            )
+        if not request.profile_name:
+            logger.info("No profile given; running full csv connect batch.")
+            coro = self._batch_agy(request)
+            return self._run_blocking(coro)
+        logger.info("Connecting single profile: %s", request.profile_name)
+        coro = self._single_agy(request)
+        return self._run_blocking(coro)
+
+    def _normalize_request(self, request: OmniRouteRequest) -> OmniRouteRequest:
+        """Ensure the request targets the 9router dashboard when no URL is supplied.
+
+        ``OmniRouteRequest`` defaults ``base_url`` to the OmniRoute dashboard; when
+        a caller omits ``base_url`` we substitute the 9router default so the same
+        aggregate runs against 9router. An explicitly supplied URL is kept.
+        """
+        if request.base_url in ("", "http://127.0.0.1:7777"):
+            import dataclasses
+
+            return dataclasses.replace(request, base_url=NINE_ROUTER_DEFAULT_BASE_URL)
+        return request
+
+    @staticmethod
+    def _run_blocking(
+        coro: Coroutine[Any, Any, OmniRouteResponse],
+    ) -> OmniRouteResponse:
+        """Run an async coroutine to completion on this thread."""
+        try:
+            asyncio.get_running_loop()
+        except RuntimeError:
+            return asyncio.run(coro)
+        with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+            return pool.submit(asyncio.run, coro).result()
+
+    # ── single-profile path ─────────────────────────────────────
+
+    async def _single_agy(self, request: OmniRouteRequest) -> OmniRouteResponse:
+        try:
+            creds = self.capability.load_connect_targets(request.csv_path)
+            if request.profile_name not in creds:
+                return OmniRouteResponse(
+                    op="agy_connect",
+                    ok=False,
+                    payload=None,
+                    error=f"Profile {request.profile_name!r} not found in CSV",
+                )
+            account = creds[request.profile_name]
+            session = self.capability.open_dashboard_session(
+                BaseUrl(request.base_url),
+                BaseUrl(request.dash_password),
+                headless=request.headless,
+            )
+            auth_url = self.capability.dashboard_auth_url(session)
+            logger.info("Dashboard returns auth url for agy provider.")
+            acct_email = str(self.capability.normalize_email(account))
+            acct_pw = str(
+                account.get("password", "")
+                if isinstance(account, dict)
+                else getattr(account, "password", "")
+            )
+            result = await self._run_oauth(
+                session,
+                auth_url,
+                request,
+                acct_email,
+                acct_pw,
+                profile_name=request.profile_name,
+            )
+            self.capability.close_dashboard_session(session)
+            return result
+        except Exception as exc:
+            logger.exception("Single-agy failed for %s", request.profile_name)
+            return OmniRouteResponse(
+                op="agy_connect", ok=False, payload=None, error=str(exc)
+            )
+
+    # ── batch path ──────────────────────────────────────────────
+
+    async def _batch_agy(self, request: OmniRouteRequest) -> OmniRouteResponse:
+        results: list[dict[str, Any]] = []
+        session = None
+        try:
+            session = self.capability.open_dashboard_session(
+                BaseUrl(request.base_url),
+                BaseUrl(request.dash_password),
+                headless=request.headless,
+            )
+            auth_url = self.capability.dashboard_auth_url(session)
+            existing = set()
+            if request.skip_existing:
+                existing = self.capability.existing_agy_emails()
+                logger.info(
+                    "Already-connected emails (%d): %s",
+                    len(existing),
+                    sorted(existing)[:5],
+                )
+            creds = self.capability.load_connect_targets(request.csv_path)
+            total = len(creds)
+            for idx, (profile_name, account) in enumerate(creds.items(), start=1):
+                acct_email = str(self.capability.normalize_email(account))
+                acct_pw = str(
+                    account.get("password", "")
+                    if isinstance(account, dict)
+                    else getattr(account, "password", "")
+                )
+                if request.skip_existing and acct_email in existing:
+                    msg = f"[{idx}/{total}] {profile_name}: skip (already connected)"
+                    logger.info(msg)
+                    results.append(
+                        {
+                            "profile": profile_name,
+                            "ok": True,
+                            "email": account.email,
+                            "skip": True,
+                        }
+                    )
+                    continue
+                msg = f"[{idx}/{total}] {profile_name} starting..."
+                logger.info(msg)
+                r = await self._run_oauth(
+                    session,
+                    auth_url,
+                    request,
+                    acct_email,
+                    acct_pw,
+                    profile_name=profile_name,
+                )
+                summary = {
+                    "profile": profile_name,
+                    "ok": r.ok,
+                    "email": acct_email,
+                    "message": r.error or "",
+                }
+                results.append(summary)
+                status = "OK" if r.ok else f"FAIL ({r.error})"
+                ok_count, total_count = self.capability.summarize_connect_results(
+                    results
+                )
+                msg2 = f"[{idx}/{total}] {profile_name} -> {status}  {ok_count} connections"
+                logger.info(msg2)
+                if request.delay_between > 0:
+                    await asyncio.sleep(request.delay_between)
+        except Exception as exc:
+            logger.exception("Batch failed before first profile")
+            return OmniRouteResponse(
+                op="agy_connect", ok=False, payload=None, error=str(exc)
+            )
+        finally:
+            if session is not None:
+                self.capability.close_dashboard_session(session)
+        total_ok, total_count = self.capability.summarize_connect_results(results)
+        msg = f"Done — {total_ok}/{total_count} agy accounts connected."
+        logger.info(msg)
+        return OmniRouteResponse(
+            op="agy_connect", ok=(total_ok == total_count), payload=results, error=None
+        )
+
+    # ── core oauth runner ───────────────────────────────────────
+
+    async def _run_oauth(
+        self,
+        session: NineRouterDashboardSession,
+        auth_url: AuthUrl,
+        request: OmniRouteRequest,
+        email: str,
+        password: str,
+        profile_name: str | None = None,
+    ) -> OmniRouteResponse:
+        if self.browser is not None and profile_name is not None:
+            try:
+                async with self.browser.execute(
+                    profile=profile_name,
+                    headless=request.headless,
+                    attach_only=getattr(request, "attach_only", False),
+                    cdp_port=getattr(request, "cdp_port", None),
+                ) as page:
+                    return await self._do_oauth_flow(
+                        page, session, auth_url, request, email, password
+                    )
+            except (OSError, RuntimeError, BraveBrowserError):
+                logger.warning(
+                    "baa CDP path failed for %s; dashboard-only callback fallback.",
+                    email,
+                )
+                cb_result = self.capability.dashboard_submit_callback(
+                    session, CallbackUrl(str(auth_url))
+                )
+                return OmniRouteResponse(
+                    op="agy_connect",
+                    ok=bool(cb_result.get("submitted")),
+                    payload=cb_result,
+                    error=None,
+                )
+        # Fallback: launch a fresh browser via _launch_brave_for_profile
+        try:
+            page = await self._launch_brave_for_profile(str(auth_url), request.headless)
+        except (OSError, RuntimeError):
+            logger.warning(
+                "Could not launch brave for profile — dashboard-only callback fallback."
+            )
+            cb_result = self.capability.dashboard_submit_callback(
+                session, CallbackUrl(str(auth_url))
+            )
+            return OmniRouteResponse(
+                op="agy_connect",
+                ok=bool(cb_result.get("submitted")),
+                payload=cb_result,
+                error=None,
+            )
+        try:
+            result = await self._do_oauth_flow(
+                page, session, auth_url, request, email, password
+            )
+            return result
+        finally:
+            try:
+                await page.close()
+            except (OSError, RuntimeError):
+                pass
+
+    async def _do_oauth_flow(
+        self,
+        page: Page,
+        session: NineRouterDashboardSession,
+        auth_url: AuthUrl,
+        request: OmniRouteRequest,
+        email: str,
+        password: str,
+    ) -> OmniRouteResponse:
+        """Run the OAuth callback flow on a bound or freshly-launched Page."""
+        try:
+            ok_result = await self.capability.connect_agy_oauth(
+                page,
+                auth_url,
+                EmailAddress(email),
+                password,
+                challenge_wait_seconds=request.challenge_wait_seconds,
+            )
+            callback_url = self._extract_callback_url(page.url, auth_url)
+            if ok_result.get("ok"):
+                final_result = self.capability.dashboard_submit_callback(
+                    session, CallbackUrl(callback_url)
+                )
+                return OmniRouteResponse(
+                    op="agy_connect", ok=True, payload=final_result, error=None
+                )
+            payload = {"challenge": True, **ok_result}
+            return OmniRouteResponse(
+                op="agy_connect",
+                ok=False,
+                payload=payload,
+                error=ok_result.get("message"),
+            )
+        except (
+            OSError,
+            RuntimeError,
+            TimeoutError,
+            ValueError,
+            BraveBrowserError,
+        ) as exc:
+            logger.warning(
+                "OAuth run for %s failed with exception.", email, exc_info=True
+            )
+            return OmniRouteResponse(
+                op="agy_connect", ok=False, payload=None, error=str(exc)
+            )
+
+    # ── helpers ─────────────────────────────────────────────────
+
+    async def _launch_brave_for_profile(self, initial_url: str, headless: bool) -> Page:
+        """Launch Brave (headful so user can solve CAPTCHA) and navigate to ``initial_url``."""
+        from playwright.async_api import async_playwright
+
+        pw = await async_playwright().start()
+        browser = await pw.chromium.launch(headless=False)
+        ctx = await browser.new_context()
+        page = await ctx.new_page()
+        try:
+            await page.goto(initial_url)
+            await page.wait_for_load_state("domcontentloaded")
+            return page
+        except Exception:
+            await page.close()
+            raise
+
+    @staticmethod
+    def _extract_callback_url(redirect_url: str, auth_url: AuthUrl) -> str:
+        from modules.shared.src.ninerouter.taxonomy_9router_constant import (
+            NINE_ROUTER_CALLBACK_HOSTS,
+        )
+
+        if any(host in redirect_url for host in NINE_ROUTER_CALLBACK_HOSTS):
+            return redirect_url
+        return str(auth_url)
+
+    # ── kilocode provider path (device-auth flow, sync) ─────────
+
+    def _execute_kilocode(self, request: OmniRouteRequest) -> OmniRouteResponse:
+        """Connect profiles to Kilo Code: device-auth URL -> Brave Google session -> approval."""
+        if self.kilocode is None:
+            return OmniRouteResponse(
+                op="kilocode_connect",
+                ok=False,
+                payload=None,
+                error="Kilocode capability not configured",
+            )
+
+        import time as _time
+
+        targets = self.kilocode.load_connect_targets(request.csv_path)
+        if request.profile_name:
+            if request.profile_name not in targets:
+                return OmniRouteResponse(
+                    op="kilocode_connect",
+                    ok=False,
+                    payload=None,
+                    error=f"Profile {request.profile_name!r} not found in CSV",
+                )
+            targets = {request.profile_name: targets[request.profile_name]}
+
+        existing: set[str] = set()
+        if request.skip_existing:
+            existing = self.kilocode.existing_kilocode_emails()
+            logger.info("Already-connected kilocode emails (%d).", len(existing))
+
+        results: list[dict[str, Any]] = []
+        total = len(targets)
+        brave_proc: BraveProcess | None = None
+        dash_pw: object | None = None
+        dash_browser: object | None = None
+        current_profile = ""
+        try:
+            for idx, (profile_name, account) in enumerate(targets.items(), start=1):
+                current_profile = profile_name
+                email = str(self.kilocode.normalize_email(account))
+                if request.skip_existing and email in existing:
+                    msg = f"[{idx}/{total}] {profile_name}: skip (already connected)"
+                    logger.info(msg)
+                    results.append(
+                        {
+                            "profile": profile_name,
+                            "ok": True,
+                            "email": email,
+                            "skip": True,
+                        }
+                    )
+                    continue
+                msg = f"[{idx}/{total}] {profile_name} starting..."
+                logger.info(msg)
+                dash_pw, dash_browser, _dash_page, dev_url = (
+                    self.kilocode.open_dashboard_and_get_device_url_pw(
+                        BaseUrl(request.base_url),
+                        BaseUrl(request.dash_password),
+                        headless=request.headless,
+                    )
+                )
+                self.kilocode.close_brave(brave_proc)
+                brave_proc = self.kilocode.launch_brave_profile(
+                    ProfileName(profile_name)
+                )
+                outcome = self.kilocode.drive_device_auth(
+                    AuthUrl(dev_url),
+                    EmailAddress(email),
+                    profile_name=ProfileName(profile_name),
+                    shared_pw=dash_pw,
+                    challenge_wait_seconds=TimeoutSeconds(
+                        request.challenge_wait_seconds
+                    ),
+                )
+                self.kilocode.close_dashboard_session(dash_pw, dash_browser)
+                dash_browser = None
+                dash_pw = None
+                ok = bool(outcome.get("ok"))
+                if ok:
+                    ok = self.kilocode.wait_for_kilocode_connection(
+                        EmailAddress(email), timeout=TimeoutSeconds(90)
+                    )
+                summary = {
+                    "profile": profile_name,
+                    "ok": ok,
+                    "email": email,
+                    "message": outcome.get("message", ""),
+                }
+                results.append(summary)
+                ok_count, _ = self.kilocode.summarize_connect_results(results)
+                status = "OK" if ok else f"FAIL ({summary['message']})"
+                msg2 = (
+                    f"[{idx}/{total}] {profile_name} -> {status}  {ok_count} connected"
+                )
+                logger.info(msg2)
+                if request.delay_between > 0:
+                    _time.sleep(request.delay_between)
+        except Exception as exc:
+            logger.exception("Kilocode batch failed at profile %s", current_profile)
+            return OmniRouteResponse(
+                op="kilocode_connect", ok=False, payload=results or None, error=str(exc)
+            )
+        finally:
+            self.kilocode.close_brave(brave_proc)
+            if dash_browser is not None:
+                self.kilocode.close_dashboard_session(dash_pw, dash_browser)
+        total_ok, total_count = self.kilocode.summarize_connect_results(results)
+        msg = f"Done — {total_ok}/{total_count} kilocode accounts connected."
+        logger.info(msg)
+        return OmniRouteResponse(
+            op="kilocode_connect",
+            ok=(total_ok == total_count),
+            payload=results,
+            error=None,
+        )
+
+    # ── cline provider path (OAuth redirect flow, sync) ─────────
+
+    def _execute_cline(self, request: OmniRouteRequest) -> OmniRouteResponse:
+        """Connect profiles to Cline: auth URL -> Brave Google session -> callback paste."""
+        if self.cline is None:
+            return OmniRouteResponse(
+                op="cline_connect",
+                ok=False,
+                payload=None,
+                error="Cline capability not configured",
+            )
+
+        import time as _time
+
+        targets = self.cline.load_connect_targets(request.csv_path)
+        if request.profile_name:
+            if request.profile_name not in targets:
+                return OmniRouteResponse(
+                    op="cline_connect",
+                    ok=False,
+                    payload=None,
+                    error=f"Profile {request.profile_name!r} not found in CSV",
+                )
+            targets = {request.profile_name: targets[request.profile_name]}
+
+        existing: set[str] = set()
+        if request.skip_existing:
+            existing = self.cline.existing_cline_emails()
+            logger.info("Already-connected cline emails (%d).", len(existing))
+
+        results: list[dict[str, Any]] = []
+        total = len(targets)
+        brave_proc: BraveProcess | None = None
+        dash_pw: object | None = None
+        dash_browser: object | None = None
+        current_profile = ""
+        try:
+            for idx, (profile_name, account) in enumerate(targets.items(), start=1):
+                current_profile = profile_name
+                email = (
+                    account.get("username", f"{profile_name}@gmail.com")
+                    if isinstance(account, dict)
+                    else getattr(account, "username", "")
+                )
+                pw_str = str(
+                    account.get("password", "")
+                    if isinstance(account, dict)
+                    else getattr(account, "password", "")
+                )
+                if request.skip_existing and email in existing:
+                    msg = f"[{idx}/{total}] {profile_name}: skip (already connected)"
+                    logger.info(msg)
+                    results.append(
+                        {
+                            "profile": profile_name,
+                            "ok": True,
+                            "email": email,
+                            "skip": True,
+                        }
+                    )
+                    continue
+                msg = f"[{idx}/{total}] {profile_name} starting..."
+                logger.info(msg)
+                dash_pw, dash_browser, auth_url = (
+                    self.cline.open_dashboard_and_get_auth_url(
+                        BaseUrl(request.base_url),
+                        BaseUrl(request.dash_password),
+                        headless=request.headless,
+                    )
+                )
+                self.cline.close_brave(brave_proc)
+                brave_proc = self.cline.launch_brave_profile(ProfileName(profile_name))
+                outcome = self.cline.drive_cline_auth(
+                    auth_url,
+                    EmailAddress(email),
+                    pw_str,
+                    profile_name=ProfileName(profile_name),
+                    shared_pw=dash_pw,
+                    challenge_wait_seconds=TimeoutSeconds(
+                        min(request.challenge_wait_seconds, 120)
+                    ),
+                )
+                callback_url = outcome.get("callback_url", "")
+                if not callback_url:
+                    summary = {
+                        "profile": profile_name,
+                        "ok": False,
+                        "email": email,
+                        "message": "no_callback_url",
+                    }
+                    results.append(summary)
+                    logger.warning(
+                        "[%d/%d] %s -> no callback URL", idx, total, profile_name
+                    )
+                    # Always clean up dashboard before next profile
+                    self.cline.close_dashboard_session(dash_pw, dash_browser)
+                    dash_browser = None
+                    dash_pw = None
+                    continue
+                # Submit callback URL to dashboard
+                self.cline.dashboard_submit_callback(
+                    dash_browser, CallbackUrl(callback_url)
+                )
+                ok = bool(outcome.get("ok"))
+                if ok:
+                    ok = self.cline.wait_for_cline_connection(
+                        EmailAddress(email), timeout=TimeoutSeconds(90)
+                    )
+                self.cline.close_dashboard_session(dash_pw, dash_browser)
+                dash_browser = None
+                dash_pw = None
+                summary = {
+                    "profile": profile_name,
+                    "ok": ok,
+                    "email": email,
+                    "message": outcome.get("message", ""),
+                }
+                results.append(summary)
+                status = "OK" if ok else f"FAIL ({summary['message']})"
+                msg2 = f"[{idx}/{total}] {profile_name} -> {status}"
+                logger.info(msg2)
+                if request.delay_between > 0:
+                    _time.sleep(request.delay_between)
+        except Exception as exc:
+            logger.exception("Cline batch failed at profile %s", current_profile)
+            return OmniRouteResponse(
+                op="cline_connect", ok=False, payload=results or None, error=str(exc)
+            )
+        finally:
+            self.cline.close_brave(brave_proc)
+            if dash_browser is not None:
+                self.cline.close_dashboard_session(dash_pw, dash_browser)
+        total_ok, total_count = self.cline.summarize_connect_results(results)
+        msg = f"Done — {total_ok}/{total_count} cline accounts connected."
+        logger.info(msg)
+        return OmniRouteResponse(
+            op="cline_connect", ok=(total_ok == total), payload=results, error=None
+        )

@@ -10,16 +10,17 @@ from modules.password.src.capabilities_password_importer import PasswordImporter
 from modules.password.src.capabilities_password_lister import PasswordLister
 from modules.password.src.capabilities_password_reset import PasswordResetter
 from modules.password.src.root_password_container import PasswordContainer
-from modules.shared.src.common.taxonomy_common_vo import (
-    PasswordRequest,
-    PasswordResponse,
-)
 from modules.shared.src.password.contract_password_aggregate import IPasswordAggregate
 from modules.shared.src.password.contract_password_protocol import (
     IPasswordExporterProtocol,
     IPasswordImporterProtocol,
     IPasswordListerProtocol,
     IPasswordResetterProtocol,
+)
+
+from modules.shared.src.common.taxonomy_common_vo import (
+    PasswordRequest,
+    PasswordResponse,
 )
 
 
