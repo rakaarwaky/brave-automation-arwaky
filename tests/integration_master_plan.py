@@ -15,7 +15,7 @@ from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
-from modules.browser.src.capabilities_browser_executor import (
+from modules.browser.src.capabilities_browser_lifecycle import (
     _resolve_password_store_flags,
 )
 from modules.google.src.agent_google_orchestrator import GoogleOrchestrator
