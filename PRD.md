@@ -126,6 +126,24 @@ Automate dashboard login and OAuth/device-auth provider workflows for agy and ki
 2. Orchestrator connects to OmniRoute dashboard and retrieves auth URLs.
 3. Brave performs OAuth/device approval and updates connection status.
 
+### PR-BAA-008: 9router Provider Automation
+
+#### User Stories
+
+| As a | I want | So that | Priority |
+|------|--------|---------|----------|
+| Automation Engineer | Connect Brave profiles to 9router providers via `baa nr` | The 9router gateway authenticates across isolated profiles just like OmniRoute | P2 |
+
+#### Proposed Solution
+
+A 9router clone of the OmniRoute feature targeted at `http://localhost:20128` (dashboard `/dashboard/`, login `/login`, local DB `~/.9router/db/data.sqlite`, `providerConnections` table). Same three provider workflows — Antigravity (agy) Google OAuth, Kilo Code device-auth, Cline OAuth redirect.
+
+#### Main User Flow
+
+1. User invokes `baa nr agy` / `baa nr kilocode` / `baa nr cline`.
+2. Orchestrator connects to the 9router dashboard and retrieves auth/device URLs.
+3. Brave performs OAuth/device approval; the 9router `providerConnections` table records the connection.
+
 ### PR-BAA-005: Password Storage Management
 
 #### User Stories

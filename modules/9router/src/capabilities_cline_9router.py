@@ -102,19 +102,12 @@ class ClineNineRouterAutomation(INineRouterClineProtocol):
         page.goto(f"{base_str}{NINE_ROUTER_CLINE_PROVIDER_PAGE}", wait_until="domcontentloaded")
         page.wait_for_timeout(2500)
 
-        # Click Connect
-        page.get_by_role("button", name=re.compile(r"^connect$", re.IGNORECASE)).first.click()
-        page.wait_for_timeout(1500)
+        # 9router uses "Add Connection" to open the popup authorization dialog.
+        page.get_by_role("button", name=re.compile(r"add connection", re.IGNORECASE)).first.click()
+        page.wait_for_timeout(2500)
 
-        # Handle consent warning
-        consent = page.get_by_role("button", name="I understand, continue")
-        if consent.count():
-            consent.click()
-            page.wait_for_timeout(2000)
-
-        # Read auth URL from dialog input
-        dlg = page.locator("[role=dialog], .modal, .dialog, [class*=modal]").last
-        inputs = dlg.locator("input")
+        # Read auth URL from the popup's first input (or page body as fallback).
+        inputs = page.locator("input")
         auth_url = ""
         if inputs.count():
             for i in range(inputs.count()):
@@ -122,8 +115,14 @@ class ClineNineRouterAutomation(INineRouterClineProtocol):
                 if v and "auth" in v and "cline" in v:
                     auth_url = v
                     break
+        if not auth_url and inputs.count():
+            for i in range(inputs.count()):
+                v = inputs.nth(i).get_attribute("value")
+                if v and "cline.bot" in v:
+                    auth_url = v
+                    break
         if not auth_url:
-            text = dlg.inner_text() if dlg.count() else page.locator("body").inner_text()
+            text = page.locator("body").inner_text()
             m = re.search(r"https://api\.cline\.bot/[^\s]*", text)
             if m:
                 auth_url = m.group(0)
@@ -142,20 +141,15 @@ class ClineNineRouterAutomation(INineRouterClineProtocol):
             page = browser.contexts[0].new_page()
             page.goto(f"{NINE_ROUTER_DEFAULT_BASE_URL}{NINE_ROUTER_CLINE_PROVIDER_PAGE}", wait_until="domcontentloaded")
             page.wait_for_timeout(2000)
-            # Click Connect and consent
-            page.get_by_role("button", name=re.compile(r"^connect$", re.IGNORECASE)).first.click()
-            page.wait_for_timeout(1500)
-            consent = page.get_by_role("button", name="I understand, continue")
-            if consent.count():
-                consent.click()
-                page.wait_for_timeout(2000)
-            dlg = page.locator("[role=dialog], .modal, .dialog, [class*=modal]").last
-            if dlg.count():
-                inputs = dlg.locator("input")
-                if inputs.count() >= 2:
-                    inputs.nth(1).fill(cb_url_str)
-                elif inputs.count() == 1:
-                    inputs.first.fill(cb_url_str)
+            # Open the popup authorization dialog.
+            page.get_by_role("button", name=re.compile(r"add connection", re.IGNORECASE)).first.click()
+            page.wait_for_timeout(2500)
+            inputs = page.locator("input")
+            if inputs.count() >= 2:
+                inputs.nth(1).fill(cb_url_str)
+            elif inputs.count() == 1:
+                inputs.first.fill(cb_url_str)
+            # Confirm registration.
             page.get_by_role("button", name=re.compile(r"^connect$", re.IGNORECASE)).first.click()
             page.wait_for_timeout(3000)
             logger.info("Submitted callback URL to Cline dashboard")

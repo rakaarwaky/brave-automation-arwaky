@@ -489,6 +489,82 @@ def build_cli_parser(version: str = "0.3.0") -> argparse.ArgumentParser:
         help="Skip profiles already connected",
     )
 
+    # ─── nr (9router) ───────────────────────────────────────────
+    nr_sub = sub.add_parser("nr", help="9router provider management")
+    nr_sub.set_defaults(command="nr")
+    nr_sub.add_argument(
+        "--base-url",
+        default="http://localhost:20128",
+        dest="base_url",
+        help="9router dashboard URL",
+    )
+    nr_sub.add_argument(
+        "--password",
+        default="CHANGEME",
+        dest="dash_password",
+        help="Dashboard password",
+    )
+    nr_sub.add_argument("--csv", default=None, help="Path to profile.csv")
+    nr_sub.add_argument(
+        "--headless", action="store_true", help="Run dashboard/browser headlessly"
+    )
+    nr_sub.add_argument(
+        "--skip-existing",
+        action="store_true",
+        dest="skip_existing",
+        help="Skip profiles already connected",
+    )
+    nr_sub.add_argument(
+        "--delay", type=float, default=2.0, help="Delay between profiles in seconds"
+    )
+    nr_sub.add_argument(
+        "--challenge-wait",
+        type=int,
+        default=900,
+        dest="challenge_wait_seconds",
+        help="Max seconds to wait for CAPTCHA/2FA",
+    )
+
+    nr_action_cmd = nr_sub.add_subparsers(dest="nr_action")
+    nr_agy_parser = nr_action_cmd.add_parser(
+        "agy",
+        help="Connect a profile to the 9router antigravity provider via Google OAuth",
+    )
+    nr_agy_parser.add_argument(
+        "profile_name",
+        nargs="?",
+        default=None,
+        help="Profile name to connect (omit for batch)",
+    )
+
+    nr_kc_parser = nr_action_cmd.add_parser(
+        "kilocode",
+        help="Connect a profile to the 9router Kilo Code provider via device-auth",
+    )
+    nr_kc_parser.add_argument(
+        "profile_name",
+        nargs="?",
+        default=None,
+        help="Profile name to connect (omit for batch)",
+    )
+
+    nr_cline_parser = nr_action_cmd.add_parser(
+        "cline",
+        help="Connect a profile to the 9router Cline provider via OAuth + Google session",
+    )
+    nr_cline_parser.add_argument(
+        "profile_name",
+        nargs="?",
+        default=None,
+        help="Profile name to connect (omit for batch)",
+    )
+    nr_cline_parser.add_argument(
+        "--skip-existing",
+        action="store_true",
+        default=False,
+        help="Skip profiles already connected",
+    )
+
     # ─── browser (browser_exec primitives) ──────────────────────────
     browser_p = sub.add_parser("browser", help="Drive browser automation primitives")
     browser_sub = browser_p.add_subparsers(dest="browser_action")

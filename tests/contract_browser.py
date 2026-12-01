@@ -20,6 +20,7 @@ from modules.shared.src.browser.contract_browser_protocol import (
     IBrowserResolverProtocol,
     IBrowserSelectorProtocol,
 )
+
 from modules.shared.src.common.taxonomy_common_vo import PortNumber
 
 

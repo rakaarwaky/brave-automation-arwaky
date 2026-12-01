@@ -12,7 +12,7 @@ Next Action: Unit/contract tests + live integration against
 
 ## Backlog Status
 
-### FR-9RT-001: Agy Provider Connection
+### FR-9ROUTER-001: Agy Provider Connection
 
 | Aspect | Detail |
 |--------|--------|
@@ -22,7 +22,7 @@ Next Action: Unit/contract tests + live integration against
 | Risk | Requires manual CAPTCHA/2FA intervention for some Google accounts |
 | Updated | 2026-12-01 |
 
-### FR-9RT-002: Kilocode Provider Connection
+### FR-9ROUTER-002: Kilocode Provider Connection
 
 | Aspect | Detail |
 |--------|--------|
@@ -32,7 +32,7 @@ Next Action: Unit/contract tests + live integration against
 | Risk | None |
 | Updated | 2026-12-01 |
 
-### FR-9RT-003: Cline Provider Connection
+### FR-9ROUTER-003: Cline Provider Connection
 
 | Aspect | Detail |
 |--------|--------|

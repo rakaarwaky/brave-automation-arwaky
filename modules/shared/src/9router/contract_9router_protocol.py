@@ -82,6 +82,32 @@ class INineRouterAgyProtocol(ABC):
     ) -> dict[str, Any]: ...
 
     @abstractmethod
+    def launch_brave_profile(self, profile: ProfileName) -> BraveProcess: ...
+
+    @abstractmethod
+    def close_brave(self, proc: BraveProcess | None) -> None: ...
+
+    @abstractmethod
+    def inject_session_cookies(self, ctx: Any, profile: ProfileName) -> ProfileCount: ...
+
+    @abstractmethod
+    def drive_agy_oauth(
+        self,
+        auth_url: AuthUrl,
+        email: EmailAddress,
+        password: str = "",
+        *,
+        profile_name: ProfileName | None = None,
+        shared_pw: Any = None,
+        challenge_wait_seconds: TimeoutSeconds = _CONNECT_TIMEOUT,
+    ) -> dict[str, Any]: ...
+
+    @abstractmethod
+    def wait_for_agy_connection(
+        self, email: EmailAddress, timeout: TimeoutSeconds = _CONNECT_TIMEOUT
+    ) -> bool: ...
+
+    @abstractmethod
     def existing_agy_emails(self, storage_db: StorageDbPath | None = None) -> set[str]: ...
 
     @abstractmethod

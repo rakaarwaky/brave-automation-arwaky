@@ -94,27 +94,42 @@ class KilocodeNineRouterAutomation(INineRouterKilocodeProtocol):
         page.goto(f"{base_str}{NINE_ROUTER_KILOCODE_PROVIDER_PAGE}", wait_until="domcontentloaded")
         page.wait_for_timeout(2500)
 
-        # Click Connect
-        page.get_by_role("button", name=re.compile(r"^connect$", re.IGNORECASE)).click()
-        page.wait_for_timeout(1500)
-
-        # Handle consent warning
-        consent = page.get_by_role("button", name="I understand, continue")
-        if consent.count():
-            consent.click()
-            page.wait_for_timeout(2000)
-
-        # Read device URL from dialog
-        dlg = page.locator("[role=dialog], .modal, .dialog, [class*=modal]").last
-        text = dlg.inner_text() if dlg.count() else page.locator("body").inner_text()
-        m = re.search(r"https://app\.kilo\.ai/device-auth[^\s]*", text)
-        if not m:
+        # The 9router dashboard opens a modal containing a one-time device-auth code
+        # (consumed once generated). Each attempt must start from a clean state —
+        # navigate to /dashboard then back to the kilocode page so the provider view
+        # re-initializes — before clicking "Add Connection" once.
+        add_re = re.compile(r"^add connection$|add connection|connect", re.IGNORECASE)
+        url_re = re.compile(r"https://app\.kilo\.ai/device-auth\?code=[A-Z0-9-]+")
+        device_url = ""
+        for _try in range(4):
+            # Dismiss any stuck overlays from prior runs.
+            try:
+                page.keyboard.press("Escape")
+                page.wait_for_timeout(200)
+            except Exception as exc:  # noqa: BLE001
+                logger.debug("overlay dismiss failed: %s", exc)
+            if _try > 0:
+                page.goto(f"{base_str}/dashboard", wait_until="domcontentloaded")
+                page.wait_for_timeout(1500)
+            page.goto(f"{base_str}{NINE_ROUTER_KILOCODE_PROVIDER_PAGE}", wait_until="domcontentloaded")
+            page.wait_for_timeout(2500)
+            add_btn = page.get_by_role("button", name=add_re)
+            if add_btn.count() and add_btn.first.is_enabled():
+                add_btn.first.click()
+            m = None
+            for _ in range(8):
+                m = url_re.search(page.content())
+                if m:
+                    break
+                page.wait_for_timeout(1000)
+            if m:
+                device_url = m.group(0)
+                break
+        if not device_url:
             browser.close()
             pw.stop()
-            raise RuntimeError(f"Device-auth URL not found in dialog text: {text[:300]}")
-
-        device_url = m.group(0)
-        logger.info("Kilo device URL obtained: %s", device_url[:60])
+            raise RuntimeError("Device-auth URL not found on 9router kilocode page after 4 Add-Connection attempts")
+        logger.info("Kilo device URL obtained: %s", device_url[:80])
         return browser, page, device_url
 
     def open_dashboard_and_get_device_url_pw(self, base_url: BaseUrl, dash_password: BaseUrl, headless: bool = True):
@@ -139,20 +154,41 @@ class KilocodeNineRouterAutomation(INineRouterKilocodeProtocol):
         page.wait_for_url(lambda u: "login" not in u.lower(), timeout=20000)
         page.goto(f"{base_str}{NINE_ROUTER_KILOCODE_PROVIDER_PAGE}", wait_until="domcontentloaded")
         page.wait_for_timeout(2500)
-        page.get_by_role("button", name=re.compile(r"^connect$", re.IGNORECASE)).click()
-        page.wait_for_timeout(1500)
-        consent = page.get_by_role("button", name="I understand, continue")
-        if consent.count():
-            consent.click()
-            page.wait_for_timeout(2000)
-        dlg = page.locator("[role=dialog], .modal, .dialog, [class*=modal]").last
-        text = dlg.inner_text() if dlg.count() else page.locator("body").inner_text()
-        m = re.search(r"https://app\.kilo\.ai/device-auth[^\s]*", text)
-        if not m:
+        # The 9router dashboard opens a modal (a fixed z-50 overlay) containing the
+        # one-time device-auth code after "Add Connection" is clicked. Read the URL
+        # from the modal/page DOM; the overlay then blocks further clicks, so only
+        # click again if the first attempt produced nothing (and reload first to
+        # clear the stale overlay).
+        # The 9router dashboard opens a modal containing a one-time device-auth code
+        # (consumed once generated). Each attempt must therefore start from a clean
+        # state — navigate to /dashboard then back to the kilocode page so the
+        # provider view re-initializes — before clicking "Add Connection" once.
+        add_re = re.compile(r"^add connection$|add connection|connect", re.IGNORECASE)
+        url_re = re.compile(r"https://app\.kilo\.ai/device-auth\?code=[A-Z0-9-]+")
+        device_url = ""
+        for _try in range(4):
+            # Clean re-navigation so a previously-consumed code does not block the UI.
+            if _try > 0:
+                page.goto(f"{base_str}/dashboard", wait_until="domcontentloaded")
+                page.wait_for_timeout(1500)
+            page.goto(f"{base_str}{NINE_ROUTER_KILOCODE_PROVIDER_PAGE}", wait_until="domcontentloaded")
+            page.wait_for_timeout(2500)
+            add_btn = page.get_by_role("button", name=add_re)
+            if add_btn.count() and add_btn.first.is_enabled():
+                add_btn.first.click()
+            m = None
+            for _ in range(8):
+                m = url_re.search(page.content())
+                if m:
+                    break
+                page.wait_for_timeout(1000)
+            if m:
+                device_url = m.group(0)
+                break
+        if not device_url:
             self.close_dashboard_session(pw, browser)
-            raise RuntimeError(f"Device-auth URL not found in dialog text: {text[:300]}")
-        device_url = m.group(0)
-        logger.info("Kilo device URL obtained: %s", device_url[:60])
+            raise RuntimeError("Device-auth URL not found on 9router kilocode page after 4 Add-Connection attempts")
+        logger.info("Kilo device URL obtained: %s", device_url[:80])
         return pw, browser, page, device_url
 
     def close_dashboard_session(self, pw: Any, browser: Any) -> None:
@@ -266,6 +302,7 @@ class KilocodeNineRouterAutomation(INineRouterKilocodeProtocol):
         device_url: AuthUrl,
         email: EmailAddress,
         *,
+        password: str | None = None,
         profile_name: ProfileName | None = None,
         shared_pw: Any = None,
         challenge_wait_seconds: TimeoutSeconds = _DEFAULT_TIMEOUT_SECONDS,
@@ -278,7 +315,7 @@ class KilocodeNineRouterAutomation(INineRouterKilocodeProtocol):
         prof_label = str(profile_name) if profile_name is not None else email_str.split("@")[0]
 
         def _drive(pw: Any) -> dict[str, Any]:
-            browser = pw.chromium.connect_over_cdp(f"http://127.0.0.1:{CDP_PORT}")
+            browser = pw.chromium.connect_over_cdp(f"http://127.0.0.1:{CDP_PORT}", timeout=120000)
             ctx = browser.contexts[0]
             self.inject_session_cookies(ctx, ProfileName(prof_label))
 
@@ -291,8 +328,8 @@ class KilocodeNineRouterAutomation(INineRouterKilocodeProtocol):
                 cur = page.url or ""
 
                 # Check if DB has registered
-                if email in self.existing_kilocode_emails():
-                    logger.info("Connection confirmed in DB for %s", email)
+                if email_str in self.existing_kilocode_emails():
+                    logger.info("Connection confirmed in DB for %s", email_str)
                     page.close()
                     return {"ok": True, "email": email_str, "message": "registered_in_db"}
 
@@ -313,12 +350,33 @@ class KilocodeNineRouterAutomation(INineRouterKilocodeProtocol):
 
                 # Google account chooser / consent
                 if "accounts.google.com" in cur:
-                    acc = page.get_by_text(email, exact=False)
-                    if acc.count():
-                        logger.info("Selecting account: %s", email)
-                        acc.first.click()
-                        page.wait_for_timeout(3000)
+                    # 1. Password page (session invalid / captcha cleared): auto-fill.
+                    pw_input = page.locator("input[type='password'], input[name='Passwd'], input[name='password']").first
+                    if pw_input.count():
+                        try:
+                            if pw_input.is_visible():
+                                logger.info("Filling Google password for %s", email_str)
+                                pw_input.fill(str(password or ""), timeout=15000)
+                                submit_btn = page.get_by_role(
+                                    "button",
+                                    name=re.compile(r"next|sign in|log in|continue", re.IGNORECASE),
+                                )
+                                if submit_btn.count():
+                                    submit_btn.first.click()
+                                page.wait_for_timeout(4000)
+                                continue
+                        except (OSError, RuntimeError) as exc:
+                            logger.debug("Password fill failed: %s", exc)
+                    # 2. Account chooser: click the account (prefer data-identifier selector).
+                    acct = page.locator(f"[data-identifier='{email_str}']").first
+                    if not acct.count():
+                        acct = page.get_by_text(email_str, exact=True).first
+                    if acct.count():
+                        logger.info("Selecting account: %s", email_str)
+                        acct.click()
+                        page.wait_for_timeout(4000)
                         continue
+                    # 3. Consent screen.
                     consent = page.get_by_role(
                         "button",
                         name=re.compile(r"^continue$|^agree|^accept|^allow|^lanjutkan$|^berikutnya$|^setuju$|^izinkan$", re.IGNORECASE),
@@ -342,7 +400,7 @@ class KilocodeNineRouterAutomation(INineRouterKilocodeProtocol):
                 try:
                     body = page.locator("body").inner_text()
                     if re.search(r"(authorized|approved|success|you're all set|check back)", body, re.IGNORECASE):
-                        logger.info("Device-auth approved on page for %s", email)
+                        logger.info("Device-auth approved on page for %s", email_str)
                         page.close()
                         return {"ok": True, "email": email_str, "message": "approved"}
                 except (OSError, RuntimeError) as exc:

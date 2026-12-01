@@ -23,7 +23,7 @@ names cannot start with a digit it is imported via ``importlib`` as
 
 ## Functional Requirements
 
-### FR-9RT-001: Agy Provider Connection
+### FR-9ROUTER-001: Agy Provider Connection
 
 **Description:** This capability connects one or more Brave profiles to the
 9router antigravity provider through the dashboard's provider-dialog flow.
@@ -70,7 +70,7 @@ names cannot start with a digit it is imported via ``importlib`` as
 | Batch success rate | See per-profile ``ok`` flag in payload |
 | Challenge resolution rate | Tracked in logs |
 
-### FR-9RT-002: Kilocode Provider Connection
+### FR-9ROUTER-002: Kilocode Provider Connection
 
 **Description:** This capability connects one or more Brave profiles to the
 9router kilocode provider through the dashboard device-auth flow.
@@ -86,7 +86,7 @@ names cannot start with a digit it is imported via ``importlib`` as
 | **Event** | Emits structured log lines for each connection step |
 | **Error** | ``BraveAutomationError`` on auth failure; ``ConfigurationError`` on bad CSV; timeout propagated as ``ok=False`` |
 
-### FR-9RT-003: Cline Provider Connection
+### FR-9ROUTER-003: Cline Provider Connection
 
 **Description:** This capability connects one or more Brave profiles to the
 9router Cline provider through the dashboard OAuth redirect flow.

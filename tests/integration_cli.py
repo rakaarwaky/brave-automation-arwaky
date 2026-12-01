@@ -10,21 +10,14 @@ from pathlib import Path
 from unittest.mock import MagicMock
 
 import pytest
-
-from modules.cli.src.root_cli_container import CliContainer
 from modules.cli.src.surface_cli_command import CliCommandSurface
 from modules.shared.src.browser.contract_browser_exec_aggregate import (
     IBrowserExecOrchestrator,
 )
-from modules.shared.src.common.taxonomy_common_vo import (
-    BrowserExecResponse,
-    GoogleRequest,
-    GoogleResponse,
-    PasswordRequest,
-    PasswordResponse,
-    ProfileResponse,
-)
 from modules.shared.src.google.contract_google_aggregate import IGoogleAggregate
+from modules.shared.src.ninerouter.contract_9router_aggregate import (
+    INineRouterAggregate,
+)
 from modules.shared.src.omniroute.contract_omniroute_aggregate import (
     IOmniRouteAggregate,
 )
@@ -32,6 +25,16 @@ from modules.shared.src.password.contract_password_aggregate import IPasswordAgg
 from modules.shared.src.profile.contract_profile_aggregate import IProfileAggregate
 from modules.shared.src.workspace.contract_workspace_aggregate import (
     IWorkspaceAggregate,
+)
+
+from modules.cli.src.root_cli_container import CliContainer
+from modules.shared.src.common.taxonomy_common_vo import (
+    BrowserExecResponse,
+    GoogleRequest,
+    GoogleResponse,
+    PasswordRequest,
+    PasswordResponse,
+    ProfileResponse,
 )
 
 
@@ -138,6 +141,11 @@ def mock_omni_aggregate() -> MagicMock:
 
 
 @pytest.fixture
+def mock_ninerouter_aggregate() -> MagicMock:
+    return MagicMock(spec=INineRouterAggregate)
+
+
+@pytest.fixture
 def cli_container(
     mock_profile_aggregate: MagicMock,
     mock_password_aggregate: MagicMock,
@@ -145,6 +153,7 @@ def cli_container(
     mock_google_aggregate: MagicMock,
     mock_browser_aggregate: MagicMock,
     mock_omni_aggregate: MagicMock,
+    mock_ninerouter_aggregate: MagicMock,
 ) -> CliContainer:
     return CliContainer(
         profile_aggregate=mock_profile_aggregate,
@@ -152,6 +161,7 @@ def cli_container(
         workspace_aggregate=mock_workspace_aggregate,
         google_aggregate=mock_google_aggregate,
         omni_aggregate=mock_omni_aggregate,
+        ninerouter_aggregate=mock_ninerouter_aggregate,
         browser_aggregate=mock_browser_aggregate,
     )
 

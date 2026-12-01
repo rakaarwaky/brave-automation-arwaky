@@ -10,6 +10,9 @@ from modules.shared.src.browser.contract_browser_exec_aggregate import (
     IBrowserExecOrchestrator,
 )
 from modules.shared.src.google.contract_google_aggregate import IGoogleAggregate
+from modules.shared.src.ninerouter.contract_9router_aggregate import (
+    INineRouterAggregate,
+)
 from modules.shared.src.omniroute.contract_omniroute_aggregate import (
     IOmniRouteAggregate,
 )
@@ -30,6 +33,7 @@ class CliContainer:
         workspace_aggregate: IWorkspaceAggregate,
         google_aggregate: IGoogleAggregate,
         omni_aggregate: IOmniRouteAggregate,
+        ninerouter_aggregate: INineRouterAggregate,
         browser_aggregate: IBrowserExecOrchestrator,
     ) -> None:
         self.surface: CliCommandSurface = CliCommandSurface(
@@ -38,6 +42,7 @@ class CliContainer:
             workspace_aggregate=workspace_aggregate,
             google_aggregate=google_aggregate,
             omni_aggregate=omni_aggregate,
+            ninerouter_aggregate=ninerouter_aggregate,
             browser_aggregate=browser_aggregate,
         )
 
