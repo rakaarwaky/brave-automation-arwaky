@@ -398,7 +398,17 @@ class KilocodeNineRouterAutomation(INineRouterKilocodeProtocol):
                         acct = page.get_by_text(email_str, exact=True).first
                     if acct.count():
                         logger.info("Selecting account: %s", email_str)
-                        acct.click()
+                        # The chooser card is a role=link container; a transient overlay can
+                        # intercept pointer events, so force-click and fall back to the text
+                        # locator. A failed click is swallowed so the loop retries next
+                        # iteration instead of aborting the whole batch.
+                        try:
+                            acct.click(timeout=10000, force=True)
+                        except (OSError, RuntimeError, TimeoutError, PlaywrightError):
+                            try:
+                                page.get_by_text(email_str, exact=True).first.click(timeout=10000, force=True)
+                            except (OSError, RuntimeError, TimeoutError, PlaywrightError) as exc:
+                                logger.debug("Account click failed for %s: %s", email_str, exc)
                         page.wait_for_timeout(4000)
                         continue
                     # 3. Consent screen.
