@@ -277,6 +277,19 @@ class KilocodeNineRouterAutomation(INineRouterKilocodeProtocol):
             time.sleep(0.5)
             try:
                 with urllib.request.urlopen(f"http://127.0.0.1:{CDP_PORT}/json/version", timeout=2):  # nosec B310
+                    # The HTTP /json/version endpoint can report ready before the CDP
+                    # WebSocket target list is fully attached (observed on the arwaky90
+                    # profile, where Playwright's connect_over_cdp stalls despite the
+                    # HTTP endpoint responding). Wait until /json/list also answers so
+                    # the protocol is attached before handing off to Playwright.
+                    for _ws in range(20):
+                        time.sleep(0.5)
+                        try:
+                            with urllib.request.urlopen(f"http://127.0.0.1:{CDP_PORT}/json/list", timeout=2) as _lst:  # nosec B310
+                                _lst.read()
+                            break
+                        except (urllib.error.URLError, OSError, TimeoutError):
+                            continue
                     logger.info("Brave CDP ready on port %d (attempt %d)", CDP_PORT, i + 1)
                     return proc
             except (urllib.error.URLError, OSError, TimeoutError):
