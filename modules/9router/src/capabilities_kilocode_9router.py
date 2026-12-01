@@ -340,7 +340,17 @@ class KilocodeNineRouterAutomation(INineRouterKilocodeProtocol):
         prof_label = str(profile_name) if profile_name is not None else email_str.split("@")[0]
 
         def _drive(pw: Any) -> dict[str, Any]:
-            browser = pw.chromium.connect_over_cdp(f"http://127.0.0.1:{CDP_PORT}", timeout=120000)
+            try:
+                browser = pw.chromium.connect_over_cdp(
+                    f"http://127.0.0.1:{CDP_PORT}", timeout=30000
+                )
+            except (OSError, RuntimeError, TimeoutError, PlaywrightError) as conn_exc:
+                logger.warning("CDP connect failed for %s: %s", prof_label, conn_exc)
+                return {
+                    "ok": False,
+                    "email": email_str,
+                    "message": f"cdp_connect_failed: {conn_exc}",
+                }
             ctx = browser.contexts[0]
             self.inject_session_cookies(ctx, ProfileName(prof_label))
 

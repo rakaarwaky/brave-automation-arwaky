@@ -377,52 +377,83 @@ class NineRouterOrchestrator(INineRouterAggregate):
                 current_profile = profile_name
                 msg = f"[{idx}/{total}] {profile_name} starting..."
                 logger.info(msg)
-                dash_pw, dash_browser, _dash_page, dev_url = (
-                    self.kilocode.open_dashboard_and_get_device_url_pw(
-                        BaseUrl(request.base_url),
-                        BaseUrl(request.dash_password),
-                        headless=request.headless,
+                try:
+                    dash_pw, dash_browser, _dash_page, dev_url = (
+                        self.kilocode.open_dashboard_and_get_device_url_pw(
+                            BaseUrl(request.base_url),
+                            BaseUrl(request.dash_password),
+                            headless=request.headless,
+                        )
                     )
-                )
-                self.kilocode.close_brave(brave_proc)
-                brave_proc = self.kilocode.launch_brave_profile(
-                    ProfileName(profile_name)
-                )
-                outcome = self.kilocode.drive_device_auth(
-                    AuthUrl(dev_url),
-                    EmailAddress(email),
-                    password=str(
-                        account.get("password", "")
-                        if isinstance(account, dict)
-                        else getattr(account, "password", "")
-                    ),
-                    profile_name=ProfileName(profile_name),
-                    shared_pw=dash_pw,
-                    challenge_wait_seconds=TimeoutSeconds(
-                        request.challenge_wait_seconds
-                    ),
-                )
-                self.kilocode.close_dashboard_session(dash_pw, dash_browser)
-                dash_browser = None
-                dash_pw = None
-                ok = bool(outcome.get("ok"))
-                if ok:
-                    ok = self.kilocode.wait_for_kilocode_connection(
-                        EmailAddress(email), timeout=TimeoutSeconds(90)
+                    self.kilocode.close_brave(brave_proc)
+                    brave_proc = self.kilocode.launch_brave_profile(
+                        ProfileName(profile_name)
                     )
-                summary = {
-                    "profile": profile_name,
-                    "ok": ok,
-                    "email": email,
-                    "message": outcome.get("message", ""),
-                }
-                results.append(summary)
-                ok_count, _ = self.kilocode.summarize_connect_results(results)
-                status = "OK" if ok else f"FAIL ({summary['message']})"
-                msg2 = (
-                    f"[{idx}/{total}] {profile_name} -> {status}  {ok_count} connected"
-                )
-                logger.info(msg2)
+                    outcome = self.kilocode.drive_device_auth(
+                        AuthUrl(dev_url),
+                        EmailAddress(email),
+                        password=str(
+                            account.get("password", "")
+                            if isinstance(account, dict)
+                            else getattr(account, "password", "")
+                        ),
+                        profile_name=ProfileName(profile_name),
+                        shared_pw=dash_pw,
+                        challenge_wait_seconds=TimeoutSeconds(
+                            request.challenge_wait_seconds
+                        ),
+                    )
+                    self.kilocode.close_dashboard_session(dash_pw, dash_browser)
+                    dash_browser = None
+                    dash_pw = None
+                    ok = bool(outcome.get("ok"))
+                    if ok:
+                        ok = self.kilocode.wait_for_kilocode_connection(
+                            EmailAddress(email), timeout=TimeoutSeconds(90)
+                        )
+                    summary = {
+                        "profile": profile_name,
+                        "ok": ok,
+                        "email": email,
+                        "message": outcome.get("message", ""),
+                    }
+                    results.append(summary)
+                    ok_count, _ = self.kilocode.summarize_connect_results(results)
+                    status = "OK" if ok else f"FAIL ({summary['message']})"
+                    msg2 = (
+                        f"[{idx}/{total}] {profile_name} -> {status}  {ok_count} connected"
+                    )
+                    logger.info(msg2)
+                except (
+                    OSError,
+                    RuntimeError,
+                    TimeoutError,
+                    ValueError,
+                    KeyError,
+                ) as profile_exc:
+                    # A single profile's CDP timeout / transient Playwright error must not
+                    # abort the whole batch: record the failure and move on. The dashboard
+                    # browser is still owned by this iteration; close it before continuing.
+                    logger.warning(
+                        "[%d/%d] %s -> error: %s",
+                        idx, total, profile_name, profile_exc,
+                    )
+                    try:
+                        if dash_browser is not None:
+                            self.kilocode.close_dashboard_session(dash_pw, dash_browser)
+                        self.kilocode.close_brave(brave_proc)
+                    except (OSError, RuntimeError, ValueError) as teardown_exc:
+                        logger.debug("teardown cleanup failed: %s", teardown_exc)
+                    dash_browser = None
+                    dash_pw = None
+                    results.append(
+                        {
+                            "profile": profile_name,
+                            "ok": False,
+                            "email": email,
+                            "message": f"error: {profile_exc}",
+                        }
+                    )
                 if request.delay_between > 0:
                     _time.sleep(request.delay_between)
         except Exception as exc:
