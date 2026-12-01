@@ -277,6 +277,19 @@ class KilocodeNineRouterAutomation(INineRouterKilocodeProtocol):
             time.sleep(0.5)
             try:
                 with urllib.request.urlopen(f"http://127.0.0.1:{CDP_PORT}/json/version", timeout=2):  # nosec B310
+                    # The HTTP /json/version endpoint can report ready before the CDP
+                    # WebSocket target list is fully attached (observed on the arwaky90
+                    # profile, where Playwright's connect_over_cdp stalls despite the
+                    # HTTP endpoint responding). Wait until /json/list also answers so
+                    # the protocol is attached before handing off to Playwright.
+                    for _ws in range(20):
+                        time.sleep(0.5)
+                        try:
+                            with urllib.request.urlopen(f"http://127.0.0.1:{CDP_PORT}/json/list", timeout=2) as _lst:  # nosec B310
+                                _lst.read()
+                            break
+                        except (urllib.error.URLError, OSError, TimeoutError):
+                            continue
                     logger.info("Brave CDP ready on port %d (attempt %d)", CDP_PORT, i + 1)
                     return proc
             except (urllib.error.URLError, OSError, TimeoutError):
@@ -340,7 +353,17 @@ class KilocodeNineRouterAutomation(INineRouterKilocodeProtocol):
         prof_label = str(profile_name) if profile_name is not None else email_str.split("@")[0]
 
         def _drive(pw: Any) -> dict[str, Any]:
-            browser = pw.chromium.connect_over_cdp(f"http://127.0.0.1:{CDP_PORT}", timeout=120000)
+            try:
+                browser = pw.chromium.connect_over_cdp(
+                    f"http://127.0.0.1:{CDP_PORT}", timeout=30000
+                )
+            except (OSError, RuntimeError, TimeoutError, PlaywrightError) as conn_exc:
+                logger.warning("CDP connect failed for %s: %s", prof_label, conn_exc)
+                return {
+                    "ok": False,
+                    "email": email_str,
+                    "message": f"cdp_connect_failed: {conn_exc}",
+                }
             ctx = browser.contexts[0]
             self.inject_session_cookies(ctx, ProfileName(prof_label))
 
@@ -398,7 +421,17 @@ class KilocodeNineRouterAutomation(INineRouterKilocodeProtocol):
                         acct = page.get_by_text(email_str, exact=True).first
                     if acct.count():
                         logger.info("Selecting account: %s", email_str)
-                        acct.click()
+                        # The chooser card is a role=link container; a transient overlay can
+                        # intercept pointer events, so force-click and fall back to the text
+                        # locator. A failed click is swallowed so the loop retries next
+                        # iteration instead of aborting the whole batch.
+                        try:
+                            acct.click(timeout=10000, force=True)
+                        except (OSError, RuntimeError, TimeoutError, PlaywrightError):
+                            try:
+                                page.get_by_text(email_str, exact=True).first.click(timeout=10000, force=True)
+                            except (OSError, RuntimeError, TimeoutError, PlaywrightError) as exc:
+                                logger.debug("Account click failed for %s: %s", email_str, exc)
                         page.wait_for_timeout(4000)
                         continue
                     # 3. Consent screen.
