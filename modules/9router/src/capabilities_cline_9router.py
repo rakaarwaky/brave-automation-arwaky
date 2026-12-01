@@ -66,6 +66,26 @@ logger = logging.getLogger(__name__)
 _DEFAULT_TIMEOUT_SECONDS: TimeoutSeconds = TimeoutSeconds(90)
 
 
+def _find_cline_add_button(page: Any) -> Any:
+    """Return the standalone "add Add" connection button on the cline page.
+
+    Mirrors the kilocode helper: the dashboard lists per-row Edit/Delete/Add-Model
+    buttons, so broad regexes miss the target. Locate the button whose visible
+    label is exactly "add Add".
+    """
+    for i in range(page.get_by_role("button").count()):
+        btn = page.get_by_role("button").nth(i)
+        try:
+            if not btn.is_visible() or btn.is_disabled():
+                continue
+            label = btn.inner_text().strip().replace("\n", " ")
+        except (OSError, RuntimeError, ValueError, TimeoutError, PlaywrightTimeoutError, TargetClosedError):
+            continue
+        if label.lower() == "add add":
+            return btn
+    return None
+
+
 # ─── Block 1: Module Declaration ──────────────────────────
 class ClineNineRouterAutomation(INineRouterClineProtocol):
     """Automates authorization flow for Cline provider on 9router."""
@@ -102,28 +122,41 @@ class ClineNineRouterAutomation(INineRouterClineProtocol):
         page.goto(f"{base_str}{NINE_ROUTER_CLINE_PROVIDER_PAGE}", wait_until="domcontentloaded")
         page.wait_for_timeout(2500)
 
-        # 9router uses "Add Connection" to open the popup authorization dialog.
-        page.get_by_role("button", name=re.compile(r"add connection", re.IGNORECASE)).first.click()
-        page.wait_for_timeout(2500)
-
-        # Read auth URL from the popup's first input (or page body as fallback).
-        inputs = page.locator("input")
-        auth_url = ""
-        if inputs.count():
+        # 9router uses the standalone "add Add" connection button (same shape as
+        # the kilocode page), which opens a popup to authkit.cline.bot and a
+        # "Connect Cline" dialog with a manual callback-paste input.
+        for _try in range(4):
+            add_btn = _find_cline_add_button(page)
+            if add_btn is not None:
+                add_btn.click(force=True)
+            page.wait_for_timeout(3000)
+            inputs = page.locator("input")
             for i in range(inputs.count()):
-                v = inputs.nth(i).get_attribute("value")
-                if v and "auth" in v and "cline" in v:
+                v = inputs.nth(i).get_attribute("value") or ""
+                if "auth" in v and "cline" in v:
                     auth_url = v
                     break
-        if not auth_url and inputs.count():
+            if auth_url:
+                break
+            # Fallback: the dashboard also opens a popup page; read its URL.
+            for pop in page.context.pages:
+                if "authkit.cline.bot" in pop.url and pop != page:
+                    auth_url = pop.url
+                    break
+            if auth_url:
+                break
+
+        # Read auth URL from the popup's first input (or page body as fallback).
+        if not auth_url:
+            inputs = page.locator("input")
             for i in range(inputs.count()):
-                v = inputs.nth(i).get_attribute("value")
-                if v and "cline.bot" in v:
+                v = inputs.nth(i).get_attribute("value") or ""
+                if "auth" in v and "cline" in v:
                     auth_url = v
                     break
         if not auth_url:
             text = page.locator("body").inner_text()
-            m = re.search(r"https://api\.cline\.bot/[^\s]*", text)
+            m = re.search(r"https://api\.cline\.bot/[^\"'\s<>]*", text)
             if m:
                 auth_url = m.group(0)
         if not auth_url:
@@ -135,26 +168,56 @@ class ClineNineRouterAutomation(INineRouterClineProtocol):
         return pw, browser, AuthUrl(auth_url)
 
     def dashboard_submit_callback(self, browser: Any, callback_url: CallbackUrl) -> dict[str, Any]:
-        """Submit the callback URL to the Cline dashboard dialog to complete connection."""
+        """Submit the callback URL to the Cline dashboard dialog to complete connection.
+
+        The Connect-Cline dialog has two text inputs: input[0] holds the auth URL
+        (Step 1) and input[1] is the empty callback-paste box (Step 2). Two
+        Round-Robin checkboxes also match ``input`` but not ``input[type=text]``.
+        All Playwright operations use the synchronous API only — no asyncio nesting.
+        """
         cb_url_str = str(callback_url)
         try:
-            page = browser.contexts[0].new_page()
+            ctx = browser.contexts[0]
+            # Re-use the existing context's first page (already on the cline provider page).
+            page = ctx.pages[0] if ctx.pages else ctx.new_page()
             page.goto(f"{NINE_ROUTER_DEFAULT_BASE_URL}{NINE_ROUTER_CLINE_PROVIDER_PAGE}", wait_until="domcontentloaded")
             page.wait_for_timeout(2000)
-            # Open the popup authorization dialog.
-            page.get_by_role("button", name=re.compile(r"add connection", re.IGNORECASE)).first.click()
-            page.wait_for_timeout(2500)
-            inputs = page.locator("input")
-            if inputs.count() >= 2:
-                inputs.nth(1).fill(cb_url_str)
-            elif inputs.count() == 1:
-                inputs.first.fill(cb_url_str)
-            # Confirm registration.
-            page.get_by_role("button", name=re.compile(r"^connect$", re.IGNORECASE)).first.click()
-            page.wait_for_timeout(3000)
-            logger.info("Submitted callback URL to Cline dashboard")
-            return {"ok": True}
+            # Open the popup authorization dialog via the standalone "add Add" button.
+            for _try in range(4):
+                add_btn = _find_cline_add_button(page)
+                if add_btn is not None:
+                    add_btn.click(force=True)
+                page.wait_for_timeout(3000)
+                # The dialog's callback input is the second text input (index 1) whose
+                # placeholder mentions localhost:20128/callback.
+                text_inputs = page.locator('input[type="text"]')
+                target = None
+                if text_inputs.count() >= 2:
+                    # Check which one is the callback-paste box
+                    for i in [0, 1]:
+                        el = text_inputs.nth(i)
+                        ph = (el.get_attribute("placeholder") or "").lower()
+                        if "callback" in ph or "localhost:20128/callback" in ph:
+                            target = el
+                            break
+                if target is None:
+                    # Default: second text input (index 1) is always the paste box
+                    if text_inputs.count() >= 2:
+                        target = text_inputs.nth(1)
+                    elif text_inputs.count() == 1:
+                        target = text_inputs.first
+                if target is None:
+                    logger.warning("No callback input found in Cline dialog")
+                    return {"ok": False, "error": "no_callback_input"}
+                target.fill(cb_url_str)
+                # Confirm registration.
+                page.get_by_role("button", name=re.compile(r"^connect$", re.IGNORECASE)).first.click()
+                page.wait_for_timeout(3000)
+                logger.info("Submitted callback URL to Cline dashboard")
+                return {"ok": True}
         except (OSError, RuntimeError, ValueError) as exc:
+            logger.warning("Failed to submit callback to dashboard: %s", exc)
+            return {"ok": False, "error": str(exc)}
             logger.warning("Failed to submit callback to dashboard: %s", exc)
             return {"ok": False, "error": str(exc)}
 
