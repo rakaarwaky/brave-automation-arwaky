@@ -31,6 +31,8 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
+from playwright.sync_api import Error as PlaywrightError
+
 from modules.shared.src.common.taxonomy_common_constant import (
     BRAVE_BIN,
     CDP_PORT,
@@ -106,7 +108,7 @@ class KilocodeNineRouterAutomation(INineRouterKilocodeProtocol):
             try:
                 page.keyboard.press("Escape")
                 page.wait_for_timeout(200)
-            except Exception as exc:  # noqa: BLE001
+            except (OSError, RuntimeError, ValueError, TimeoutError, PlaywrightError) as exc:
                 logger.debug("overlay dismiss failed: %s", exc)
             if _try > 0:
                 page.goto(f"{base_str}/dashboard", wait_until="domcontentloaded")

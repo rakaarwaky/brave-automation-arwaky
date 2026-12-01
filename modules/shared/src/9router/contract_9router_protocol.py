@@ -30,6 +30,10 @@ from modules.shared.src.common.taxonomy_common_vo import (
     TimeoutSeconds,
 )
 
+from .taxonomy_9router_constant import (
+    NINE_ROUTER_PROVIDER_TABLE,
+)
+
 # ─── Type aliases for values that cross subsystem boundaries ────────────────────
 
 #: Handle returned by ``launch_brave_profile``. Concrete enough for type-checkers;
@@ -280,3 +284,7 @@ _layer_symbols = {
     "INineRouterKilocodeProtocol": INineRouterKilocodeProtocol,
     "NineRouterDashboardSession": NineRouterDashboardSession,
 }
+
+
+#: Provider-connection table name used by the 9router gateway for agy lookups.
+NINE_ROUTER_PROVIDER_TABLE_ALIAS: str = NINE_ROUTER_PROVIDER_TABLE

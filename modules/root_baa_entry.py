@@ -14,6 +14,9 @@ from modules.cli.src.surface_cli_command import CliCommandSurface, set_active_su
 from modules.google.src.root_google_container import GoogleContainer
 from modules.password.src.root_password_container import PasswordContainer
 from modules.profile.src.root_profile_container import ProfileContainer
+from modules.shared.src.ninerouter.utility_9router_sqlite import (
+    existing_provider_emails,
+)
 from modules.workspace.src.root_workspace_container import WorkspaceContainer
 
 # The 9router feature module's package name begins with a digit, so it cannot be
@@ -25,11 +28,7 @@ NineRouterContainer = _nr_container_mod.NineRouterContainer
 # Static consumer edge into the 9router shared kernel (contract + utility).
 # The kernel's only reachable consumers live inside the digit-named
 # ``modules.9router`` package, which the arch scanner cannot statically
-# traverse, so the entry point also loads the kernel symbols it actually uses.
-_nr_utility_mod = importlib.import_module(
-    "modules.shared.src.ninerouter.utility_9router_sqlite"
-)
-existing_provider_emails = _nr_utility_mod.existing_provider_emails
+# traverse; the direct imports above keep the kernel reachable.
 
 # Re-export the 9router entry-point symbols for the public module surface.
 __all__ = [
