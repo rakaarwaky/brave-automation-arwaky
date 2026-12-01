@@ -8,12 +8,12 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
+
 from modules.cli.src.surface_cli_controller import (
     CliInteractiveWizard,
     _MenuExit,
     run_interactive_wizard,
 )
-
 from modules.shared.src.common.taxonomy_common_error import (
     BraveAutomationError,
     ConfigurationError,
@@ -438,9 +438,11 @@ class TestCliInteractiveWizardRunLoop:
         ) as mock_goog, patch.object(
             wizard, "_interactive_workspace_menu"
         ) as mock_ws, patch.object(
+            wizard, "_interactive_9router_menu"
+        ) as mock_nr, patch.object(
             wizard, "_pause"
         ) as mock_pause, patch(
-            "builtins.input", side_effect=["1", "2", "3", "4", "5", "invalid", "0"]
+            "builtins.input", side_effect=["1", "2", "3", "4", "5", "6", "invalid", "0"]
         ):
             wizard.run()
 
@@ -448,7 +450,8 @@ class TestCliInteractiveWizardRunLoop:
         mock_pass.assert_called_once()
         mock_goog.assert_called_once()
         mock_ws.assert_called_once()
-        mock_pause.assert_called_once()  # For option 5 (Help)
+        mock_nr.assert_called_once()
+        mock_pause.assert_called_once()  # For option 6 (Help)
 
 
     def test_run_catches_menu_exit_from_submenu(self) -> None:
