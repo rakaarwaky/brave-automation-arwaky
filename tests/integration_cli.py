@@ -18,9 +18,6 @@ from modules.shared.src.google.contract_google_aggregate import IGoogleAggregate
 from modules.shared.src.ninerouter.contract_9router_aggregate import (
     INineRouterAggregate,
 )
-from modules.shared.src.omniroute.contract_omniroute_aggregate import (
-    IOmniRouteAggregate,
-)
 from modules.shared.src.password.contract_password_aggregate import IPasswordAggregate
 from modules.shared.src.profile.contract_profile_aggregate import IProfileAggregate
 from modules.shared.src.workspace.contract_workspace_aggregate import (
@@ -135,10 +132,6 @@ def mock_browser_aggregate() -> MagicMock:
     return MagicMock(spec=IBrowserExecOrchestrator)
 
 
-@pytest.fixture
-def mock_omni_aggregate() -> MagicMock:
-    return MagicMock(spec=IOmniRouteAggregate)
-
 
 @pytest.fixture
 def mock_ninerouter_aggregate() -> MagicMock:
@@ -152,7 +145,6 @@ def cli_container(
     mock_workspace_aggregate: MagicMock,
     mock_google_aggregate: MagicMock,
     mock_browser_aggregate: MagicMock,
-    mock_omni_aggregate: MagicMock,
     mock_ninerouter_aggregate: MagicMock,
 ) -> CliContainer:
     return CliContainer(
@@ -160,7 +152,6 @@ def cli_container(
         password_aggregate=mock_password_aggregate,
         workspace_aggregate=mock_workspace_aggregate,
         google_aggregate=mock_google_aggregate,
-        omni_aggregate=mock_omni_aggregate,
         ninerouter_aggregate=mock_ninerouter_aggregate,
         browser_aggregate=mock_browser_aggregate,
     )

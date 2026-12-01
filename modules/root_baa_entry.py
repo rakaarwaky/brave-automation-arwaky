@@ -12,7 +12,6 @@ from modules.browser.src.root_browser_container import BrowserContainer
 from modules.cli.src.root_cli_container import CliContainer
 from modules.cli.src.surface_cli_command import CliCommandSurface, set_active_surface
 from modules.google.src.root_google_container import GoogleContainer
-from modules.omniroute.src.root_omniroute_container import OmniRouteContainer
 from modules.password.src.root_password_container import PasswordContainer
 from modules.profile.src.root_profile_container import ProfileContainer
 from modules.workspace.src.root_workspace_container import WorkspaceContainer
@@ -51,7 +50,6 @@ class ApplicationContainer:
         self.profile = ProfileContainer()
         self.password = PasswordContainer()
         self.google = GoogleContainer(browser_aggregate=self.browser.get_orchestrator())
-        self.omni = OmniRouteContainer(browser_agg=self.browser.get_orchestrator())
         self.ninerouter = NineRouterContainer(
             browser_agg=self.browser.get_orchestrator()
         )
@@ -60,7 +58,6 @@ class ApplicationContainer:
             password_aggregate=self.password.get_aggregate(),
             workspace_aggregate=self.workspace.get_aggregate(),
             google_aggregate=self.google.get_aggregate(),
-            omni_aggregate=self.omni.get_aggregate(),
             ninerouter_aggregate=self.ninerouter.get_aggregate(),
             browser_aggregate=self.browser.get_browser_exec(),
         )

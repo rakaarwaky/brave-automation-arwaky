@@ -108,24 +108,6 @@ Orchestrate the profile, password, and google features so a single command provi
 2. It then drives Google login and persists the session cookies.
 3. It finally tears down the isolated profiles cleanly.
 
-### PR-BAA-004: OmniRoute Provider Automation
-
-#### User Stories
-
-| As a | I want | So that | Priority |
-|------|--------|---------|----------|
-| Automation Engineer | Connect Brave profiles to OmniRoute providers | Third-party AI providers can authenticate across isolated profiles | P2 |
-
-#### Proposed Solution
-
-Automate dashboard login and OAuth/device-auth provider workflows for agy and kilocode providers using Playwright and CDP.
-
-#### Main User Flow
-
-1. User invokes `baa omni agy` or `baa omni kilocode`.
-2. Orchestrator connects to OmniRoute dashboard and retrieves auth URLs.
-3. Brave performs OAuth/device approval and updates connection status.
-
 ### PR-BAA-008: 9router Provider Automation
 
 #### User Stories
@@ -136,7 +118,7 @@ Automate dashboard login and OAuth/device-auth provider workflows for agy and ki
 
 #### Proposed Solution
 
-A 9router clone of the OmniRoute feature targeted at `http://localhost:20128` (dashboard `/dashboard/`, login `/login`, local DB `~/.9router/db/data.sqlite`, `providerConnections` table). Same three provider workflows — Antigravity (agy) Google OAuth, Kilo Code device-auth, Cline OAuth redirect.
+A 9router provider-connection feature targeted at `http://localhost:20128` (dashboard `/dashboard/`, login `/login`, local DB `~/.9router/db/data.sqlite`, `providerConnections` table). Same three provider workflows — Antigravity (agy) Google OAuth, Kilo Code device-auth, Cline OAuth redirect.
 
 #### Main User Flow
 

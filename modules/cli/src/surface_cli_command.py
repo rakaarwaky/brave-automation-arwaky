@@ -51,9 +51,6 @@ from modules.shared.src.google.contract_google_aggregate import IGoogleAggregate
 from modules.shared.src.ninerouter.contract_9router_aggregate import (
     INineRouterAggregate,
 )
-from modules.shared.src.omniroute.contract_omniroute_aggregate import (
-    IOmniRouteAggregate,
-)
 from modules.shared.src.password.contract_password_aggregate import IPasswordAggregate
 from modules.shared.src.profile.contract_profile_aggregate import IProfileAggregate
 from modules.shared.src.workspace.contract_workspace_aggregate import (
@@ -86,7 +83,6 @@ class CliCommandSurface:
         password_aggregate: IPasswordAggregate,
         workspace_aggregate: IWorkspaceAggregate,
         google_aggregate: IGoogleAggregate,
-        omni_aggregate: IOmniRouteAggregate,
         ninerouter_aggregate: INineRouterAggregate,
         browser_aggregate: IBrowserExecOrchestrator,
     ) -> None:
@@ -94,7 +90,6 @@ class CliCommandSurface:
         self._password = password_aggregate
         self._workspace = workspace_aggregate
         self._google = google_aggregate
-        self._omni = omni_aggregate
         self._ninerouter = ninerouter_aggregate
         self._browser = browser_aggregate
 
@@ -666,117 +661,6 @@ class CliCommandSurface:
             return
         run_interactive_wizard(self)
 
-    def cmd_omni_agy(self, args: argparse.Namespace) -> None:
-        """Connect profile(s) to the Antigravity (agy) provider via Google OAuth."""
-        csv_path = getattr(args, "csv", None) or os.environ.get("BAA_CSV_PATH")
-        base_url = getattr(args, "base_url", "http://127.0.0.1:7777")
-        dash_password = getattr(args, "dash_password", "CHANGEME")
-        headless = getattr(args, "headless", False)
-        skip_existing = getattr(args, "skip_existing", False)
-        delay = getattr(args, "delay", 2.0)
-        challenge_wait = getattr(args, "challenge_wait_seconds", 900)
-        profile_name = getattr(args, "profile_name", None)
-        request = OmniRouteRequest(
-            op="agy_connect",
-            profile_name=profile_name,
-            csv_path=csv_path,
-            base_url=base_url,
-            dash_password=dash_password,
-            headless=headless,
-            skip_existing=skip_existing,
-            delay_between=delay,
-            challenge_wait_seconds=challenge_wait,
-        )
-        response = self._omni.execute(request)
-        if not response.ok:
-            raise ConfigurationError(response.error or "Agy connection failed.")
-        payload = response.payload
-        if isinstance(payload, list):
-            ok_count = sum(1 for r in payload if r.get("ok"))
-            total = len(payload)
-            logger.info(
-                "agy connection batch complete — %d/%d succeeded.", ok_count, total
-            )
-            print(f"\n✅ Done: {ok_count}/{total} agy accounts connected.\n")
-        else:
-            status = "connected" if response.ok else "failed"
-            logger.info("agy connection %s.", status)
-            print(f"\n{status.title()} — agy connection complete.\n")
-
-    def cmd_omni_kilocode(self, args: argparse.Namespace) -> None:
-        """Connect profile(s) to the Kilo Code provider via device-auth + Google session."""
-        csv_path = getattr(args, "csv", None) or os.environ.get("BAA_CSV_PATH")
-        base_url = getattr(args, "base_url", "http://127.0.0.1:7777")
-        dash_password = getattr(args, "dash_password", "CHANGEME")
-        headless = getattr(args, "headless", False)
-        skip_existing = getattr(args, "skip_existing", False)
-        delay = getattr(args, "delay", 2.0)
-        challenge_wait = getattr(args, "challenge_wait_seconds", 900)
-        profile_name = getattr(args, "profile_name", None)
-        request = OmniRouteRequest(
-            op="kilocode_connect",
-            profile_name=profile_name,
-            csv_path=csv_path,
-            base_url=base_url,
-            dash_password=dash_password,
-            headless=headless,
-            skip_existing=skip_existing,
-            delay_between=delay,
-            challenge_wait_seconds=challenge_wait,
-        )
-        response = self._omni.execute(request)
-        if not response.ok:
-            raise ConfigurationError(response.error or "Kilo Code connection failed.")
-        payload = response.payload
-        if isinstance(payload, list):
-            ok_count = sum(1 for r in payload if r.get("ok"))
-            total = len(payload)
-            logger.info(
-                "kilocode connection batch complete — %d/%d succeeded.", ok_count, total
-            )
-            print(f"\nDone: {ok_count}/{total} kilocode accounts connected.\n")
-        else:
-            status = "connected" if response.ok else "failed"
-            logger.info("kilocode connection %s.", status)
-            print(f"\n{status.title()} — kilocode connection complete.\n")
-
-    def cmd_omni_cline(self, args: argparse.Namespace) -> None:
-        """Connect profile(s) to the Cline provider via OAuth + Google session."""
-        csv_path = getattr(args, "csv", None) or os.environ.get("BAA_CSV_PATH")
-        base_url = getattr(args, "base_url", "http://127.0.0.1:7777")
-        dash_password = getattr(args, "dash_password", "CHANGEME")
-        headless = getattr(args, "headless", False)
-        skip_existing = getattr(args, "skip_existing", False)
-        delay = getattr(args, "delay", 2.0)
-        challenge_wait = getattr(args, "challenge_wait_seconds", 900)
-        profile_name = getattr(args, "profile_name", None)
-        request = OmniRouteRequest(
-            op="cline_connect",
-            profile_name=profile_name,
-            csv_path=csv_path,
-            base_url=base_url,
-            dash_password=dash_password,
-            headless=headless,
-            skip_existing=skip_existing,
-            delay_between=delay,
-            challenge_wait_seconds=challenge_wait,
-        )
-        response = self._omni.execute(request)
-        if not response.ok:
-            raise ConfigurationError(response.error or "Cline connection failed.")
-        payload = response.payload
-        if isinstance(payload, list):
-            ok_count = sum(1 for r in payload if r.get("ok"))
-            total = len(payload)
-            logger.info(
-                "cline connection batch complete — %d/%d succeeded.", ok_count, total
-            )
-            print(f"\nDone: {ok_count}/{total} cline accounts connected.\n")
-        else:
-            status = "connected" if response.ok else "failed"
-            logger.info("cline connection %s.", status)
-            print(f"\n{status.title()} — cline connection complete.\n")
-
     def cmd_nr_agy(self, args: argparse.Namespace) -> None:
         """Connect profile(s) to the 9router antigravity provider via Google OAuth."""
         csv_path = getattr(args, "csv", None) or os.environ.get("BAA_CSV_PATH")
@@ -1043,15 +927,6 @@ def main(
                     active_surface.cmd_google_session_clear(args)
                 else:
                     parser.print_help()
-            else:
-                parser.print_help()
-        elif args.command == "omni":
-            if getattr(args, "omni_action", None) == "agy":
-                active_surface.cmd_omni_agy(args)
-            elif getattr(args, "omni_action", None) == "kilocode":
-                active_surface.cmd_omni_kilocode(args)
-            elif getattr(args, "omni_action", None) == "cline":
-                active_surface.cmd_omni_cline(args)
             else:
                 parser.print_help()
         elif args.command == "nr":

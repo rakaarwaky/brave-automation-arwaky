@@ -33,22 +33,13 @@ Roadmap status and project requirement tracking.
 | Dependencies | — |
 | Updated | 2026-11-16 |
 
-### PR-BAA-004: OmniRoute Provider Automation
-
-| Aspect | Detail |
-|---|---|
-| Priority | P2 |
-| State | Done |
-| Dependencies | — |
-| Updated | 2026-11-16 |
-
 ### PR-BAA-008: 9router Provider Automation
 
 | Aspect | Detail |
 |---|---|
 | Priority | P2 |
 | State | In Progress |
-| Dependencies | PR-BAA-004 (OmniRoute Provider Automation — cloned as the 9router feature) |
+| Dependencies | — |
 | Updated | 2026-12-01 |
 
 ### PR-BAA-005: Password Storage Management

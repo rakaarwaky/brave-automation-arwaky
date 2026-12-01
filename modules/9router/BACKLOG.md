@@ -2,10 +2,10 @@
 
 ## Progress Overview
 
-Done: 9router feature module scaffolded as a 9router clone of
-`modules/omniroute` — capabilities (agy / kilocode / cline), agent, root
-container, shared kernel (taxonomy / contract / utility) in
-`modules/shared/src/9router` (imported via the `ninerouter` alias).
+Done: 9router feature module scaffolded with capabilities (agy /
+kilocode / cline), agent, root container, shared kernel (taxonomy /
+contract / utility) in `modules/shared/src/9router` (imported via the
+`ninerouter` alias).
 Blocked: None
 Next Action: Unit/contract tests + live integration against
 `http://localhost:20128/dashboard/` with a valid 9router dashboard password.
