@@ -506,64 +506,81 @@ class NineRouterOrchestrator(INineRouterAggregate):
                 current_profile = profile_name
                 msg = f"[{idx}/{total}] {profile_name} starting..."
                 logger.info(msg)
-                dash_pw, dash_browser, auth_url = (
-                    self.cline.open_dashboard_and_get_auth_url(
-                        BaseUrl(request.base_url),
-                        BaseUrl(request.dash_password),
-                        headless=request.headless,
+                try:
+                    dash_pw, dash_browser, auth_url = (
+                        self.cline.open_dashboard_and_get_auth_url(
+                            BaseUrl(request.base_url),
+                            BaseUrl(request.dash_password),
+                            headless=request.headless,
+                        )
                     )
-                )
-                self.cline.close_brave(brave_proc)
-                brave_proc = self.cline.launch_brave_profile(ProfileName(profile_name))
-                outcome = self.cline.drive_cline_auth(
-                    auth_url,
-                    EmailAddress(email),
-                    pw_str,
-                    profile_name=ProfileName(profile_name),
-                    shared_pw=dash_pw,
-                    challenge_wait_seconds=TimeoutSeconds(
-                        min(request.challenge_wait_seconds, 120)
-                    ),
-                )
-                callback_url = outcome.get("callback_url", "")
-                if not callback_url:
-                    summary = {
-                        "profile": profile_name,
-                        "ok": False,
-                        "email": email,
-                        "message": "no_callback_url",
-                    }
-                    results.append(summary)
-                    logger.warning(
-                        "[%d/%d] %s -> no callback URL", idx, total, profile_name
+                    self.cline.close_brave(brave_proc)
+                    brave_proc = self.cline.launch_brave_profile(ProfileName(profile_name))
+                    outcome = self.cline.drive_cline_auth(
+                        auth_url,
+                        EmailAddress(email),
+                        pw_str,
+                        profile_name=ProfileName(profile_name),
+                        shared_pw=dash_pw,
+                        challenge_wait_seconds=TimeoutSeconds(
+                            min(request.challenge_wait_seconds, 120)
+                        ),
                     )
-                    # Always clean up dashboard before next profile
+                    callback_url = outcome.get("callback_url", "")
+                    if not callback_url:
+                        summary = {
+                            "profile": profile_name,
+                            "ok": False,
+                            "email": email,
+                            "message": "no_callback_url",
+                        }
+                        results.append(summary)
+                        logger.warning(
+                            "[%d/%d] %s -> no callback URL", idx, total, profile_name
+                        )
+                        # Always clean up dashboard before next profile
+                        self.cline.close_dashboard_session(dash_pw, dash_browser)
+                        dash_browser = None
+                        dash_pw = None
+                        continue
+                    # Submit callback URL to dashboard
+                    self.cline.dashboard_submit_callback(
+                        dash_browser, CallbackUrl(callback_url)
+                    )
+                    ok = bool(outcome.get("ok"))
+                    if ok:
+                        ok = self.cline.wait_for_cline_connection(
+                            EmailAddress(email), timeout=TimeoutSeconds(90)
+                        )
                     self.cline.close_dashboard_session(dash_pw, dash_browser)
                     dash_browser = None
                     dash_pw = None
-                    continue
-                # Submit callback URL to dashboard
-                self.cline.dashboard_submit_callback(
-                    dash_browser, CallbackUrl(callback_url)
-                )
-                ok = bool(outcome.get("ok"))
-                if ok:
-                    ok = self.cline.wait_for_cline_connection(
-                        EmailAddress(email), timeout=TimeoutSeconds(90)
-                    )
-                self.cline.close_dashboard_session(dash_pw, dash_browser)
-                dash_browser = None
-                dash_pw = None
-                summary = {
-                    "profile": profile_name,
-                    "ok": ok,
-                    "email": email,
-                    "message": outcome.get("message", ""),
-                }
-                results.append(summary)
-                status = "OK" if ok else f"FAIL ({summary['message']})"
-                msg2 = f"[{idx}/{total}] {profile_name} -> {status}"
-                logger.info(msg2)
+                    summary = {
+                        "profile": profile_name,
+                        "ok": ok,
+                        "email": email,
+                        "message": outcome.get("message", ""),
+                    }
+                    results.append(summary)
+                    status = "OK" if ok else f"FAIL ({summary['message']})"
+                    msg2 = f"[{idx}/{total}] {profile_name} -> {status}"
+                    logger.info(msg2)
+                except Exception as exc:
+                    logger.warning("[%d/%d] %s failed with exception", idx, total, profile_name, exc_info=True)
+                    results.append({
+                        "profile": profile_name,
+                        "ok": False,
+                        "email": email,
+                        "message": f"exception: {exc}",
+                    })
+                    # Clean up dashboard session on failure
+                    try:
+                        if dash_browser is not None:
+                            self.cline.close_dashboard_session(dash_pw, dash_browser)
+                    except (OSError, RuntimeError, ValueError) as close_exc:
+                        logger.debug("Ignoring dashboard cleanup error: %s", close_exc)
+                    dash_browser = None
+                    dash_pw = None
                 if request.delay_between > 0:
                     _time.sleep(request.delay_between)
         except Exception as exc:
