@@ -63,6 +63,33 @@ logger = logging.getLogger(__name__)
 _DEFAULT_TIMEOUT_SECONDS: TimeoutSeconds = TimeoutSeconds(90)
 _DEFAULT_CHALLENGE_WAIT_SECONDS: TimeoutSeconds = TimeoutSeconds(900)
 
+_DEVICE_URL_RE = re.compile(r"https://app\.kilo\.ai/device-auth\?code=[A-Z0-9-]+")
+
+
+def _find_kilocode_add_button(page: Any) -> Any:
+    """Return the standalone "add Add" connection button on the kilocode page.
+
+    The 9router dashboard lists existing kilocode connections with per-row
+    Edit/Delete controls plus a single standalone "add Add" button that
+    generates a one-time device-auth code. Broad text regexes ("add connection",
+    "connect") match the "Test Connection" and "Add Model" buttons instead, so
+    this helper locates the button whose visible label is exactly "add Add".
+    Returns None when no enabled button with that label is visible.
+    """
+    for i in range(page.get_by_role("button").count()):
+        btn = page.get_by_role("button").nth(i)
+        try:
+            if not btn.is_visible():
+                continue
+            if btn.is_disabled():
+                continue
+        except (OSError, RuntimeError, ValueError, TimeoutError, PlaywrightError):
+            continue
+        label = btn.inner_text().strip().replace("\n", " ")
+        if label.lower() == "add add":
+            return btn
+    return None
+
 
 # ─── Block 1: Module Declaration ──────────────────────────
 class KilocodeNineRouterAutomation(INineRouterKilocodeProtocol):
@@ -100,8 +127,6 @@ class KilocodeNineRouterAutomation(INineRouterKilocodeProtocol):
         # (consumed once generated). Each attempt must start from a clean state —
         # navigate to /dashboard then back to the kilocode page so the provider view
         # re-initializes — before clicking "Add Connection" once.
-        add_re = re.compile(r"^add connection$|add connection|connect", re.IGNORECASE)
-        url_re = re.compile(r"https://app\.kilo\.ai/device-auth\?code=[A-Z0-9-]+")
         device_url = ""
         for _try in range(4):
             # Dismiss any stuck overlays from prior runs.
@@ -115,12 +140,12 @@ class KilocodeNineRouterAutomation(INineRouterKilocodeProtocol):
                 page.wait_for_timeout(1500)
             page.goto(f"{base_str}{NINE_ROUTER_KILOCODE_PROVIDER_PAGE}", wait_until="domcontentloaded")
             page.wait_for_timeout(2500)
-            add_btn = page.get_by_role("button", name=add_re)
-            if add_btn.count() and add_btn.first.is_enabled():
-                add_btn.first.click()
+            add_btn = _find_kilocode_add_button(page)
+            if add_btn is not None:
+                add_btn.click()
             m = None
             for _ in range(8):
-                m = url_re.search(page.content())
+                m = _DEVICE_URL_RE.search(page.content())
                 if m:
                     break
                 page.wait_for_timeout(1000)
@@ -165,8 +190,6 @@ class KilocodeNineRouterAutomation(INineRouterKilocodeProtocol):
         # (consumed once generated). Each attempt must therefore start from a clean
         # state — navigate to /dashboard then back to the kilocode page so the
         # provider view re-initializes — before clicking "Add Connection" once.
-        add_re = re.compile(r"^add connection$|add connection|connect", re.IGNORECASE)
-        url_re = re.compile(r"https://app\.kilo\.ai/device-auth\?code=[A-Z0-9-]+")
         device_url = ""
         for _try in range(4):
             # Clean re-navigation so a previously-consumed code does not block the UI.
@@ -175,12 +198,12 @@ class KilocodeNineRouterAutomation(INineRouterKilocodeProtocol):
                 page.wait_for_timeout(1500)
             page.goto(f"{base_str}{NINE_ROUTER_KILOCODE_PROVIDER_PAGE}", wait_until="domcontentloaded")
             page.wait_for_timeout(2500)
-            add_btn = page.get_by_role("button", name=add_re)
-            if add_btn.count() and add_btn.first.is_enabled():
-                add_btn.first.click()
+            add_btn = _find_kilocode_add_button(page)
+            if add_btn is not None:
+                add_btn.click()
             m = None
             for _ in range(8):
-                m = url_re.search(page.content())
+                m = _DEVICE_URL_RE.search(page.content())
                 if m:
                     break
                 page.wait_for_timeout(1000)
