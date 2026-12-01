@@ -6,6 +6,7 @@ Manages interactive terminal menus, dynamic input prompts, and action dispatch.
 from __future__ import annotations
 
 import argparse
+import os
 from collections.abc import Callable
 from functools import partial
 from pathlib import Path
@@ -16,6 +17,7 @@ from modules.shared.src.common.taxonomy_common_error import (
     BraveAutomationError,
     ConfigurationError,
 )
+from modules.shared.src.common.taxonomy_common_vo import OmniRouteRequest
 from modules.shared.src.common.utility_common_logger import logger
 
 
@@ -307,6 +309,78 @@ class CliInteractiveWizard:
             else:
                 print("Invalid choice.")
 
+    def _interactive_9router_menu(self) -> None:
+        """Submenu for 9router provider connection management."""
+        while True:
+            print("\n--- 9router Provider Connections ---")
+            print("  1. Antigravity (AGY)")
+            print("  2. Kilo Code")
+            print("  3. Cline")
+            print("  0. Back to Main Menu")
+            choice = self._prompt("Choose action", "1")
+            if choice == "0":
+                break
+            if choice in ("1", "2", "3"):
+                op_map = {"1": "agy_connect", "2": "kilocode_connect", "3": "cline_connect"}
+                op = op_map[choice]
+                provider_name = {"1": "antigravity", "2": "kilocode", "3": "cline"}[choice]
+                print(f"\n--- {provider_name.title()} Provider Connection ---")
+                csv_path = self._prompt(
+                    "Path to profile.csv",
+                    os.environ.get("BAA_CSV_PATH") or "profile.csv",
+                )
+                base_url = self._prompt("9router dashboard URL", "http://localhost:20128")
+                dash_password = self._prompt("Dashboard password", "CHANGEME")
+                headless = self._prompt_bool("Headless mode (without browser GUI)?", False)
+                skip_existing = self._prompt_bool("Skip already-connected profiles?", True)
+                delay = self._prompt_float("Delay between profiles in seconds", 2.0)
+                challenge_wait = self._prompt_float(
+                    "Max seconds to wait for CAPTCHA/2FA per profile", 900.0
+                )
+                profile_name = self._prompt(
+                    "Specific target profile (leave empty for all)", ""
+                )
+                args = argparse.Namespace(
+                    op=op,
+                    csv=csv_path,
+                    base_url=base_url,
+                    dash_password=dash_password,
+                    headless=headless,
+                    skip_existing=skip_existing,
+                    delay=delay,
+                    challenge_wait_seconds=int(challenge_wait),
+                    profile_name=profile_name or None,
+                )
+                self._run_action(partial(self._run_9router_connect, args))
+            else:
+                print("Invalid choice.")
+
+    def _run_9router_connect(self, args: argparse.Namespace) -> None:
+        """Dispatch a 9router provider connection from interactive input."""
+        op = args.op
+        request = OmniRouteRequest(
+            op=op,
+            profile_name=getattr(args, "profile_name", None),
+            csv_path=args.csv,
+            base_url=args.base_url,
+            dash_password=args.dash_password,
+            headless=args.headless,
+            skip_existing=args.skip_existing,
+            delay_between=args.delay,
+            challenge_wait_seconds=args.challenge_wait_seconds,
+        )
+        response = self._surface._ninerouter.execute(request)
+        if not response.ok:
+            raise ConfigurationError(response.error or f"9router {op} connection failed.")
+        payload = response.payload
+        if isinstance(payload, list):
+            ok_count = sum(1 for r in payload if r.get("ok"))
+            total = len(payload)
+            print(f"\nDone: {ok_count}/{total} 9router {op} accounts connected.")
+        else:
+            status = "connected" if response.ok else "failed"
+            print(f"\n{status.title()} — 9router {op} connection complete.")
+
     def _interactive_workspace_menu(self) -> None:
         """Submenu for workspace initialization."""
         target_dir = self._prompt("Target workspace directory", ".")
@@ -326,11 +400,12 @@ class CliInteractiveWizard:
             print("  2. Password Management (List, Import, Export, Reset)")
             print("  3. Google Automation (Login, Logout)")
             print("  4. Workspace Initialization")
-            print("  5. CLI Help")
+            print("  5. 9router Provider Connections (Antigravity, Kilo Code, Cline)")
+            print("  6. CLI Help")
             print("  0. Exit")
 
             try:
-                choice = self._prompt("Choose menu [0-5]", "1")
+                choice = self._prompt("Choose menu [0-6]", "1")
             except _MenuExit:
                 print("\nExiting interactive mode.")
                 break
@@ -348,6 +423,8 @@ class CliInteractiveWizard:
                 elif choice == "4":
                     self._interactive_workspace_menu()
                 elif choice == "5":
+                    self._interactive_9router_menu()
+                elif choice == "6":
                     print("\nbaa CLI Command Instructions:")
                     print(
                         "  baa --list                         : Detect Brave profiles on the system"
@@ -393,7 +470,7 @@ class CliInteractiveWizard:
                     )
                     self._pause()
                 else:
-                    print("Invalid choice. Enter a number from 0 to 5.")
+                    print("Invalid choice. Enter a number from 0 to 6.")
             except _MenuExit:
                 print("\nReturning to the main menu.")
 
