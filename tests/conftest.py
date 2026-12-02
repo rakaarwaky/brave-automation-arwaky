@@ -2,6 +2,7 @@
 Pytest configuration and sandbox environment setup.
 Enforces XDG isolation BEFORE any application module is imported.
 """
+
 from __future__ import annotations
 
 import os

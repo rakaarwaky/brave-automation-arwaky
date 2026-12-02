@@ -3,6 +3,7 @@ Contract tests for Profile feature.
 Verifies that concrete capabilities implement protocol ABCs (AES403)
 and orchestrator implements aggregate ABCs (AES405).
 """
+
 from __future__ import annotations
 
 import inspect
@@ -15,8 +16,7 @@ from modules.profile.src.capabilities_profile_reconciler import ProfileReconcile
 from modules.profile.src.capabilities_profile_renamer import ProfileRenamer
 from modules.profile.src.capabilities_profile_reset import ProfileResetter
 from modules.profile.src.capabilities_profile_sync import ProfileSyncAutomation
-from modules.shared.src.profile.contract_profile_aggregate import IProfileAggregate
-from modules.shared.src.profile.contract_profile_protocol import (
+from modules.profile.src.contract_profile_protocol import (
     IProfileExporterProtocol,
     IProfileImporterProtocol,
     IProfileListerProtocol,
@@ -25,6 +25,7 @@ from modules.shared.src.profile.contract_profile_protocol import (
     IProfileResetterProtocol,
     IProfileSyncProtocol,
 )
+from modules.shared.src.contract_profile_aggregate import IProfileAggregate
 
 
 class TestProfileContract:
@@ -109,6 +110,3 @@ class TestProfileContract:
         assert not inspect.isabstract(ProfileRenamer)
         assert not inspect.isabstract(ProfileReconciler)
         assert not inspect.isabstract(ProfileOrchestrator)
-
-
-

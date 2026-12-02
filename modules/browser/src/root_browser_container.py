@@ -14,13 +14,17 @@ from modules.browser.src.capabilities_browser_kind_selector import BrowserKindSe
 from modules.browser.src.capabilities_browser_resolver import BrowserBinaryResolver
 from modules.browser.src.capabilities_browser_selector import BrowserPortSelector
 from modules.browser.src.capabilities_browser_session_flush import BrowserSessionFlusher
-from modules.shared.src.browser.contract_browser_aggregate import (
+from modules.shared.src.contract_browser_aggregate import (
     IBrowserAggregate,
 )
-from modules.shared.src.browser.contract_browser_exec_aggregate import (
+from modules.shared.src.contract_browser_exec_aggregate import (
     IBrowserExecOrchestrator,
 )
-from modules.shared.src.browser.contract_browser_protocol import (
+from modules.shared.src.taxonomy_common_vo import PortNumber, ProfileName
+
+from .capabilities_browser_executor import BrowserExecCapability
+from .capabilities_browser_lifecycle import BrowserProcessExecutor
+from .contract_browser_protocol import (
     IBrowserConnectorProtocol,
     IBrowserDriverProtocol,
     IBrowserKindSelectorProtocol,
@@ -29,10 +33,6 @@ from modules.shared.src.browser.contract_browser_protocol import (
     IBrowserSelectorProtocol,
     IBrowserSessionFlushProtocol,
 )
-from modules.shared.src.common.taxonomy_common_vo import PortNumber, ProfileName
-
-from .capabilities_browser_executor import BrowserExecCapability
-from .capabilities_browser_lifecycle import BrowserProcessExecutor
 
 
 class BraveProcessManager(IBrowserDriverProtocol):

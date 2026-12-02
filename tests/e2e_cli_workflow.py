@@ -2,6 +2,7 @@
 E2E tests for CLI workflows (tests/e2e_cli_workflow.py).
 Validates end-to-end user workflows executing real CLI subcommands and asserting on generated filesystem artifacts.
 """
+
 from __future__ import annotations
 
 import os
@@ -64,17 +65,32 @@ class TestE2ECliWorkflow:
             main()
 
         # 4. Import & inspect generated passwords CSV
-        with patch("sys.argv", ["baa", "password", "import", "--csv", str(consolidated)]):
+        with patch(
+            "sys.argv", ["baa", "password", "import", "--csv", str(consolidated)]
+        ):
             main()
 
     def test_e2e_profile_ensure_dry_run_workflow(self, tmp_path: Path) -> None:
         user_data = tmp_path / "mock_brave_data"
         user_data.mkdir()
         csv_file = tmp_path / "profile.csv"
-        csv_file.write_text("no,profile,username,password\n1,charlie,charlie@gmail.com,secret123\n")
+        csv_file.write_text(
+            "no,profile,username,password\n1,charlie,charlie@gmail.com,secret123\n"
+        )
 
-        with patch.dict(os.environ, {"BAA_BRAVE_USER_DATA_DIR": str(user_data)}), patch(
-            "sys.argv",
-            ["baa", "profile", "ensure", "--csv", str(csv_file), "--dry-run", "--yes"],
+        with (
+            patch.dict(os.environ, {"BAA_BRAVE_USER_DATA_DIR": str(user_data)}),
+            patch(
+                "sys.argv",
+                [
+                    "baa",
+                    "profile",
+                    "ensure",
+                    "--csv",
+                    str(csv_file),
+                    "--dry-run",
+                    "--yes",
+                ],
+            ),
         ):
             main()

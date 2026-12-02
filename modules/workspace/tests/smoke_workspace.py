@@ -4,15 +4,15 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from modules.shared.src.workspace.contract_workspace_aggregate import (
+from modules.shared.src.contract_workspace_aggregate import (
     IWorkspaceAggregate,
-)
-from modules.shared.src.workspace.contract_workspace_protocol import (
-    IWorkspaceProvisionerProtocol,
 )
 from modules.workspace.src.agent_workspace_orchestrator import WorkspaceOrchestrator
 from modules.workspace.src.capabilities_workspace_initializer import (
     WorkspaceProvisioner,
+)
+from modules.workspace.src.contract_workspace_protocol import (
+    IWorkspaceProvisionerProtocol,
 )
 
 
@@ -29,6 +29,7 @@ def test_public_contract_exists() -> None:
 def test_smoke_initialize_workspace(tmp_path: Path) -> None:
     """Provisioning a fresh target directory reports a provisioned layout."""
     from modules.workspace.src.root_workspace_container import WorkspaceContainer
+
     result = WorkspaceContainer().provisioner.initialize_workspace(tmp_path)
 
     assert Path(result["target_dir"]) == tmp_path.resolve()

@@ -9,7 +9,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from modules.shared.src.common.taxonomy_common_constant import (
+from modules.shared.src.taxonomy_common_constant import (
     DEFAULT_CACHE,
     DEFAULT_CONFIG,
     DEFAULT_LOG,
@@ -17,16 +17,17 @@ from modules.shared.src.common.taxonomy_common_constant import (
     DEFAULT_SESSION,
     DEFAULT_VENV,
 )
-from modules.shared.src.common.taxonomy_common_vo import ProfileDirectory
-from modules.shared.src.common.utility_common_fs import ensure_private_dir
-from modules.shared.src.common.utility_common_logger import logger
-from modules.shared.src.common.utility_common_path import resolve_base_dir
-from modules.shared.src.common.utility_workspace_provisioning import (
+from modules.shared.src.taxonomy_common_vo import ProfileDirectory
+from modules.shared.src.utility_common_fs import ensure_private_dir
+from modules.shared.src.utility_common_logger import logger
+from modules.shared.src.utility_common_path import resolve_base_dir
+
+from .contract_workspace_protocol import (
+    IWorkspaceSymlinkProvisionerProtocol,
+)
+from .utility_workspace_provisioning import (
     resolve_workspace_path,
     stash_stale_directory,
-)
-from modules.shared.src.workspace.contract_workspace_protocol import (
-    IWorkspaceSymlinkProvisionerProtocol,
 )
 
 

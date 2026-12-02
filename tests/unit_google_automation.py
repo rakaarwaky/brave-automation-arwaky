@@ -1,6 +1,7 @@
 """
 Unit tests for Google login and logout automation workflows.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -8,6 +9,7 @@ from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
 import pytest
+
 from modules.google import (
     GOOGLE_SIGNOUT_URL,
     clear_session_cookies,
@@ -19,7 +21,6 @@ from modules.google import (
     resolve_profile_dir,
     save_session_cookies,
 )
-
 from modules.shared import ConfigurationError
 
 
@@ -71,7 +72,10 @@ class TestLoadProfilesFromCsv:
     def test_missing_columns_raises(self, tmp_path: Path) -> None:
         bad_csv = tmp_path / "bad.csv"
         bad_csv.write_text("no,username,other\n1,user,data\n", encoding="utf-8")
-        with pytest.raises(ConfigurationError, match="CSV must contain 'profile', 'username', and 'password'"):
+        with pytest.raises(
+            ConfigurationError,
+            match="CSV must contain 'profile', 'username', and 'password'",
+        ):
             load_profiles_from_csv(bad_csv)
 
 
@@ -84,7 +88,10 @@ class TestResolveProfileDir:
             "Profile 1": {"name": "arwaky1005"},
             "arwaky001": {"name": "arwaky001"},
         }
-        with patch("modules.shared.src.common.utility_profile_discovery.discover_profiles", return_value=fake_info):
+        with patch(
+            "modules.shared.src.utility_profile_discovery.discover_profiles",
+            return_value=fake_info,
+        ):
             # Exact match
             assert resolve_profile_dir("arwaky001") == "arwaky001"
             # Display name match
@@ -129,9 +136,17 @@ class TestLoginGoogle:
                 return None
 
             async def query_selector_side_effect(selector: str):
-                if "SignOutOptions" in selector or "Google Account" in selector or "gb_k" in selector:
+                if (
+                    "SignOutOptions" in selector
+                    or "Google Account" in selector
+                    or "gb_k" in selector
+                ):
                     return None
-                if "identifierNext" in selector or "passwordNext" in selector or "Next" in selector:
+                if (
+                    "identifierNext" in selector
+                    or "passwordNext" in selector
+                    or "Next" in selector
+                ):
                     return mock_button
                 return None
 
@@ -167,6 +182,7 @@ class TestLoginGoogle:
         Reproduces the reported symptom: browser stuck "menunggu CAPTCHA" even
         though the password field is present and focused (no CAPTCHA on screen).
         """
+
         async def run() -> None:
             mock_page = AsyncMock()
             mock_page.url = "https://accounts.google.com/signin/v2"
@@ -190,7 +206,11 @@ class TestLoginGoogle:
                 # benign ARIA live element present on the password page (no CAPTCHA)
                 if "aria-live" in selector or "o6cuAn" in selector:
                     return mock_error
-                if "identifierNext" in selector or "passwordNext" in selector or "Next" in selector:
+                if (
+                    "identifierNext" in selector
+                    or "passwordNext" in selector
+                    or "Next" in selector
+                ):
                     return mock_button
                 return None
 
@@ -250,6 +270,7 @@ class TestLoginGoogle:
         so the old success loop burned all 6 iterations and returned "failed" while
         the browser sat on the skippable page.
         """
+
         async def run() -> None:
             mock_page = AsyncMock()
 
@@ -315,7 +336,9 @@ class TestLoginGoogle:
 
             mock_page.wait_for_selector.side_effect = wait_selector_side_effect
             mock_page.query_selector.return_value = None
-            mock_page.inner_text.return_value = "2-Step Verification required. Check your phone."
+            mock_page.inner_text.return_value = (
+                "2-Step Verification required. Check your phone."
+            )
 
             res = await login_google(
                 mock_page,
@@ -342,7 +365,9 @@ class TestLoginGoogle:
 
             mock_page.wait_for_selector.side_effect = wait_selector_side_effect
             mock_page.query_selector.return_value = None
-            mock_page.inner_text.return_value = "Wrong password. Try again or click Forgot password."
+            mock_page.inner_text.return_value = (
+                "Wrong password. Try again or click Forgot password."
+            )
 
             res = await login_google(
                 mock_page,
@@ -398,7 +423,9 @@ class TestLoginGoogleWithTotp:
 
             mock_page.wait_for_selector.side_effect = wait_selector_side_effect
             mock_page.query_selector.side_effect = query_selector_side_effect
-            mock_page.inner_text.return_value = "2-Step Verification. Enter the 6-digit code."
+            mock_page.inner_text.return_value = (
+                "2-Step Verification. Enter the 6-digit code."
+            )
 
             call_count = 0
 
@@ -433,8 +460,18 @@ class TestSessionCookiePersistence:
         async def run() -> None:
             mock_page = AsyncMock()
             fake_cookies = [
-                {"name": "SID", "value": "xyz123", "domain": ".google.com", "path": "/"},
-                {"name": "HSID", "value": "abc456", "domain": ".google.com", "path": "/"},
+                {
+                    "name": "SID",
+                    "value": "xyz123",
+                    "domain": ".google.com",
+                    "path": "/",
+                },
+                {
+                    "name": "HSID",
+                    "value": "abc456",
+                    "domain": ".google.com",
+                    "path": "/",
+                },
             ]
             mock_page.context.cookies.return_value = fake_cookies
 
@@ -470,12 +507,17 @@ class TestSessionCookiePersistence:
             assert sessions[0]["cookie_count"] == 2
 
             # 4. Clear cookies
-            cleared = clear_session_cookies(profile_name="test_prof", session_dir=tmp_path)
+            cleared = clear_session_cookies(
+                profile_name="test_prof", session_dir=tmp_path
+            )
             assert cleared is True
             assert not saved_file.exists()
 
             # 5. Clear again returns False
-            assert clear_session_cookies(profile_name="test_prof", session_dir=tmp_path) is False
+            assert (
+                clear_session_cookies(profile_name="test_prof", session_dir=tmp_path)
+                is False
+            )
 
         asyncio.run(run())
 

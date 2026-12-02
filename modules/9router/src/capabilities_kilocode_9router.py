@@ -33,11 +33,11 @@ from typing import Any
 
 from playwright.sync_api import Error as PlaywrightError
 
-from modules.shared.src.common.taxonomy_common_constant import (
+from modules.shared.src.taxonomy_common_constant import (
     BRAVE_BIN,
     CDP_PORT,
 )
-from modules.shared.src.common.taxonomy_common_vo import (
+from modules.shared.src.taxonomy_common_vo import (
     AuthUrl,
     BaseUrl,
     EmailAddress,
@@ -46,15 +46,16 @@ from modules.shared.src.common.taxonomy_common_vo import (
     StorageDbPath,
     TimeoutSeconds,
 )
-from modules.shared.src.ninerouter.contract_9router_protocol import (
+
+from .contract_9router_protocol import (
     INineRouterKilocodeProtocol,
 )
-from modules.shared.src.ninerouter.taxonomy_9router_constant import (
+from .taxonomy_9router_constant import (
     NINE_ROUTER_KILOCODE_PROVIDER,
     NINE_ROUTER_KILOCODE_PROVIDER_PAGE,
     NINE_ROUTER_LOGIN_PATH,
 )
-from modules.shared.src.ninerouter.utility_9router_sqlite import (
+from .utility_9router_sqlite import (
     existing_provider_emails,
 )
 
@@ -116,11 +117,16 @@ class KilocodeNineRouterAutomation(INineRouterKilocodeProtocol):
         # Login
         page.goto(f"{base_str}{NINE_ROUTER_LOGIN_PATH}", wait_until="domcontentloaded")
         page.locator("input[type=password], #password").first.fill(dash_pwd)
-        page.get_by_role("button", name=re.compile(r"continue|sign in|login|submit", re.IGNORECASE)).first.click()
+        page.get_by_role(
+            "button", name=re.compile(r"continue|sign in|login|submit", re.IGNORECASE)
+        ).first.click()
         page.wait_for_url(lambda u: "login" not in u.lower(), timeout=20000)
 
         # Navigate to kilocode provider
-        page.goto(f"{base_str}{NINE_ROUTER_KILOCODE_PROVIDER_PAGE}", wait_until="domcontentloaded")
+        page.goto(
+            f"{base_str}{NINE_ROUTER_KILOCODE_PROVIDER_PAGE}",
+            wait_until="domcontentloaded",
+        )
         page.wait_for_timeout(2500)
 
         # The 9router dashboard opens a modal containing a one-time device-auth code
@@ -133,12 +139,21 @@ class KilocodeNineRouterAutomation(INineRouterKilocodeProtocol):
             try:
                 page.keyboard.press("Escape")
                 page.wait_for_timeout(200)
-            except (OSError, RuntimeError, ValueError, TimeoutError, PlaywrightError) as exc:
+            except (
+                OSError,
+                RuntimeError,
+                ValueError,
+                TimeoutError,
+                PlaywrightError,
+            ) as exc:
                 logger.debug("overlay dismiss failed: %s", exc)
             if _try > 0:
                 page.goto(f"{base_str}/dashboard", wait_until="domcontentloaded")
                 page.wait_for_timeout(1500)
-            page.goto(f"{base_str}{NINE_ROUTER_KILOCODE_PROVIDER_PAGE}", wait_until="domcontentloaded")
+            page.goto(
+                f"{base_str}{NINE_ROUTER_KILOCODE_PROVIDER_PAGE}",
+                wait_until="domcontentloaded",
+            )
             page.wait_for_timeout(2500)
             add_btn = _find_kilocode_add_button(page)
             if add_btn is not None:
@@ -155,11 +170,15 @@ class KilocodeNineRouterAutomation(INineRouterKilocodeProtocol):
         if not device_url:
             browser.close()
             pw.stop()
-            raise RuntimeError("Device-auth URL not found on 9router kilocode page after 4 Add-Connection attempts")
+            raise RuntimeError(
+                "Device-auth URL not found on 9router kilocode page after 4 Add-Connection attempts"
+            )
         logger.info("Kilo device URL obtained: %s", device_url[:80])
         return browser, page, device_url
 
-    def open_dashboard_and_get_device_url_pw(self, base_url: BaseUrl, dash_password: BaseUrl, headless: bool = True):
+    def open_dashboard_and_get_device_url_pw(
+        self, base_url: BaseUrl, dash_password: BaseUrl, headless: bool = True
+    ):
         """Same as ``open_dashboard_and_get_device_url`` but also returns the playwright instance."""
         from playwright.sync_api import sync_playwright
 
@@ -177,9 +196,14 @@ class KilocodeNineRouterAutomation(INineRouterKilocodeProtocol):
 
         page.goto(f"{base_str}{NINE_ROUTER_LOGIN_PATH}", wait_until="domcontentloaded")
         page.locator("input[type=password], #password").first.fill(dash_pwd)
-        page.get_by_role("button", name=re.compile(r"continue|sign in|login|submit", re.IGNORECASE)).first.click()
+        page.get_by_role(
+            "button", name=re.compile(r"continue|sign in|login|submit", re.IGNORECASE)
+        ).first.click()
         page.wait_for_url(lambda u: "login" not in u.lower(), timeout=20000)
-        page.goto(f"{base_str}{NINE_ROUTER_KILOCODE_PROVIDER_PAGE}", wait_until="domcontentloaded")
+        page.goto(
+            f"{base_str}{NINE_ROUTER_KILOCODE_PROVIDER_PAGE}",
+            wait_until="domcontentloaded",
+        )
         page.wait_for_timeout(2500)
         # The 9router dashboard opens a modal (a fixed z-50 overlay) containing the
         # one-time device-auth code after "Add Connection" is clicked. Read the URL
@@ -196,7 +220,10 @@ class KilocodeNineRouterAutomation(INineRouterKilocodeProtocol):
             if _try > 0:
                 page.goto(f"{base_str}/dashboard", wait_until="domcontentloaded")
                 page.wait_for_timeout(1500)
-            page.goto(f"{base_str}{NINE_ROUTER_KILOCODE_PROVIDER_PAGE}", wait_until="domcontentloaded")
+            page.goto(
+                f"{base_str}{NINE_ROUTER_KILOCODE_PROVIDER_PAGE}",
+                wait_until="domcontentloaded",
+            )
             page.wait_for_timeout(2500)
             add_btn = _find_kilocode_add_button(page)
             if add_btn is not None:
@@ -212,7 +239,9 @@ class KilocodeNineRouterAutomation(INineRouterKilocodeProtocol):
                 break
         if not device_url:
             self.close_dashboard_session(pw, browser)
-            raise RuntimeError("Device-auth URL not found on 9router kilocode page after 4 Add-Connection attempts")
+            raise RuntimeError(
+                "Device-auth URL not found on 9router kilocode page after 4 Add-Connection attempts"
+            )
         logger.info("Kilo device URL obtained: %s", device_url[:80])
         return pw, browser, page, device_url
 
@@ -242,16 +271,20 @@ class KilocodeNineRouterAutomation(INineRouterKilocodeProtocol):
             m = re.search(r"(\d+)\s+connections?", text)
             n = int(m.group(1)) if m else 0
             if n >= target_count:
-                logger.info("Dashboard shows %d connections (target %d).", n, target_count)
+                logger.info(
+                    "Dashboard shows %d connections (target %d).", n, target_count
+                )
                 return True
             time.sleep(3)
-        logger.warning("Dashboard did not reach %d connections within %ds.", target_count, timeout)
+        logger.warning(
+            "Dashboard did not reach %d connections within %ds.", target_count, timeout
+        )
         return False
 
     def launch_brave_profile(self, profile: ProfileName | str) -> subprocess.Popen[Any]:
         """Launch Brave with the given profile on a CDP debugging port."""
         str(profile)
-        from modules.shared.src.common.utility_profile_guard import (
+        from modules.shared.src.utility_profile_guard import (
             brave_is_running,
             close_running_brave,
         )
@@ -271,12 +304,20 @@ class KilocodeNineRouterAutomation(INineRouterKilocodeProtocol):
             "--lang=en-US",
             "about:blank",
         ]
-        proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True, env=env)  # nosec
+        proc = subprocess.Popen(
+            cmd,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+            env=env,
+        )  # nosec
 
         for i in range(120):
             time.sleep(0.5)
             try:
-                with urllib.request.urlopen(f"http://127.0.0.1:{CDP_PORT}/json/version", timeout=2):  # nosec B310
+                with urllib.request.urlopen(
+                    f"http://127.0.0.1:{CDP_PORT}/json/version", timeout=2
+                ):  # nosec B310
                     # The HTTP /json/version endpoint can report ready before the CDP
                     # WebSocket target list is fully attached (observed on the arwaky90
                     # profile, where Playwright's connect_over_cdp stalls despite the
@@ -285,12 +326,16 @@ class KilocodeNineRouterAutomation(INineRouterKilocodeProtocol):
                     for _ws in range(20):
                         time.sleep(0.5)
                         try:
-                            with urllib.request.urlopen(f"http://127.0.0.1:{CDP_PORT}/json/list", timeout=2) as _lst:  # nosec B310
+                            with urllib.request.urlopen(
+                                f"http://127.0.0.1:{CDP_PORT}/json/list", timeout=2
+                            ) as _lst:  # nosec B310
                                 _lst.read()
                             break
                         except (urllib.error.URLError, OSError, TimeoutError):
                             continue
-                    logger.info("Brave CDP ready on port %d (attempt %d)", CDP_PORT, i + 1)
+                    logger.info(
+                        "Brave CDP ready on port %d (attempt %d)", CDP_PORT, i + 1
+                    )
                     return proc
             except (urllib.error.URLError, OSError, TimeoutError):
                 pass
@@ -308,7 +353,7 @@ class KilocodeNineRouterAutomation(INineRouterKilocodeProtocol):
 
     def inject_session_cookies(self, ctx: Any, profile: ProfileName) -> ProfileCount:
         """Inject saved session cookies into the browser context if present."""
-        from modules.shared.src.common.taxonomy_common_constant import DEFAULT_SESSION
+        from modules.shared.src.taxonomy_common_constant import DEFAULT_SESSION
 
         prof_str = str(profile)
         cookie_path = Path(DEFAULT_SESSION) / f"{prof_str}_cookies.json"
@@ -323,7 +368,10 @@ class KilocodeNineRouterAutomation(INineRouterKilocodeProtocol):
             for c in cookies:
                 c = dict(c)
                 c["session"] = False
-                if not isinstance(c.get("expires"), (int, float)) or c.get("expires", 0) <= 0:
+                if (
+                    not isinstance(c.get("expires"), (int, float))
+                    or c.get("expires", 0) <= 0
+                ):
                     c["expires"] = now_ts + 365 * 24 * 3600
                 if c.get("sameSite") not in ("Strict", "Lax", "None"):
                     c["sameSite"] = "Lax"
@@ -350,7 +398,9 @@ class KilocodeNineRouterAutomation(INineRouterKilocodeProtocol):
 
         device_url_str = str(device_url)
         email_str = str(email)
-        prof_label = str(profile_name) if profile_name is not None else email_str.split("@")[0]
+        prof_label = (
+            str(profile_name) if profile_name is not None else email_str.split("@")[0]
+        )
 
         def _drive(pw: Any) -> dict[str, Any]:
             try:
@@ -379,17 +429,26 @@ class KilocodeNineRouterAutomation(INineRouterKilocodeProtocol):
                 if email_str in self.existing_kilocode_emails():
                     logger.info("Connection confirmed in DB for %s", email_str)
                     page.close()
-                    return {"ok": True, "email": email_str, "message": "registered_in_db"}
+                    return {
+                        "ok": True,
+                        "email": email_str,
+                        "message": "registered_in_db",
+                    }
 
                 # Kilo sign-in page: handle email form backtrack and Google button
                 if "kilo.ai/users/sign_in" in cur:
-                    back = page.get_by_role("button", name=re.compile(r"back to sign in options|back", re.IGNORECASE))
+                    back = page.get_by_role(
+                        "button",
+                        name=re.compile(r"back to sign in options|back", re.IGNORECASE),
+                    )
                     if back.count() and page.locator("input[type=email]").count():
                         logger.info("Email form shown — clicking back to options")
                         back.first.click()
                         page.wait_for_timeout(1500)
                         continue
-                    g = page.get_by_role("button", name=re.compile("continue with google", re.IGNORECASE))
+                    g = page.get_by_role(
+                        "button", name=re.compile("continue with google", re.IGNORECASE)
+                    )
                     if g.count():
                         logger.info("Clicking 'Continue with Google'")
                         g.first.click()
@@ -399,7 +458,9 @@ class KilocodeNineRouterAutomation(INineRouterKilocodeProtocol):
                 # Google account chooser / consent
                 if "accounts.google.com" in cur:
                     # 1. Password page (session invalid / captcha cleared): auto-fill.
-                    pw_input = page.locator("input[type='password'], input[name='Passwd'], input[name='password']").first
+                    pw_input = page.locator(
+                        "input[type='password'], input[name='Passwd'], input[name='password']"
+                    ).first
                     if pw_input.count():
                         try:
                             if pw_input.is_visible():
@@ -407,7 +468,9 @@ class KilocodeNineRouterAutomation(INineRouterKilocodeProtocol):
                                 pw_input.fill(str(password or ""), timeout=15000)
                                 submit_btn = page.get_by_role(
                                     "button",
-                                    name=re.compile(r"next|sign in|log in|continue", re.IGNORECASE),
+                                    name=re.compile(
+                                        r"next|sign in|log in|continue", re.IGNORECASE
+                                    ),
                                 )
                                 if submit_btn.count():
                                     submit_btn.first.click()
@@ -429,15 +492,27 @@ class KilocodeNineRouterAutomation(INineRouterKilocodeProtocol):
                             acct.click(timeout=10000, force=True)
                         except (OSError, RuntimeError, TimeoutError, PlaywrightError):
                             try:
-                                page.get_by_text(email_str, exact=True).first.click(timeout=10000, force=True)
-                            except (OSError, RuntimeError, TimeoutError, PlaywrightError) as exc:
-                                logger.debug("Account click failed for %s: %s", email_str, exc)
+                                page.get_by_text(email_str, exact=True).first.click(
+                                    timeout=10000, force=True
+                                )
+                            except (
+                                OSError,
+                                RuntimeError,
+                                TimeoutError,
+                                PlaywrightError,
+                            ) as exc:
+                                logger.debug(
+                                    "Account click failed for %s: %s", email_str, exc
+                                )
                         page.wait_for_timeout(4000)
                         continue
                     # 3. Consent screen.
                     consent = page.get_by_role(
                         "button",
-                        name=re.compile(r"^continue$|^agree|^accept|^allow|^lanjutkan$|^berikutnya$|^setuju$|^izinkan$", re.IGNORECASE),
+                        name=re.compile(
+                            r"^continue$|^agree|^accept|^allow|^lanjutkan$|^berikutnya$|^setuju$|^izinkan$",
+                            re.IGNORECASE,
+                        ),
                     )
                     if consent.count():
                         logger.info("Clicking Google consent Continue")
@@ -447,9 +522,13 @@ class KilocodeNineRouterAutomation(INineRouterKilocodeProtocol):
 
                 # Kilo device-auth approval page
                 if "device-auth" in cur and "sign_in" not in cur:
-                    auth_btn = page.get_by_role("button", name=re.compile(r"^authorize$", re.IGNORECASE))
+                    auth_btn = page.get_by_role(
+                        "button", name=re.compile(r"^authorize$", re.IGNORECASE)
+                    )
                     if auth_btn.count():
-                        logger.info("Clicking 'Authorize' button on Kilo Code device page")
+                        logger.info(
+                            "Clicking 'Authorize' button on Kilo Code device page"
+                        )
                         auth_btn.first.click()
                         page.wait_for_timeout(3000)
                         continue
@@ -457,7 +536,11 @@ class KilocodeNineRouterAutomation(INineRouterKilocodeProtocol):
                 # Success indicator on page
                 try:
                     body = page.locator("body").inner_text()
-                    if re.search(r"(authorized|approved|success|you're all set|check back)", body, re.IGNORECASE):
+                    if re.search(
+                        r"(authorized|approved|success|you're all set|check back)",
+                        body,
+                        re.IGNORECASE,
+                    ):
                         logger.info("Device-auth approved on page for %s", email_str)
                         page.close()
                         return {"ok": True, "email": email_str, "message": "approved"}
@@ -475,7 +558,9 @@ class KilocodeNineRouterAutomation(INineRouterKilocodeProtocol):
         with sync_playwright() as pw:
             return _drive(pw)
 
-    def existing_kilocode_emails(self, storage_db: StorageDbPath | str | None = None) -> set[str]:
+    def existing_kilocode_emails(
+        self, storage_db: StorageDbPath | str | None = None
+    ) -> set[str]:
         """Return set of emails already connected to kilocode in the local 9router DB."""
         return existing_provider_emails(NINE_ROUTER_KILOCODE_PROVIDER, storage_db)
 
@@ -494,7 +579,9 @@ class KilocodeNineRouterAutomation(INineRouterKilocodeProtocol):
         ok_count = sum(1 for r in results if r.get("ok"))
         return ok_count, len(results)
 
-    def wait_for_kilocode_connection(self, email: EmailAddress, timeout: TimeoutSeconds = _DEFAULT_TIMEOUT_SECONDS) -> bool:
+    def wait_for_kilocode_connection(
+        self, email: EmailAddress, timeout: TimeoutSeconds = _DEFAULT_TIMEOUT_SECONDS
+    ) -> bool:
         """Poll the 9router DB until ``email`` appears as a kilocode connection."""
         email_str = str(email)
         start = time.time()
@@ -506,11 +593,9 @@ class KilocodeNineRouterAutomation(INineRouterKilocodeProtocol):
         logger.warning("Timed out waiting for kilocode connection of %s", email_str)
         return False
 
-    def load_connect_targets(
-        self, csv_path: str | None = None
-    ) -> dict[str, Any]:
+    def load_connect_targets(self, csv_path: str | None = None) -> dict[str, Any]:
         """Load profile credentials for the connect batch from ``csv_path``."""
-        from modules.shared.src.common.utility_profile_credential import (
+        from modules.shared.src.utility_profile_credential import (
             load_profile_credentials_from_csv,
         )
 

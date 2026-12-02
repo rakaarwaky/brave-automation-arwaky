@@ -1,6 +1,7 @@
 """
 Unit tests for Brave profile discovery and safe provisioning.
 """
+
 from __future__ import annotations
 
 import fcntl
@@ -11,6 +12,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pytest
+
 from modules.profile import (
     USER_DATA_DIR_ENV,
     ProfileExporter,
@@ -24,8 +26,6 @@ from modules.profile import (
     parse_profile_credentials,
     validate_profile_name,
 )
-from modules.shared.src.common.utility_profile_guard import socket_live as _socket_live
-
 from modules.shared import (
     BraveBrowserError,
     ConfigurationError,
@@ -35,6 +35,7 @@ from modules.shared import (
     sort_profile_names,
     sort_profile_records,
 )
+from modules.shared.src.utility_profile_guard import socket_live as _socket_live
 
 
 class TestParseProfileCredentials:
@@ -111,7 +112,7 @@ class TestValidateProfileName:
             validate_profile_name("profile.")
 
     def test_unsafe_characters(self) -> None:
-        for ch in ('<', '>', ':', '"', '|', '*', '?'):
+        for ch in ("<", ">", ":", '"', "|", "*", "?"):
             with pytest.raises(ConfigurationError, match="contains unsafe characters"):
                 validate_profile_name(f"profile{ch}name")
 
@@ -301,7 +302,10 @@ class TestEnsureProfiles:
         user_data.mkdir()
 
         with (
-            patch("modules.profile.src.capabilities_profile_importer.brave_is_running", return_value=True),
+            patch(
+                "modules.profile.src.capabilities_profile_importer.brave_is_running",
+                return_value=True,
+            ),
             pytest.raises(BraveBrowserError, match="Brave appears to be running"),
         ):
             ensure_profiles(
@@ -320,7 +324,9 @@ class TestEnsureProfiles:
         fd = os.open(lock_file, os.O_CREAT | os.O_RDWR, 0o600)
         try:
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            with pytest.raises(BraveBrowserError, match="Another profile provisioning process"):
+            with pytest.raises(
+                BraveBrowserError, match="Another profile provisioning process"
+            ):
                 ensure_profiles(
                     names=["conflict_profile"],
                     user_data_dir=user_data,
@@ -335,7 +341,9 @@ class TestEnsureProfiles:
         user_data = tmp_path / "user_data"
         user_data.mkdir()
         csv_file = tmp_path / "custom.csv"
-        csv_file.write_text("no,profile,username,password\n1,csv_user,u@gmail.com,p\n", encoding="utf-8")
+        csv_file.write_text(
+            "no,profile,username,password\n1,csv_user,u@gmail.com,p\n", encoding="utf-8"
+        )
 
         outcomes = ensure_profiles(
             user_data_dir=user_data,
@@ -437,7 +445,11 @@ class TestProfileAlphabeticalSorting:
         data_rows = rows[1:]
 
         assert header == ["no", "profile", "username", "password"]
-        assert [r[1] for r in data_rows] == ["AppleProfile", "MonkeyProfile", "ZebraProfile"]
+        assert [r[1] for r in data_rows] == [
+            "AppleProfile",
+            "MonkeyProfile",
+            "ZebraProfile",
+        ]
         assert [r[0] for r in data_rows] == ["1", "2", "3"]
 
 
@@ -546,5 +558,3 @@ class TestProfileExporterPreservesCredentials:
         content = bad_csv.read_text(encoding="utf-8")
         # csv-only account must be preserved with its credentials.
         assert "zbrandNEW,zbrand@gmail.com,Secret123" in content
-
-

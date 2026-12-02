@@ -1,9 +1,10 @@
 """Contract: password protocol ABCs are abstract and not instantiable directly."""
+
 from __future__ import annotations
 
 import inspect
 
-from modules.shared.src.password.contract_password_protocol import (
+from modules.password.src.contract_password_protocol import (
     IPasswordExporterProtocol,
     IPasswordImporterProtocol,
     IPasswordListerProtocol,

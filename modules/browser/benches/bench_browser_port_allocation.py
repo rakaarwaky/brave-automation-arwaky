@@ -1,4 +1,5 @@
 """Benchmark: free-port allocation throughput for the browser feature."""
+
 from __future__ import annotations
 
 from time import perf_counter

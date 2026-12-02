@@ -9,14 +9,14 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from modules.shared.src.common.taxonomy_common_error import ConfigurationError
-from modules.shared.src.common.taxonomy_common_vo import ProfileRequest
-from modules.shared.src.common.utility_common_logger import logger
-from modules.shared.src.common.utility_profile_credential import (
+from modules.shared.src.contract_profile_aggregate import IProfileAggregate
+from modules.shared.src.taxonomy_common_error import ConfigurationError
+from modules.shared.src.taxonomy_common_vo import ProfileRequest
+from modules.shared.src.utility_common_logger import logger
+from modules.shared.src.utility_profile_credential import (
     load_profile_credentials_from_csv,
 )
-from modules.shared.src.common.utility_profile_discovery import browser_user_data_dir
-from modules.shared.src.profile.contract_profile_aggregate import IProfileAggregate
+from modules.shared.src.utility_profile_discovery import browser_user_data_dir
 
 
 def cmd_profile_ensure(

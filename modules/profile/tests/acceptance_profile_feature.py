@@ -1,4 +1,5 @@
 """Acceptance: FR-PROFILE-001 — list_profiles returns a mapping of discovered profiles."""
+
 from __future__ import annotations
 
 from modules.profile.src.capabilities_profile_lister import ProfileLister

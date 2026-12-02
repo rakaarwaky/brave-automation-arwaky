@@ -6,13 +6,13 @@ from typing import get_args
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+
 from modules.browser.src.agent_browser_orchestrator import BrowserOrchestrator
 from modules.browser.src.capabilities_browser_executor import BrowserExecCapability
-from modules.shared.src.browser.contract_browser_aggregate import IBrowserAggregate
-from modules.shared.src.browser.contract_browser_protocol import IBrowserExecProtocol
-
-from modules.shared.src.common.taxonomy_common_error import BraveBrowserError
-from modules.shared.src.common.taxonomy_common_vo import (
+from modules.browser.src.contract_browser_protocol import IBrowserExecProtocol
+from modules.shared.src.contract_browser_aggregate import IBrowserAggregate
+from modules.shared.src.taxonomy_common_error import BraveBrowserError
+from modules.shared.src.taxonomy_common_vo import (
     BrowserExecOp,
     BrowserExecRequest,
     BrowserExecResponse,

@@ -15,13 +15,14 @@ import dataclasses
 from collections.abc import Mapping
 from typing import Any
 
-from modules.shared.src.browser.contract_browser_protocol import IBrowserExecProtocol
-from modules.shared.src.common.taxonomy_common_error import BraveBrowserError
-from modules.shared.src.common.taxonomy_common_vo import (
+from modules.shared.src.taxonomy_common_error import BraveBrowserError
+from modules.shared.src.taxonomy_common_vo import (
     PageInfo,
     ProfileName,
     TabInfo,
 )
+
+from .contract_browser_protocol import IBrowserExecProtocol
 
 
 # ─── Block 1: Module Declaration ─────────────────────────

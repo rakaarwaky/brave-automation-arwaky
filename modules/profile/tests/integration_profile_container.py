@@ -1,8 +1,9 @@
 """Integration: profile DI container wires the orchestrator behind the aggregate."""
+
 from __future__ import annotations
 
 from modules.profile.src.root_profile_container import ProfileContainer
-from modules.shared.src.profile.contract_profile_aggregate import IProfileAggregate
+from modules.shared.src.contract_profile_aggregate import IProfileAggregate
 
 
 class TestProfileContainer:

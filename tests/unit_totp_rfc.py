@@ -1,6 +1,7 @@
 """
 Unit tests for RFC 6238 TOTP token generator.
 """
+
 from __future__ import annotations
 
 import pytest
@@ -24,12 +25,16 @@ class TestRFC6238Totp:
         ]
         for t, expected_code in vectors:
             actual = generate_totp(self.RFC_SECRET, digits=6, interval=30, for_time=t)
-            assert actual == expected_code, f"Failed at timestamp {t}: expected {expected_code}, got {actual}"
+            assert actual == expected_code, (
+                f"Failed at timestamp {t}: expected {expected_code}, got {actual}"
+            )
 
     def test_totp_formatting_and_cleanup(self) -> None:
         """Test handling of lowercase, spaces, and hyphens in secret key."""
         formatted_secret = "gez dgn bvg y3t qoj q-gez dgn bvg y3t qoj q"
-        code = generate_totp(formatted_secret, digits=6, interval=30, for_time=1234567890)
+        code = generate_totp(
+            formatted_secret, digits=6, interval=30, for_time=1234567890
+        )
         assert code == "005924"
 
     def test_totp_custom_digits(self) -> None:

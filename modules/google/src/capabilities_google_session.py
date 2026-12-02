@@ -19,15 +19,16 @@ else:
         Page = object
         PlaywrightError = Exception
 
-from modules.shared.src.common.taxonomy_common_constant import DEFAULT_SESSION
-from modules.shared.src.common.taxonomy_common_vo import ProfileName
-from modules.shared.src.common.utility_common_fs import (
+from modules.shared.src.taxonomy_common_constant import DEFAULT_SESSION
+from modules.shared.src.taxonomy_common_vo import ProfileName
+from modules.shared.src.utility_common_fs import (
     ensure_private_dir,
     write_private_text,
 )
-from modules.shared.src.common.utility_common_logger import logger
-from modules.shared.src.common.utility_profile_credential import validate_profile_name
-from modules.shared.src.google.contract_google_protocol import IGoogleSessionProtocol
+from modules.shared.src.utility_common_logger import logger
+from modules.shared.src.utility_profile_credential import validate_profile_name
+
+from .contract_google_protocol import IGoogleSessionProtocol
 
 
 # ─── Block 1: Module Declaration ─────────────────────────────
@@ -162,7 +163,10 @@ async def load_session_cookies(
             continue
         cookie = dict(c)
         cookie["session"] = False
-        if not isinstance(cookie.get("expires"), (int, float)) or cookie.get("expires", 0) <= 0:
+        if (
+            not isinstance(cookie.get("expires"), (int, float))
+            or cookie.get("expires", 0) <= 0
+        ):
             cookie["expires"] = now_ts + 365 * 24 * 3600
         valid_cookies.append(cookie)
 

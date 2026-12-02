@@ -9,11 +9,12 @@ from __future__ import annotations
 import time
 from typing import Any
 
-from modules.shared.src.browser.contract_browser_protocol import (
+from modules.shared.src.taxonomy_common_error import BraveAutomationError
+from modules.shared.src.utility_common_logger import logger
+
+from .contract_browser_protocol import (
     IBrowserSessionFlushProtocol,
 )
-from modules.shared.src.common.taxonomy_common_error import BraveAutomationError
-from modules.shared.src.common.utility_common_logger import logger
 
 
 # ─── Block 1: Module Declaration ─────────────────────────

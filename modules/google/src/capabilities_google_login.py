@@ -24,15 +24,16 @@ else:
         PlaywrightError = Exception
         PlaywrightTimeoutError = Exception
 
-from modules.shared.src.common.taxonomy_common_error import (
+from modules.shared.src.taxonomy_common_error import (
     BraveAutomationError,
     ConfigurationError,
 )
-from modules.shared.src.common.utility_common_logger import logger
-from modules.shared.src.common.utility_common_totp import generate_totp
-from modules.shared.src.common.utility_profile_credential import validate_profile_name
-from modules.shared.src.common.utility_profile_discovery import resolve_profile_dir
-from modules.shared.src.google.contract_google_protocol import IGoogleLoginProtocol
+from modules.shared.src.utility_common_logger import logger
+from modules.shared.src.utility_common_totp import generate_totp
+from modules.shared.src.utility_profile_credential import validate_profile_name
+from modules.shared.src.utility_profile_discovery import resolve_profile_dir
+
+from .contract_google_protocol import IGoogleLoginProtocol
 
 GOOGLE_SIGNIN_URL: Final[str] = "https://accounts.google.com"
 
@@ -267,9 +268,7 @@ async def _login_google_impl(
             "Password input not immediately visible; waiting up to 45s for CAPTCHA or prompt resolution...",
             username=username,
         )
-        error_el = await page.query_selector(
-            "div[aria-live='assertive'], div.o6cuAn"
-        )
+        error_el = await page.query_selector("div[aria-live='assertive'], div.o6cuAn")
         if error_el:
             err_text = (await error_el.text_content() or "").strip()
             if err_text:

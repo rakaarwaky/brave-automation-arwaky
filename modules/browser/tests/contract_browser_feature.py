@@ -1,9 +1,10 @@
 """Contract: browser protocol ABCs are abstract and not instantiable directly."""
+
 from __future__ import annotations
 
 import inspect
 
-from modules.shared.src.browser.contract_browser_protocol import (
+from modules.browser.src.contract_browser_protocol import (
     IBrowserConnectorProtocol,
     IBrowserDriverProtocol,
     IBrowserLifecycleProtocol,

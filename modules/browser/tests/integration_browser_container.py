@@ -1,8 +1,9 @@
 """Integration: browser DI container wires the orchestrator behind the aggregate."""
+
 from __future__ import annotations
 
 from modules.browser.src.root_browser_container import BrowserContainer
-from modules.shared.src.browser.contract_browser_aggregate import IBrowserAggregate
+from modules.shared.src.contract_browser_aggregate import IBrowserAggregate
 
 
 class TestBrowserContainer:

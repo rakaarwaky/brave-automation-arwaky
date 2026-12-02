@@ -1,4 +1,5 @@
 """Dogfood: password exporter handles missing profile directory gracefully."""
+
 from __future__ import annotations
 
 from modules.password.src.capabilities_password_exporter import PasswordExporter

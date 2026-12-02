@@ -1,12 +1,13 @@
 """Smoke tests verifying the 9router module boots and responds."""
+
 from __future__ import annotations
 
 import importlib
 
-from modules.shared.src.common.taxonomy_common_vo import OmniRouteRequest
+from modules.shared.src.taxonomy_common_vo import OmniRouteRequest
 
 _nr_container_mod = importlib.import_module(
-    "modules.9router.src.root_9router_container"
+    "modules.feature_9router.src.root_9router_container"
 )
 
 

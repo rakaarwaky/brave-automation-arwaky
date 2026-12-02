@@ -1,9 +1,10 @@
 """Contract: workspace protocol ABC is abstract."""
+
 from __future__ import annotations
 
 import inspect
 
-from modules.shared.src.workspace.contract_workspace_protocol import (
+from modules.workspace.src.contract_workspace_protocol import (
     IWorkspaceProvisionerProtocol,
 )
 

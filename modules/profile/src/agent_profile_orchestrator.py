@@ -14,19 +14,20 @@ from collections.abc import Coroutine
 from pathlib import Path
 from typing import Any
 
-from modules.shared.src.browser.contract_browser_aggregate import IBrowserAggregate
-from modules.shared.src.common.taxonomy_common_error import (
+from modules.shared.src.contract_browser_aggregate import IBrowserAggregate
+from modules.shared.src.contract_profile_aggregate import IProfileAggregate
+from modules.shared.src.taxonomy_common_error import (
     BraveAutomationError,
     ConfigurationError,
 )
-from modules.shared.src.common.taxonomy_common_vo import (
+from modules.shared.src.taxonomy_common_vo import (
     ProfileRequest,
     ProfileResponse,
 )
-from modules.shared.src.common.utility_common_logger import logger
-from modules.shared.src.common.utility_profile_discovery import resolve_profile_dir
-from modules.shared.src.profile.contract_profile_aggregate import IProfileAggregate
-from modules.shared.src.profile.contract_profile_protocol import (
+from modules.shared.src.utility_common_logger import logger
+from modules.shared.src.utility_profile_discovery import resolve_profile_dir
+
+from .contract_profile_protocol import (
     IProfileExporterProtocol,
     IProfileImporterProtocol,
     IProfileListerProtocol,
@@ -138,7 +139,9 @@ class ProfileOrchestrator(IProfileAggregate):
                     auto_fix=request.auto_fix,
                     assume_not_running=request.force,
                 )
-                return ProfileResponse(op="reconcile_profiles", ok=True, payload=payload)
+                return ProfileResponse(
+                    op="reconcile_profiles", ok=True, payload=payload
+                )
             if request.op == "get_sync_code":
                 payload = self._run_blocking(self._get_sync_code(request))
                 return ProfileResponse(op="get_sync_code", ok=True, payload=payload)
@@ -240,13 +243,16 @@ class ProfileOrchestrator(IProfileAggregate):
                     custom_categories=request.custom_categories,
                 )
             src_persisted = self._profile_enrolled_on_disk(resolved_src)
-            outcomes.append({
-                "profile": src,
-                "dir_name": resolved_src,
-                "status": "joined" if (src_ok and src_persisted) else "failed",
-                "error": None if (src_ok and src_persisted)
-                         else "source join not persisted (chain_id empty on disk)",
-            })
+            outcomes.append(
+                {
+                    "profile": src,
+                    "dir_name": resolved_src,
+                    "status": "joined" if (src_ok and src_persisted) else "failed",
+                    "error": None
+                    if (src_ok and src_persisted)
+                    else "source join not persisted (chain_id empty on disk)",
+                }
+            )
         except (
             BraveAutomationError,
             OSError,
@@ -255,12 +261,14 @@ class ProfileOrchestrator(IProfileAggregate):
             ValueError,
         ) as exc:
             logger.error("Failed to enroll source profile", profile=src, error=str(exc))
-            outcomes.append({
-                "profile": src,
-                "dir_name": resolved_src,
-                "status": "failed",
-                "error": f"source enrollment failed: {exc}",
-            })
+            outcomes.append(
+                {
+                    "profile": src,
+                    "dir_name": resolved_src,
+                    "status": "failed",
+                    "error": f"source enrollment failed: {exc}",
+                }
+            )
             code = None  # cannot join targets without a valid source code
 
         # 2. Targets: all discovered profiles except the source, or an explicit
@@ -268,16 +276,19 @@ class ProfileOrchestrator(IProfileAggregate):
         #    produced a usable code.
         if not code:
             target_list = (
-                list(request.target_profiles) if request.target_profiles is not None
+                list(request.target_profiles)
+                if request.target_profiles is not None
                 else [p for p in all_dirs if p != resolved_src]
             )
             for t in target_list:
-                outcomes.append({
-                    "profile": t,
-                    "dir_name": resolve_profile_dir(t),
-                    "status": "skipped",
-                    "error": "source enrollment failed (no chain code)",
-                })
+                outcomes.append(
+                    {
+                        "profile": t,
+                        "dir_name": resolve_profile_dir(t),
+                        "status": "skipped",
+                        "error": "source enrollment failed (no chain code)",
+                    }
+                )
             return {
                 "source_profile": src,
                 "sync_code": None,
@@ -343,28 +354,32 @@ class ProfileOrchestrator(IProfileAggregate):
                 ValueError,
             ) as exc:
                 logger.error("Failed to sync profile", profile=target, error=str(exc))
-                outcomes.append({
-                    "profile": target,
-                    "dir_name": target_dir,
-                    "status": "failed",
-                    "error": str(exc),
-                })
+                outcomes.append(
+                    {
+                        "profile": target,
+                        "dir_name": target_dir,
+                        "status": "failed",
+                        "error": str(exc),
+                    }
+                )
                 continue
 
             # The join may report in-memory enrollment but fail to persist the
             # chain_id to disk (Brave only writes Preferences on clean exit).
             # The browser is now closed and flushed, so verify from disk.
             persisted = self._profile_enrolled_on_disk(target_dir)
-            outcomes.append({
-                "profile": target,
-                "dir_name": target_dir,
-                "status": "joined" if (success and persisted) else "failed",
-                "error": (
-                    None
-                    if (success and persisted)
-                    else "join not persisted (chain_id empty on disk)"
-                ),
-            })
+            outcomes.append(
+                {
+                    "profile": target,
+                    "dir_name": target_dir,
+                    "status": "joined" if (success and persisted) else "failed",
+                    "error": (
+                        None
+                        if (success and persisted)
+                        else "join not persisted (chain_id empty on disk)"
+                    ),
+                }
+            )
 
         return {
             "source_profile": src,
@@ -496,13 +511,17 @@ class ProfileOrchestrator(IProfileAggregate):
             data.pop(key, None)
         try:
             pref.write_text(json.dumps(data, indent=2), encoding="utf-8")
-            logger.info("Cleared sync-state keys on disk", profile=dir_name, keys=keys_to_remove)
+            logger.info(
+                "Cleared sync-state keys on disk", profile=dir_name, keys=keys_to_remove
+            )
         except OSError as exc:
-            logger.warning("Failed to write cleared Preferences", profile=dir_name, error=str(exc))
+            logger.warning(
+                "Failed to write cleared Preferences", profile=dir_name, error=str(exc)
+            )
 
     def _user_data_dir(self) -> Path | None:
         """Resolve the Brave user data directory from discovery, or None."""
-        from modules.shared.src.common.utility_profile_discovery import (
+        from modules.shared.src.utility_profile_discovery import (
             brave_user_data_dir,
         )
 

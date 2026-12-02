@@ -4,16 +4,15 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from modules.shared.src.profile.contract_profile_aggregate import IProfileAggregate
-from modules.shared.src.profile.contract_profile_protocol import (
+from modules.profile.src.contract_profile_protocol import (
     IProfileExporterProtocol,
     IProfileImporterProtocol,
     IProfileListerProtocol,
     IProfileResetterProtocol,
     IProfileSyncProtocol,
 )
-
-from modules.shared.src.common.taxonomy_common_vo import ProfileRequest, ProfileResponse
+from modules.shared.src.contract_profile_aggregate import IProfileAggregate
+from modules.shared.src.taxonomy_common_vo import ProfileRequest, ProfileResponse
 
 
 def test_profile_protocols_are_public() -> None:

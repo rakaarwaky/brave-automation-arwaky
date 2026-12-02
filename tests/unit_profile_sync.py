@@ -2,27 +2,28 @@
 
 Tests sync code validation, page interactions, orchestration, and CLI options.
 """
+
 from __future__ import annotations
 
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+
 from modules.cli.src.surface_cli_router import build_cli_parser
 from modules.profile.src.agent_profile_orchestrator import ProfileOrchestrator
 from modules.profile.src.capabilities_profile_sync import ProfileSyncAutomation
-from modules.shared.src.browser.contract_browser_aggregate import IBrowserAggregate
-from modules.shared.src.profile.contract_profile_protocol import (
+from modules.profile.src.contract_profile_protocol import (
     IProfileExporterProtocol,
     IProfileImporterProtocol,
     IProfileListerProtocol,
     IProfileResetterProtocol,
     IProfileSyncProtocol,
 )
-
-from modules.shared.src.common.taxonomy_common_error import (
+from modules.shared.src.contract_browser_aggregate import IBrowserAggregate
+from modules.shared.src.taxonomy_common_error import (
     BraveAutomationError,
 )
-from modules.shared.src.common.taxonomy_common_vo import ProfileRequest
+from modules.shared.src.taxonomy_common_vo import ProfileRequest
 
 VALID_24_WORDS = "apple banana cherry date elderberry fig grape honeydew kiwi lemon mango nectarine orange papaya quince raspberry strawberry tangerine uva vanilla watermelon xigua yam zucchini"
 INVALID_CODE = "apple banana cherry"
@@ -45,6 +46,7 @@ class TestProfileSyncAutomation:
                 await syncer.join_sync_chain(page=mock_page, sync_code=INVALID_CODE)
 
         import asyncio
+
         asyncio.run(_run())
 
     def test_join_sync_chain_success(self) -> None:
@@ -70,17 +72,20 @@ class TestProfileSyncAutomation:
 
         async def _run() -> None:
             with patch(
-                "modules.shared.src.utility_profile_sync._get_sync_status_impl",
+                "modules.profile.src.utility_profile_sync._get_sync_status_impl",
                 new_callable=AsyncMock,
                 side_effect=[
                     {"is_enrolled": False, "status": "not_configured"},
                     {"is_enrolled": True, "status": "enrolled"},
                 ],
             ):
-                success = await syncer.join_sync_chain(page=mock_page, sync_code=VALID_24_WORDS)
+                success = await syncer.join_sync_chain(
+                    page=mock_page, sync_code=VALID_24_WORDS
+                )
                 assert success is True
 
         import asyncio
+
         asyncio.run(_run())
 
     def test_join_sync_chain_verification_fails(self) -> None:
@@ -101,17 +106,20 @@ class TestProfileSyncAutomation:
 
         async def _run() -> None:
             with patch(
-                "modules.shared.src.utility_profile_sync._get_sync_status_impl",
+                "modules.profile.src.utility_profile_sync._get_sync_status_impl",
                 new_callable=AsyncMock,
                 side_effect=[
                     {"is_enrolled": False, "status": "not_configured"},
                     {"is_enrolled": False, "status": "not_configured"},
                 ],
             ):
-                success = await syncer.join_sync_chain(page=mock_page, sync_code=VALID_24_WORDS)
+                success = await syncer.join_sync_chain(
+                    page=mock_page, sync_code=VALID_24_WORDS
+                )
                 assert success is False
 
         import asyncio
+
         asyncio.run(_run())
 
     def test_get_or_create_sync_code_new_chain(self) -> None:
@@ -124,11 +132,11 @@ class TestProfileSyncAutomation:
         async def _run() -> None:
             with (
                 patch(
-                    "modules.shared.src.utility_profile_sync._navigate_to_sync_page",
+                    "modules.profile.src.utility_profile_sync._navigate_to_sync_page",
                     new_callable=AsyncMock,
                 ),
                 patch(
-                    "modules.shared.src.utility_profile_sync._extract_sync_code_from_modal",
+                    "modules.profile.src.utility_profile_sync._extract_sync_code_from_modal",
                     new_callable=AsyncMock,
                     return_value=VALID_24_WORDS,
                 ),
@@ -145,6 +153,7 @@ class TestProfileSyncAutomation:
                 assert code == VALID_24_WORDS
 
         import asyncio
+
         asyncio.run(_run())
 
     def test_get_sync_status(self) -> None:
@@ -155,7 +164,7 @@ class TestProfileSyncAutomation:
 
         async def _run() -> None:
             with patch(
-                "modules.shared.src.utility_profile_sync._navigate_to_sync_page",
+                "modules.profile.src.utility_profile_sync._navigate_to_sync_page",
                 new_callable=AsyncMock,
             ):
                 mock_leave = MagicMock()
@@ -169,8 +178,8 @@ class TestProfileSyncAutomation:
                 assert status["status"] == "active"
 
         import asyncio
-        asyncio.run(_run())
 
+        asyncio.run(_run())
 
 
 class TestProfileOrchestratorSync:
@@ -184,7 +193,9 @@ class TestProfileOrchestratorSync:
             resetter=MagicMock(spec=IProfileResetterProtocol),
             syncer=None,
         )
-        response = orchestrator.execute(ProfileRequest(op="sync_profiles", source_profile="Default"))
+        response = orchestrator.execute(
+            ProfileRequest(op="sync_profiles", source_profile="Default")
+        )
         assert response.ok is False
         assert "Profile syncer capability not configured" in (response.error or "")
 
@@ -198,7 +209,9 @@ class TestProfileOrchestratorSync:
         mock_syncer = MagicMock(spec=IProfileSyncProtocol)
         mock_syncer.get_or_create_sync_code = AsyncMock(return_value=VALID_24_WORDS)
         mock_syncer.join_sync_chain = AsyncMock(return_value=True)
-        mock_syncer.count_joined_profiles = lambda outcomes: sum(1 for o in outcomes if o.get("status") == "joined")
+        mock_syncer.count_joined_profiles = lambda outcomes: sum(
+            1 for o in outcomes if o.get("status") == "joined"
+        )
 
         mock_browser = MagicMock(spec=IBrowserAggregate)
         mock_context = MagicMock()
@@ -216,21 +229,30 @@ class TestProfileOrchestratorSync:
             browser_aggregate=mock_browser,
         )
 
-        with patch("modules.profile.src.agent_profile_orchestrator.resolve_profile_dir", side_effect=lambda p: p):
-            result = orchestrator.execute(ProfileRequest(
-                op="sync_profiles",
-                source_profile="Default",
-                target_profiles=("Profile 1",),
-                sync_code=None,
-            )).payload
+        with patch(
+            "modules.profile.src.agent_profile_orchestrator.resolve_profile_dir",
+            side_effect=lambda p: p,
+        ):
+            result = orchestrator.execute(
+                ProfileRequest(
+                    op="sync_profiles",
+                    source_profile="Default",
+                    target_profiles=("Profile 1",),
+                    sync_code=None,
+                )
+            ).payload
 
         assert result["source_profile"] == "Default"
         assert result["sync_code"] == VALID_24_WORDS
         assert result["total_targets"] == 2
         assert result["joined_count"] == 2
-        source_outcome = next(o for o in result["outcomes"] if o["profile"] == "Default")
+        source_outcome = next(
+            o for o in result["outcomes"] if o["profile"] == "Default"
+        )
         assert source_outcome["status"] == "joined"
-        target_outcome = next(o for o in result["outcomes"] if o["profile"] == "Profile 1")
+        target_outcome = next(
+            o for o in result["outcomes"] if o["profile"] == "Profile 1"
+        )
         assert target_outcome["status"] == "joined"
 
 
@@ -249,12 +271,19 @@ class TestCliProfileSyncParser:
 
     def test_parser_profile_sync_custom_flags(self) -> None:
         parser = build_cli_parser()
-        args = parser.parse_args([
-            "profile", "sync", "Profile 1", "Profile 2",
-            "--source", "MySource",
-            "--code", VALID_24_WORDS,
-            "--headless",
-        ])
+        args = parser.parse_args(
+            [
+                "profile",
+                "sync",
+                "Profile 1",
+                "Profile 2",
+                "--source",
+                "MySource",
+                "--code",
+                VALID_24_WORDS,
+                "--headless",
+            ]
+        )
         assert args.command == "profile"
         assert args.profile_action == "sync"
         assert args.source == "MySource"

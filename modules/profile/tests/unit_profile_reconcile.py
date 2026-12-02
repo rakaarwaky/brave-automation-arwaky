@@ -1,15 +1,17 @@
 """
 Unit tests for profile reconcile and rename capabilities.
 """
+
 from __future__ import annotations
 
 import json
 from pathlib import Path
 
 import pytest
+
 from modules.profile.src.capabilities_profile_reconciler import ProfileReconciler
 from modules.profile.src.capabilities_profile_renamer import ProfileRenamer
-from modules.shared.src.common.utility_profile_discovery import (
+from modules.shared.src.utility_profile_discovery import (
     read_local_state,
 )
 
@@ -33,11 +35,15 @@ class TestProfileReconcilerDetectOnly:
     def test_clean_when_all_profiles_match(self, tmp_path: Path) -> None:
         user_data = tmp_path / "user_data"
         user_data.mkdir()
-        _write_ls(user_data, {"Default": {"name": "Default"}, "alice": {"name": "alice"}})
+        _write_ls(
+            user_data, {"Default": {"name": "Default"}, "alice": {"name": "alice"}}
+        )
         _make_dir(user_data, "Default")
         _make_dir(user_data, "alice")
         csv_file = tmp_path / "profile.csv"
-        csv_file.write_text("no,profile,username,password\n1,alice,u@g.com,p\n", encoding="utf-8")
+        csv_file.write_text(
+            "no,profile,username,password\n1,alice,u@g.com,p\n", encoding="utf-8"
+        )
 
         res = ProfileReconciler().reconcile_profiles(
             csv_path=csv_file, user_data_dir=user_data, dry_run=True
@@ -84,7 +90,9 @@ class TestProfileReconcilerDetectOnly:
         _write_ls(user_data, {"Default": {"name": "Default"}})
         _make_dir(user_data, "Default")
         csv_file = tmp_path / "profile.csv"
-        csv_file.write_text("no,profile,username,password\n1,alice,u@g.com,p\n", encoding="utf-8")
+        csv_file.write_text(
+            "no,profile,username,password\n1,alice,u@g.com,p\n", encoding="utf-8"
+        )
 
         res = ProfileReconciler().reconcile_profiles(
             csv_path=csv_file, user_data_dir=user_data, dry_run=True
@@ -109,9 +117,7 @@ class TestProfileReconcilerDetectOnly:
         user_data.mkdir()
         _write_ls(user_data, {"Default": {"name": "Default"}})
 
-        with pytest.raises(
-            Exception, match="Profile CSV file not found"
-        ):
+        with pytest.raises(Exception, match="Profile CSV file not found"):
             ProfileReconciler().reconcile_profiles(
                 csv_path=tmp_path / "nope.csv", user_data_dir=user_data, prune=True
             )
@@ -131,7 +137,10 @@ class TestProfileReconcilerPrune:
         csv_file.write_text("no,profile,username,password\n", encoding="utf-8")
 
         ProfileReconciler().reconcile_profiles(
-            csv_path=csv_file, user_data_dir=user_data, prune=True, assume_not_running=True
+            csv_path=csv_file,
+            user_data_dir=user_data,
+            prune=True,
+            assume_not_running=True,
         )
         assert not (user_data / "rogue").exists()
         ls = read_local_state(user_data)
@@ -141,14 +150,19 @@ class TestProfileReconcilerPrune:
     def test_prune_never_touches_default(self, tmp_path: Path) -> None:
         user_data = tmp_path / "user_data"
         user_data.mkdir()
-        _write_ls(user_data, {"Default": {"name": "Default"}, "rogue": {"name": "rogue"}})
+        _write_ls(
+            user_data, {"Default": {"name": "Default"}, "rogue": {"name": "rogue"}}
+        )
         _make_dir(user_data, "Default")
         _make_dir(user_data, "rogue")
         csv_file = tmp_path / "profile.csv"
         csv_file.write_text("no,profile,username,password\n", encoding="utf-8")
 
         ProfileReconciler().reconcile_profiles(
-            csv_path=csv_file, user_data_dir=user_data, prune=True, assume_not_running=True
+            csv_path=csv_file,
+            user_data_dir=user_data,
+            prune=True,
+            assume_not_running=True,
         )
         assert (user_data / "Default").exists()
         ls = read_local_state(user_data)
@@ -162,7 +176,9 @@ class TestProfileReconcilerPrune:
         """
         user_data = tmp_path / "user_data"
         user_data.mkdir()
-        _write_ls(user_data, {"Default": {"name": "Default"}, "rogue": {"name": "rogue"}})
+        _write_ls(
+            user_data, {"Default": {"name": "Default"}, "rogue": {"name": "rogue"}}
+        )
         _make_dir(user_data, "Default")
         # rogue dir holds user data
         _make_dir(user_data, "rogue")
@@ -173,7 +189,10 @@ class TestProfileReconcilerPrune:
         csv_file.write_text("no,profile,username,password\n", encoding="utf-8")
 
         ProfileReconciler().reconcile_profiles(
-            csv_path=csv_file, user_data_dir=user_data, prune=True, assume_not_running=True
+            csv_path=csv_file,
+            user_data_dir=user_data,
+            prune=True,
+            assume_not_running=True,
         )
         # The original dir is no longer at user_data/rogue
         assert not (user_data / "rogue").exists()
@@ -193,19 +212,21 @@ class TestProfileReconcilerPrune:
         guard, not the destructive prune guard)."""
         user_data = tmp_path / "user_data"
         user_data.mkdir()
-        _write_ls(user_data, {"Default": {"name": "Default"}, "rogue": {"name": "rogue"}})
+        _write_ls(
+            user_data, {"Default": {"name": "Default"}, "rogue": {"name": "rogue"}}
+        )
         _make_dir(user_data, "Default")
         _make_dir(user_data, "rogue")
         csv_file = tmp_path / "profile.csv"
         csv_file.write_text("no,profile,username,password\n", encoding="utf-8")
 
-        import modules.shared.src.common.utility_profile_guard as guard
+        import modules.shared.src.utility_profile_guard as guard
 
         # safe_prune_unknown resolves brave_is_running via importlib at call time,
         # so patching the guard module attribute is sufficient.
         monkeypatch.setattr(guard, "brave_is_running", lambda *a, **k: True)
 
-        from modules.shared.src.common.taxonomy_common_error import BraveBrowserError
+        from modules.shared.src.taxonomy_common_error import BraveBrowserError
 
         with pytest.raises(BraveBrowserError, match="running browser"):
             ProfileReconciler().reconcile_profiles(
@@ -224,7 +245,9 @@ class TestProfileReconcilerAutoFix:
     def test_auto_fix_creates_missing_and_renames(self, tmp_path: Path) -> None:
         user_data = tmp_path / "user_data"
         user_data.mkdir()
-        _write_ls(user_data, {"Default": {"name": "Default"}, "prof1": {"name": "alice"}})
+        _write_ls(
+            user_data, {"Default": {"name": "Default"}, "prof1": {"name": "alice"}}
+        )
         _make_dir(user_data, "Default")
         _make_dir(user_data, "prof1")
         csv_file = tmp_path / "profile.csv"
@@ -258,7 +281,10 @@ class TestProfileRenamer:
         _make_dir(user_data, "prof1")
 
         res = ProfileRenamer().rename_profile(
-            old_name="prof1", new_name="alice", user_data_dir=user_data, assume_not_running=True
+            old_name="prof1",
+            new_name="alice",
+            user_data_dir=user_data,
+            assume_not_running=True,
         )
         assert res["old"] == "prof1"
         assert res["new"] == "alice"
@@ -267,7 +293,9 @@ class TestProfileRenamer:
         ls = read_local_state(user_data)
         assert ls["profile"]["info_cache"]["alice"]["name"] == "alice"
         assert "prof1" not in ls["profile"]["info_cache"]
-        prefs = json.loads((user_data / "alice" / "Preferences").read_text(encoding="utf-8"))
+        prefs = json.loads(
+            (user_data / "alice" / "Preferences").read_text(encoding="utf-8")
+        )
         assert prefs["profile"]["name"] == "alice"
 
     def test_rename_default_rejected(self, tmp_path: Path) -> None:
@@ -280,7 +308,10 @@ class TestProfileRenamer:
 
         with pytest.raises(Exception, match="reserved"):
             ProfileRenamer().rename_profile(
-                old_name="prof1", new_name="Default", user_data_dir=user_data, assume_not_running=True
+                old_name="prof1",
+                new_name="Default",
+                user_data_dir=user_data,
+                assume_not_running=True,
             )
 
     def test_rename_conflict_rejected(self, tmp_path: Path) -> None:
@@ -292,5 +323,8 @@ class TestProfileRenamer:
 
         with pytest.raises(Exception, match="already exists"):
             ProfileRenamer().rename_profile(
-                old_name="prof1", new_name="alice", user_data_dir=user_data, assume_not_running=True
+                old_name="prof1",
+                new_name="alice",
+                user_data_dir=user_data,
+                assume_not_running=True,
             )

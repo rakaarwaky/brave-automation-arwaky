@@ -1,9 +1,10 @@
 """E2E: full request/response lifecycle for a workspace aggregate operation."""
+
 from __future__ import annotations
 
 from pathlib import Path
 
-from modules.shared.src.workspace.contract_workspace_aggregate import (
+from modules.shared.src.contract_workspace_aggregate import (
     IWorkspaceAggregate,
 )
 from modules.workspace.src.root_workspace_container import WorkspaceContainer

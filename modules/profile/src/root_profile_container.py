@@ -13,9 +13,10 @@ from modules.profile.src.capabilities_profile_reconciler import ProfileReconcile
 from modules.profile.src.capabilities_profile_renamer import ProfileRenamer
 from modules.profile.src.capabilities_profile_reset import ProfileResetter
 from modules.profile.src.capabilities_profile_sync import ProfileSyncAutomation
-from modules.shared.src.browser.contract_browser_aggregate import IBrowserAggregate
-from modules.shared.src.profile.contract_profile_aggregate import IProfileAggregate
-from modules.shared.src.profile.contract_profile_protocol import (
+from modules.shared.src.contract_browser_aggregate import IBrowserAggregate
+from modules.shared.src.contract_profile_aggregate import IProfileAggregate
+
+from .contract_profile_protocol import (
     IProfileExporterProtocol,
     IProfileImporterProtocol,
     IProfileListerProtocol,

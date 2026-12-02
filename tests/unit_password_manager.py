@@ -1,6 +1,7 @@
 """
 Unit tests for Native Chromium Password Manager CSV generation and import.
 """
+
 from __future__ import annotations
 
 import csv
@@ -8,11 +9,11 @@ import stat
 from pathlib import Path
 
 import pytest
+
 from modules.password import (
     export_password_csvs,
     import_password_csv,
 )
-
 from modules.shared import ConfigurationError, ProfileCreds
 
 
@@ -49,14 +50,26 @@ class TestPasswordCSVGeneration:
             reader = list(csv.reader(f))
             assert reader[0] == ["username", "password", "sites", "note"]
             assert len(reader) == 3
-            assert reader[1] == ["arwaky001@gmail.com", "secret_password_1", "https://accounts.google.com", ""]
-            assert reader[2] == ["arwaky002@gmail.com", "secret_password_2", "https://accounts.google.com", ""]
+            assert reader[1] == [
+                "arwaky001@gmail.com",
+                "secret_password_1",
+                "https://accounts.google.com",
+                "",
+            ]
+            assert reader[2] == [
+                "arwaky002@gmail.com",
+                "secret_password_2",
+                "https://accounts.google.com",
+                "",
+            ]
 
         # Check permissions (0700 dir, 0600 file)
         assert stat.S_IMODE(all_dir.stat().st_mode) == 0o700
         assert stat.S_IMODE(all_csv.stat().st_mode) == 0o600
 
-    def test_export_password_csvs_skips_empty_password_or_user(self, tmp_path: Path) -> None:
+    def test_export_password_csvs_skips_empty_password_or_user(
+        self, tmp_path: Path
+    ) -> None:
         creds: dict[str, ProfileCreds] = {
             "valid_user": {
                 "username": "user@gmail.com",
@@ -185,8 +198,11 @@ class TestPasswordCSVImport:
         with pytest.raises(ConfigurationError, match="Invalid CSV header"):
             import_password_csv(csv_file, sync_profiles=False)
 
-    def test_import_password_csv_size_limit(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def test_import_password_csv_size_limit(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         from modules.password.src import importer
+
         csv_file = tmp_path / "large.csv"
         csv_file.write_text("username,password,sites\n", encoding="utf-8")
         monkeypatch.setattr(importer, "PASSWORD_MAX_CSV_SIZE_BYTES", 10)
@@ -218,14 +234,19 @@ class TestPasswordCSVImport:
 
         # 1. profile.csv format (profile, username, password)
         f1 = tmp_path / "prof.csv"
-        f1.write_text("no,profile,username,password\n1,p1,u1@gmail.com,secret\n", encoding="utf-8")
+        f1.write_text(
+            "no,profile,username,password\n1,p1,u1@gmail.com,secret\n", encoding="utf-8"
+        )
         creds1 = load_profile_credentials_from_csv(f1)
         assert "p1" in creds1
         assert creds1["p1"]["username"] == "u1@gmail.com"
 
         # 2. passwords.csv format (username, password, sites, note)
         f2 = tmp_path / "pwd.csv"
-        f2.write_text("username,password,sites,note\nu2@gmail.com,pass2,https://accounts.google.com,\n", encoding="utf-8")
+        f2.write_text(
+            "username,password,sites,note\nu2@gmail.com,pass2,https://accounts.google.com,\n",
+            encoding="utf-8",
+        )
         creds2 = load_profile_credentials_from_csv(f2)
         assert "u2" in creds2
         assert creds2["u2"]["username"] == "u2@gmail.com"
@@ -235,7 +256,7 @@ class TestPasswordCryptoAndSync:
     """Test password encryption, decryption, and cross-profile Login Data sync."""
 
     def test_encrypt_decrypt_roundtrip(self) -> None:
-        from modules.shared.src.common.utility_password_crypto import (
+        from modules.shared.src.utility_password_crypto import (
             decrypt_brave_password,
             encrypt_brave_password,
         )
@@ -252,7 +273,7 @@ class TestPasswordCryptoAndSync:
     def test_sync_credentials_across_multiple_profiles(self, tmp_path: Path) -> None:
         import sqlite3
 
-        from modules.shared.src.common.utility_password_crypto import (
+        from modules.shared.src.utility_password_crypto import (
             decrypt_brave_password,
             sync_credentials_to_profile_logins,
         )
@@ -315,7 +336,7 @@ class TestPasswordReset:
         import sqlite3
 
         from modules.password.src.capabilities_password_reset import reset_all_passwords
-        from modules.shared.src.common.utility_password_crypto import (
+        from modules.shared.src.utility_password_crypto import (
             sync_credentials_to_profile_logins,
         )
 
@@ -326,7 +347,11 @@ class TestPasswordReset:
         prof2.mkdir(parents=True)
 
         creds: dict[str, ProfileCreds] = {
-            "user1": {"username": "user1@gmail.com", "password": "pw1", "url": "https://accounts.google.com"},
+            "user1": {
+                "username": "user1@gmail.com",
+                "password": "pw1",
+                "url": "https://accounts.google.com",
+            },
         }
         sync_credentials_to_profile_logins([prof1, prof2], creds)
 
@@ -353,7 +378,9 @@ class TestPasswordReset:
 class TestPasswordAlphabeticalSorting:
     """Test that password import and export are sorted alphabetically by sites (A-Z)."""
 
-    def test_export_password_csvs_sorted_alphabetically_by_sites(self, tmp_path: Path) -> None:
+    def test_export_password_csvs_sorted_alphabetically_by_sites(
+        self, tmp_path: Path
+    ) -> None:
         creds: dict[str, ProfileCreds] = {
             "user_z": {
                 "username": "z_user@gmail.com",
@@ -408,9 +435,8 @@ class TestPasswordAlphabeticalSorting:
 
         creds = import_password_csv(csv_path=csv_file, sync_profiles=False)
         site_list = [c["url"] for c in creds.values()]
-        assert site_list == ["https://a-site.com", "https://m-site.com", "https://z-site.com"]
-
-
-
-
-
+        assert site_list == [
+            "https://a-site.com",
+            "https://m-site.com",
+            "https://z-site.com",
+        ]

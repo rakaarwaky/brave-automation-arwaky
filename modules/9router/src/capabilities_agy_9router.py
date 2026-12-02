@@ -34,12 +34,12 @@ from typing import TYPE_CHECKING, Any
 from playwright._impl._errors import TargetClosedError
 from playwright._impl._errors import TimeoutError as PlaywrightTimeoutError
 
-from modules.shared.src.common.taxonomy_common_constant import (
+from modules.shared.src.taxonomy_common_constant import (
     BRAVE_BIN,
     CDP_PORT,
     DEFAULT_SESSION,
 )
-from modules.shared.src.common.taxonomy_common_vo import (
+from modules.shared.src.taxonomy_common_vo import (
     AuthUrl,
     BaseUrl,
     CallbackUrl,
@@ -49,15 +49,16 @@ from modules.shared.src.common.taxonomy_common_vo import (
     StorageDbPath,
     TimeoutSeconds,
 )
-from modules.shared.src.ninerouter.contract_9router_protocol import (
+
+from .contract_9router_protocol import (
     INineRouterAgyProtocol,
     NineRouterDashboardSession,
 )
-from modules.shared.src.ninerouter.taxonomy_9router_constant import (
+from .taxonomy_9router_constant import (
     NINE_ROUTER_AGY_PROVIDER,
     NINE_ROUTER_CALLBACK_HOSTS,
 )
-from modules.shared.src.ninerouter.utility_9router_sqlite import (
+from .utility_9router_sqlite import (
     existing_provider_emails,
 )
 
@@ -72,7 +73,9 @@ class AgyNineRouterAutomation(INineRouterAgyProtocol):
     """Implements all protocol methods for agy provider connection on 9router."""
 
     # ─── Block 2: Module Contract ──────────────────────────
-    def open_dashboard_session(self, base_url: BaseUrl, dash_password: BaseUrl, headless: bool = True) -> NineRouterDashboardSession:
+    def open_dashboard_session(
+        self, base_url: BaseUrl, dash_password: BaseUrl, headless: bool = True
+    ) -> NineRouterDashboardSession:
         """Obtain an agy auth URL from the 9router REST API (no dashboard browser needed)."""
         import hashlib
         import json
@@ -91,28 +94,41 @@ class AgyNineRouterAutomation(INineRouterAgyProtocol):
         if os.path.exists(cs_path):
             with open(cs_path) as f:
                 cli_secret = f.read().strip()
-        token = hashlib.sha256((machine_id + "9r-cli-auth" + cli_secret).encode()).hexdigest()[:16] if machine_id else ""
+        token = (
+            hashlib.sha256(
+                (machine_id + "9r-cli-auth" + cli_secret).encode()
+            ).hexdigest()[:16]
+            if machine_id
+            else ""
+        )
         redirect_uri = "http://localhost:51121/oauth/callback"
         url = f"{base_str}/api/oauth/antigravity/authorize?redirect_uri={urllib.parse.quote(redirect_uri, safe='')}"
         req = urllib.request.Request(url, headers={"x-9r-cli-token": token})
         with urllib.request.urlopen(req, timeout=15) as resp:
             data = json.loads(resp.read())
         session = NineRouterDashboardSession(
-            pw=None, browser=None, page=None,
-            base_url=BaseUrl(base_str), dash_password=dash_password,
+            pw=None,
+            browser=None,
+            page=None,
+            base_url=BaseUrl(base_str),
+            dash_password=dash_password,
         )
         session._last_auth_url = data["authUrl"]
         session._state = data["state"]
         session._code_verifier = data["codeVerifier"]
         session._redirect_uri = data.get("redirectUri", redirect_uri)
-        logger.info("9router agy authorize: got auth URL (state=%s).", data["state"][:8])
+        logger.info(
+            "9router agy authorize: got auth URL (state=%s).", data["state"][:8]
+        )
         return session
 
     def dashboard_auth_url(self, session: NineRouterDashboardSession) -> AuthUrl:
         """Return the auto-generated auth URL from the 9router authorize API."""
         return AuthUrl(session._last_auth_url)
 
-    def dashboard_submit_callback(self, session: NineRouterDashboardSession, callback_url: CallbackUrl) -> dict[str, Any]:
+    def dashboard_submit_callback(
+        self, session: NineRouterDashboardSession, callback_url: CallbackUrl
+    ) -> dict[str, Any]:
         """Exchange the OAuth callback code for a provider connection via the 9router API."""
         import hashlib
         import json
@@ -138,11 +154,19 @@ class AgyNineRouterAutomation(INineRouterAgyProtocol):
         if os.path.exists(cs_path):
             with open(cs_path) as f:
                 cli_secret = f.read().strip()
-        token = hashlib.sha256((machine_id + "9r-cli-auth" + cli_secret).encode()).hexdigest()[:16] if machine_id else ""
+        token = (
+            hashlib.sha256(
+                (machine_id + "9r-cli-auth" + cli_secret).encode()
+            ).hexdigest()[:16]
+            if machine_id
+            else ""
+        )
         base_str = str(session.base_url).rstrip("/")
         payload = {
             "code": code,
-            "redirectUri": getattr(session, "_redirect_uri", "http://localhost:51121/oauth/callback"),
+            "redirectUri": getattr(
+                session, "_redirect_uri", "http://localhost:51121/oauth/callback"
+            ),
             "codeVerifier": getattr(session, "_code_verifier", ""),
             "state": state,
         }
@@ -157,14 +181,22 @@ class AgyNineRouterAutomation(INineRouterAgyProtocol):
             with urllib.request.urlopen(req, timeout=30) as resp:
                 result = json.loads(resp.read())
             logger.info("9router agy exchange: %s", str(result)[:120])
-            return {"submitted": True, "callback_len": len(cb_url_str), "result": result}
+            return {
+                "submitted": True,
+                "callback_len": len(cb_url_str),
+                "result": result,
+            }
         except urllib.error.HTTPError as e:
             err = e.read().decode()[:200]
             logger.warning("9router agy exchange failed (%d): %s", e.code, err)
             return {"submitted": False, "callback_len": len(cb_url_str), "error": err}
         except (OSError, ValueError, KeyError) as e:
             logger.warning("9router agy exchange error: %s", e)
-            return {"submitted": False, "callback_len": len(cb_url_str), "error": str(e)}
+            return {
+                "submitted": False,
+                "callback_len": len(cb_url_str),
+                "error": str(e),
+            }
 
     def close_dashboard_session(self, session: NineRouterDashboardSession) -> None:
         # No browser was opened; nothing to close.
@@ -193,34 +225,69 @@ class AgyNineRouterAutomation(INineRouterAgyProtocol):
             curr = page.url or ""
             if any(host in curr for host in NINE_ROUTER_CALLBACK_HOSTS):
                 logger.info("Callback detected; done.")
-                return {"ok": True, "email": email_str, "challenge": False, "message": "oauth_callback"}
+                return {
+                    "ok": True,
+                    "email": email_str,
+                    "challenge": False,
+                    "message": "oauth_callback",
+                }
 
-            consent_btns = page.get_by_role("button", name=re.compile(r"Continue|Sign in|Agree|Accept", re.IGNORECASE))
+            consent_btns = page.get_by_role(
+                "button",
+                name=re.compile(r"Continue|Sign in|Agree|Accept", re.IGNORECASE),
+            )
             if await consent_btns.count() > 0:
                 await consent_btns.first.click(force=True)
                 await page.wait_for_load_state("networkidle", timeout=30000)
                 continue
 
-            captcha_inputs = page.locator("input[placeholder*='robot'], input[type='text'][autocomplete='off']")
-            if await captcha_inputs.count() > 0 or await page.locator("iframe[src*='recaptcha']").count() > 0:
-                logger.warning("CAPTCHA presented — please complete manually, then wait.")
+            captcha_inputs = page.locator(
+                "input[placeholder*='robot'], input[type='text'][autocomplete='off']"
+            )
+            if (
+                await captcha_inputs.count() > 0
+                or await page.locator("iframe[src*='recaptcha']").count() > 0
+            ):
+                logger.warning(
+                    "CAPTCHA presented — please complete manually, then wait."
+                )
                 elapsed = int(time.time() - start)
-                await page.wait_for_timeout(min(60_000, (challenge_wait_seconds - elapsed) * 1000))
+                await page.wait_for_timeout(
+                    min(60_000, (challenge_wait_seconds - elapsed) * 1000)
+                )
                 continue
 
-            tfa = page.locator("input[name='code'], input[placeholder*='code'], input[placeholder*='code']")
-            if await tfa.count() > 0 or await page.locator("[data-testid='twofactor']").count() > 0:
-                logger.warning("2FA / TOTP challenge — please complete manually, then wait.")
+            tfa = page.locator(
+                "input[name='code'], input[placeholder*='code'], input[placeholder*='code']"
+            )
+            if (
+                await tfa.count() > 0
+                or await page.locator("[data-testid='twofactor']").count() > 0
+            ):
+                logger.warning(
+                    "2FA / TOTP challenge — please complete manually, then wait."
+                )
                 elapsed = int(time.time() - start)
-                await page.wait_for_timeout(min(60_000, (challenge_wait_seconds - elapsed) * 1000))
+                await page.wait_for_timeout(
+                    min(60_000, (challenge_wait_seconds - elapsed) * 1000)
+                )
                 continue
 
             error_el = page.locator("text=Sorry, we can't sign you in")
             if await error_el.count() > 0:
-                logger.error("Google returned 'can't sign you in' — wrong credentials or blocked account.")
-                return {"ok": False, "email": email_str, "challenge": True, "message": "google_error"}
+                logger.error(
+                    "Google returned 'can't sign you in' — wrong credentials or blocked account."
+                )
+                return {
+                    "ok": False,
+                    "email": email_str,
+                    "challenge": True,
+                    "message": "google_error",
+                }
 
-            next_btns = page.locator("button:has-text('Sign in'), button:has-text('Next'), a:has-text('Sign in')")
+            next_btns = page.locator(
+                "button:has-text('Sign in'), button:has-text('Next'), a:has-text('Sign in')"
+            )
             if await next_btns.count() > 0:
                 await next_btns.first.click(force=True)
                 await page.wait_for_load_state("networkidle", timeout=30000)
@@ -234,11 +301,16 @@ class AgyNineRouterAutomation(INineRouterAgyProtocol):
             await page.wait_for_timeout(min(10_000, remaining * 1000))
 
         logger.warning("Challenge wait timed out for %s.", email_str)
-        return {"ok": False, "email": email_str, "challenge": True, "message": "timeout"}
+        return {
+            "ok": False,
+            "email": email_str,
+            "challenge": True,
+            "message": "timeout",
+        }
 
     def launch_brave_profile(self, profile: ProfileName) -> subprocess.Popen[Any]:
         """Launch Brave with the given profile on a CDP debugging port."""
-        from modules.shared.src.common.utility_profile_guard import (
+        from modules.shared.src.utility_profile_guard import (
             brave_is_running,
             close_running_brave,
         )
@@ -252,7 +324,9 @@ class AgyNineRouterAutomation(INineRouterAgyProtocol):
         try:
             subprocess.run(
                 ["pkill", "-9", "-f", f"remote-debugging-port={CDP_PORT}"],
-                capture_output=True, timeout=5, check=False,
+                capture_output=True,
+                timeout=5,
+                check=False,
             )
             time.sleep(1)
         except (subprocess.TimeoutExpired, OSError):
@@ -270,8 +344,11 @@ class AgyNineRouterAutomation(INineRouterAgyProtocol):
             "about:blank",
         ]
         proc = subprocess.Popen(
-            cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-            start_new_session=True, env=env,
+            cmd,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+            env=env,
         )
 
         for i in range(120):
@@ -280,7 +357,9 @@ class AgyNineRouterAutomation(INineRouterAgyProtocol):
                 with urllib.request.urlopen(
                     f"http://127.0.0.1:{CDP_PORT}/json/version", timeout=2
                 ):
-                    logger.info("Brave CDP ready on port %d (attempt %d)", CDP_PORT, i + 1)
+                    logger.info(
+                        "Brave CDP ready on port %d (attempt %d)", CDP_PORT, i + 1
+                    )
                     return proc
             except (urllib.error.URLError, OSError, TimeoutError):
                 pass
@@ -299,7 +378,9 @@ class AgyNineRouterAutomation(INineRouterAgyProtocol):
         try:
             subprocess.run(
                 ["pkill", "-9", "-f", f"remote-debugging-port={CDP_PORT}"],
-                capture_output=True, timeout=5, check=False,
+                capture_output=True,
+                timeout=5,
+                check=False,
             )
             time.sleep(1)
         except (subprocess.TimeoutExpired, OSError):
@@ -329,7 +410,10 @@ class AgyNineRouterAutomation(INineRouterAgyProtocol):
             for c in cookies:
                 c = dict(c)
                 c["session"] = False
-                if not isinstance(c.get("expires"), (int, float)) or c.get("expires", 0) <= 0:
+                if (
+                    not isinstance(c.get("expires"), (int, float))
+                    or c.get("expires", 0) <= 0
+                ):
                     c["expires"] = now_ts + 365 * 24 * 3600
                 if c.get("sameSite") not in ("Strict", "Lax", "None"):
                     c["sameSite"] = "Lax"
@@ -358,7 +442,9 @@ class AgyNineRouterAutomation(INineRouterAgyProtocol):
 
         auth_url_str = str(auth_url)
         email_str = str(email)
-        prof_label = str(profile_name) if profile_name is not None else email_str.split("@")[0]
+        prof_label = (
+            str(profile_name) if profile_name is not None else email_str.split("@")[0]
+        )
         callback_url = ""
         hard_deadline = time.time() + int(challenge_wait_seconds)
         acc_click_count = 0
@@ -373,11 +459,22 @@ class AgyNineRouterAutomation(INineRouterAgyProtocol):
                         f"http://127.0.0.1:{CDP_PORT}", timeout=30000
                     )
                     break
-                except (urllib.error.URLError, OSError, TimeoutError, RuntimeError) as exc:
-                    logger.warning("CDP connect attempt %d failed: %s", _cdp_attempt + 1, exc)
+                except (
+                    urllib.error.URLError,
+                    OSError,
+                    TimeoutError,
+                    RuntimeError,
+                ) as exc:
+                    logger.warning(
+                        "CDP connect attempt %d failed: %s", _cdp_attempt + 1, exc
+                    )
                     time.sleep(3)
             if browser is None:
-                return {"ok": False, "email": email_str, "message": "cdp_connect_failed"}
+                return {
+                    "ok": False,
+                    "email": email_str,
+                    "message": "cdp_connect_failed",
+                }
             ctx = browser.contexts[0]
             self.inject_session_cookies(ctx, ProfileName(prof_label))
 
@@ -394,7 +491,13 @@ class AgyNineRouterAutomation(INineRouterAgyProtocol):
 
             try:
                 page.goto(auth_url_str, wait_until="commit", timeout=20000)
-            except (OSError, RuntimeError, ValueError, PlaywrightTimeoutError, TargetClosedError):
+            except (
+                OSError,
+                RuntimeError,
+                ValueError,
+                PlaywrightTimeoutError,
+                TargetClosedError,
+            ):
                 pass
             page.wait_for_timeout(4000)
 
@@ -407,21 +510,36 @@ class AgyNineRouterAutomation(INineRouterAgyProtocol):
                         page.close()
                     except (OSError, RuntimeError, TargetClosedError):
                         pass
-                    return {"ok": True, "email": email_str, "message": "callback_captured", "callback_url": callback_url}
+                    return {
+                        "ok": True,
+                        "email": email_str,
+                        "message": "callback_captured",
+                        "callback_url": callback_url,
+                    }
 
-                if "localhost:51121/oauth/callback" in cur or ("code=" in cur and "localhost" in cur):
+                if "localhost:51121/oauth/callback" in cur or (
+                    "code=" in cur and "localhost" in cur
+                ):
                     callback_url = cur
                     logger.info("Captured agy callback URL: %s", callback_url[:120])
                     try:
                         page.close()
                     except (OSError, RuntimeError, TargetClosedError):
                         pass
-                    return {"ok": True, "email": email_str, "message": "callback_captured", "callback_url": callback_url}
+                    return {
+                        "ok": True,
+                        "email": email_str,
+                        "message": "callback_captured",
+                        "callback_url": callback_url,
+                    }
 
                 if "accounts.google.com" in cur:
                     consent = page.get_by_role(
                         "button",
-                        name=re.compile(r"continue|agree|accept|allow|lanjutkan|berikutnya|setuju|izinkan", re.IGNORECASE),
+                        name=re.compile(
+                            r"continue|agree|accept|allow|lanjutkan|berikutnya|setuju|izinkan",
+                            re.IGNORECASE,
+                        ),
                     )
                     if consent.count() and consent.first.is_visible():
                         logger.info("Clicking Google consent Continue button")
@@ -443,10 +561,16 @@ class AgyNineRouterAutomation(INineRouterAgyProtocol):
                         is_signed_out = "signed out" in body_text.lower()
 
                         if is_signed_out and not signed_out_handled:
-                            logger.info("Account chooser shows 'Signed out' - clicking 'Use another account'")
+                            logger.info(
+                                "Account chooser shows 'Signed out' - clicking 'Use another account'"
+                            )
                             signed_out_handled = True
                             other = page.get_by_role(
-                                "link", name=re.compile(r"use another account|akun lain|another account", re.IGNORECASE)
+                                "link",
+                                name=re.compile(
+                                    r"use another account|akun lain|another account",
+                                    re.IGNORECASE,
+                                ),
                             )
                             if other.count():
                                 other.first.click()
@@ -467,9 +591,17 @@ class AgyNineRouterAutomation(INineRouterAgyProtocol):
                                 page.wait_for_timeout(4000)
                                 continue
                             try:
-                                page.goto(auth_url_str, wait_until="commit", timeout=15000)
+                                page.goto(
+                                    auth_url_str, wait_until="commit", timeout=15000
+                                )
                                 page.wait_for_timeout(4000)
-                            except (OSError, RuntimeError, ValueError, PlaywrightTimeoutError, TargetClosedError):
+                            except (
+                                OSError,
+                                RuntimeError,
+                                ValueError,
+                                PlaywrightTimeoutError,
+                                TargetClosedError,
+                            ):
                                 pass
                             continue
 
@@ -478,41 +610,75 @@ class AgyNineRouterAutomation(INineRouterAgyProtocol):
                             if acc_by_id.count():
                                 acc_click_count += 1
                                 if acc_click_count <= 2:
-                                    logger.info("Selecting account: %s (attempt %d)", email_str, acc_click_count)
+                                    logger.info(
+                                        "Selecting account: %s (attempt %d)",
+                                        email_str,
+                                        acc_click_count,
+                                    )
                                     acc_by_id.first.click(force=True, timeout=5000)
                                     page.wait_for_timeout(5000)
                                     post_url = page.url or ""
                                     if "myaccount.google.com" in post_url:
-                                        logger.info("Chooser click led to myaccount - re-navigating to auth URL")
+                                        logger.info(
+                                            "Chooser click led to myaccount - re-navigating to auth URL"
+                                        )
                                         try:
-                                            page.goto(auth_url_str, wait_until="commit", timeout=15000)
+                                            page.goto(
+                                                auth_url_str,
+                                                wait_until="commit",
+                                                timeout=15000,
+                                            )
                                             page.wait_for_timeout(4000)
-                                        except (OSError, RuntimeError, ValueError, PlaywrightTimeoutError, TargetClosedError):
+                                        except (
+                                            OSError,
+                                            RuntimeError,
+                                            ValueError,
+                                            PlaywrightTimeoutError,
+                                            TargetClosedError,
+                                        ):
                                             pass
                                     continue
 
                             other = page.get_by_role(
-                                "link", name=re.compile(r"use another account|akun lain|another account", re.IGNORECASE)
+                                "link",
+                                name=re.compile(
+                                    r"use another account|akun lain|another account",
+                                    re.IGNORECASE,
+                                ),
                             )
                             if other.count():
                                 other.first.click()
                                 page.wait_for_timeout(4000)
                                 continue
                             other_btn = page.get_by_role(
-                                "button", name=re.compile(r"use another account|akun lain|another account", re.IGNORECASE)
+                                "button",
+                                name=re.compile(
+                                    r"use another account|akun lain|another account",
+                                    re.IGNORECASE,
+                                ),
                             )
                             if other_btn.count():
                                 other_btn.first.click()
                                 page.wait_for_timeout(4000)
                                 continue
                             try:
-                                page.goto(auth_url_str, wait_until="commit", timeout=15000)
+                                page.goto(
+                                    auth_url_str, wait_until="commit", timeout=15000
+                                )
                                 page.wait_for_timeout(3000)
-                            except (OSError, RuntimeError, ValueError, PlaywrightTimeoutError, TargetClosedError):
+                            except (
+                                OSError,
+                                RuntimeError,
+                                ValueError,
+                                PlaywrightTimeoutError,
+                                TargetClosedError,
+                            ):
                                 pass
                             continue
 
-                    email_in = page.locator('input[name="identifier"], input[type="email"]')
+                    email_in = page.locator(
+                        'input[name="identifier"], input[type="email"]'
+                    )
                     if email_in.count() and email_in.first.is_visible():
                         logger.info("Filling Google email form: %s", email_str)
                         email_in.first.fill(email_str)
@@ -529,38 +695,67 @@ class AgyNineRouterAutomation(INineRouterAgyProtocol):
                             page.wait_for_timeout(4000)
                             continue
                         page.close()
-                        return {"ok": False, "email": email_str, "message": "no_password"}
+                        return {
+                            "ok": False,
+                            "email": email_str,
+                            "message": "no_password",
+                        }
 
                     body = page.locator("body").inner_text()
-                    if re.search(r"verifikasi|verify|challenge|reCAPTCHA|recaptcha|confirm you", body, re.IGNORECASE):
+                    if re.search(
+                        r"verifikasi|verify|challenge|reCAPTCHA|recaptcha|confirm you",
+                        body,
+                        re.IGNORECASE,
+                    ):
                         logger.warning("Google security challenge for %s", email_str)
                         page.close()
-                        return {"ok": False, "email": email_str, "message": "security_challenge"}
+                        return {
+                            "ok": False,
+                            "email": email_str,
+                            "message": "security_challenge",
+                        }
 
                     if "myaccount.google.com" in cur:
                         try:
                             page.goto(auth_url_str, wait_until="commit", timeout=15000)
                             page.wait_for_timeout(4000)
-                        except (OSError, RuntimeError, ValueError, PlaywrightTimeoutError, TargetClosedError):
+                        except (
+                            OSError,
+                            RuntimeError,
+                            ValueError,
+                            PlaywrightTimeoutError,
+                            TargetClosedError,
+                        ):
                             pass
                         continue
 
                     # Native-app consent screen (Google Antigravity) uses a "Login" button.
                     native_login = page.get_by_role(
                         "button",
-                        name=re.compile(r"^login$|^masuk$|^authorize$|^izinkan$|^setuju$", re.IGNORECASE),
+                        name=re.compile(
+                            r"^login$|^masuk$|^authorize$|^izinkan$|^setuju$",
+                            re.IGNORECASE,
+                        ),
                     )
                     if native_login.count() and native_login.first.is_visible():
                         logger.info("Clicking native-app Login/authorize button")
                         native_login.first.click(force=True)
                         page.wait_for_timeout(5000)
                         if callback_url:
-                            logger.info("Captured agy callback URL after native login: %s", callback_url[:120])
+                            logger.info(
+                                "Captured agy callback URL after native login: %s",
+                                callback_url[:120],
+                            )
                             try:
                                 page.close()
                             except (OSError, RuntimeError, TargetClosedError):
                                 pass
-                            return {"ok": True, "email": email_str, "message": "callback_captured", "callback_url": callback_url}
+                            return {
+                                "ok": True,
+                                "email": email_str,
+                                "message": "callback_captured",
+                                "callback_url": callback_url,
+                            }
                         continue
 
                     logger.debug("Google page state unclear, waiting...")
@@ -579,7 +774,9 @@ class AgyNineRouterAutomation(INineRouterAgyProtocol):
         with sync_playwright() as pw:
             return _drive(pw)
 
-    def wait_for_agy_connection(self, email: EmailAddress, timeout: TimeoutSeconds | None = None) -> bool:
+    def wait_for_agy_connection(
+        self, email: EmailAddress, timeout: TimeoutSeconds | None = None
+    ) -> bool:
         """Poll the 9router DB until ``email`` appears as an agy connection."""
         if timeout is None:
             timeout = TimeoutSeconds(90)
@@ -604,11 +801,9 @@ class AgyNineRouterAutomation(INineRouterAgyProtocol):
         ok_count = sum(1 for r in results if r.get("ok"))
         return ok_count, len(results)
 
-    def load_connect_targets(
-        self, csv_path: str | None = None
-    ) -> dict[str, Any]:
+    def load_connect_targets(self, csv_path: str | None = None) -> dict[str, Any]:
         """Load profile credentials for the connect batch from ``csv_path``."""
-        from modules.shared.src.common.utility_profile_credential import (
+        from modules.shared.src.utility_profile_credential import (
             load_profile_credentials_from_csv,
         )
 
@@ -642,30 +837,44 @@ class AgyNineRouterAutomation(INineRouterAgyProtocol):
                     return
                 except (OSError, RuntimeError):
                     pass
-            pw_input = page.locator("input[type='password'], input[name='Passwd'], input[name='password']").first
+            pw_input = page.locator(
+                "input[type='password'], input[name='Passwd'], input[name='password']"
+            ).first
             if await pw_input.count() and await pw_input.is_visible():
                 return
             await page.wait_for_timeout(1000)
-        inp = page.locator("input[type='email'], input[name='identifier'], input[type='text']").first
+        inp = page.locator(
+            "input[type='email'], input[name='identifier'], input[type='text']"
+        ).first
         if await inp.count() > 0:
             await inp.fill(email_clean, timeout=15000)
-            next_btn = page.get_by_role("button", name=re.compile(r"Next|Continue", re.IGNORECASE))
+            next_btn = page.get_by_role(
+                "button", name=re.compile(r"Next|Continue", re.IGNORECASE)
+            )
             if await next_btn.count() > 0:
                 await next_btn.click()
             await page.wait_for_load_state("networkidle", timeout=30000)
 
     async def _submit_credentials(self, page: Page, email: str, password: str) -> None:
         """Fill password (or click through if already signed in)."""
-        password_inp = page.locator("input[type='password'], input[name='Passwd'], input[name='password']").first
+        password_inp = page.locator(
+            "input[type='password'], input[name='Passwd'], input[name='password']"
+        ).first
         if await password_inp.count() > 0 and await password_inp.is_visible():
             await password_inp.fill(password, timeout=15000)
-            submit_btn = page.get_by_role("button", name=re.compile(r"Next|Sign in|Log in|Continue", re.IGNORECASE))
+            submit_btn = page.get_by_role(
+                "button",
+                name=re.compile(r"Next|Sign in|Log in|Continue", re.IGNORECASE),
+            )
             if await submit_btn.count() > 0:
                 await submit_btn.click(force=True)
             await page.wait_for_load_state("networkidle", timeout=30000)
         # Handle consent screens
         for _ in range(5):
-            consent = page.get_by_role("button", name=re.compile(r"Continue|Agree|Accept|Allow|Next", re.IGNORECASE))
+            consent = page.get_by_role(
+                "button",
+                name=re.compile(r"Continue|Agree|Accept|Allow|Next", re.IGNORECASE),
+            )
             if await consent.count() > 0:
                 await consent.first.click(force=True)
                 await page.wait_for_load_state("networkidle", timeout=30000)

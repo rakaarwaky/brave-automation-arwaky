@@ -7,23 +7,24 @@ import os
 import sqlite3
 from pathlib import Path
 
-from modules.shared.src.common.taxonomy_common_constant import (
+from modules.shared.src.taxonomy_common_constant import (
     PASSWORD_MAX_CSV_SIZE_BYTES,
 )
-from modules.shared.src.common.taxonomy_common_error import ConfigurationError
-from modules.shared.src.common.taxonomy_common_vo import ProfileCreds
-from modules.shared.src.common.utility_common_logger import logger
-from modules.shared.src.common.utility_password_crypto import (
+from modules.shared.src.taxonomy_common_error import ConfigurationError
+from modules.shared.src.taxonomy_common_vo import ProfileCreds
+from modules.shared.src.utility_common_logger import logger
+from modules.shared.src.utility_password_crypto import (
     sync_credentials_to_profile_logins,
 )
-from modules.shared.src.common.utility_profile_credential import (
+from modules.shared.src.utility_profile_credential import (
     sort_credentials_by_site,
 )
-from modules.shared.src.common.utility_profile_discovery import (
+from modules.shared.src.utility_profile_discovery import (
     brave_user_data_dir,
     get_existing_brave_profiles,
 )
-from modules.shared.src.password.contract_password_protocol import (
+
+from .contract_password_protocol import (
     IPasswordImporterProtocol,
 )
 

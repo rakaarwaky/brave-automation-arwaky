@@ -3,15 +3,13 @@ Contract tests for Workspace feature.
 Verifies that concrete capabilities implement protocol ABCs (AES403)
 and orchestrator implements aggregate ABCs (AES405).
 """
+
 from __future__ import annotations
 
 import inspect
 
-from modules.shared.src.workspace.contract_workspace_aggregate import (
+from modules.shared.src.contract_workspace_aggregate import (
     IWorkspaceAggregate,
-)
-from modules.shared.src.workspace.contract_workspace_protocol import (
-    IWorkspaceProvisionerProtocol,
 )
 from modules.workspace.src.agent_workspace_orchestrator import WorkspaceOrchestrator
 from modules.workspace.src.capabilities_workspace_artifact_provisioner import (
@@ -23,6 +21,9 @@ from modules.workspace.src.capabilities_workspace_initializer import (
 from modules.workspace.src.capabilities_workspace_symlink_provisioner import (
     WorkspaceSymlinkProvisioner,
 )
+from modules.workspace.src.contract_workspace_protocol import (
+    IWorkspaceProvisionerProtocol,
+)
 
 
 class TestWorkspaceContract:
@@ -31,6 +32,7 @@ class TestWorkspaceContract:
     def test_workspace_provisioner_implements_protocol(self) -> None:
         assert issubclass(WorkspaceProvisioner, IWorkspaceProvisionerProtocol)
         from modules.workspace.src.root_workspace_container import WorkspaceContainer
+
         container = WorkspaceContainer()
         provisioner = container.provisioner
         assert isinstance(provisioner, IWorkspaceProvisionerProtocol)

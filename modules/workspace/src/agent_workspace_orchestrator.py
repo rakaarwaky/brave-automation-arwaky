@@ -11,18 +11,19 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from modules.shared.src.common.taxonomy_common_constant import (
+from modules.shared.src.contract_workspace_aggregate import (
+    IWorkspaceAggregate,
+)
+from modules.shared.src.taxonomy_common_constant import (
     DEFAULT_VENV,
     XDG_CACHE_HOME,
     XDG_CONFIG_HOME,
     XDG_DATA_HOME,
     XDG_STATE_HOME,
 )
-from modules.shared.src.common.taxonomy_common_vo import ProfileDirectory
-from modules.shared.src.workspace.contract_workspace_aggregate import (
-    IWorkspaceAggregate,
-)
-from modules.shared.src.workspace.contract_workspace_protocol import (
+from modules.shared.src.taxonomy_common_vo import ProfileDirectory
+
+from .contract_workspace_protocol import (
     IWorkspaceArtifactProvisionerProtocol,
     IWorkspaceSymlinkProvisionerProtocol,
 )

@@ -5,13 +5,13 @@ aggregate orchestrator end to end.
 
 from __future__ import annotations
 
-from modules.google.src.root_google_container import GoogleContainer
-from modules.shared.src.google.contract_google_aggregate import IGoogleAggregate
-from modules.shared.src.google.contract_google_protocol import (
+from modules.google.src.contract_google_protocol import (
     IGoogleLoginProtocol,
     IGoogleLogoutProtocol,
     IGoogleSessionProtocol,
 )
+from modules.google.src.root_google_container import GoogleContainer
+from modules.shared.src.contract_google_aggregate import IGoogleAggregate
 
 
 class TestGoogleContainerWiring:
