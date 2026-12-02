@@ -7,7 +7,7 @@ from pathlib import Path
 
 from modules.shared.src.taxonomy_common_vo import ProfileCreds
 from modules.shared.src.utility_common_logger import logger
-from modules.shared.src.utility_profile_credential import (
+from modules.9router.src.utility_profile_credential import (
     load_profile_credentials_from_csv,
     parse_profile_credentials,
 )

@@ -13,10 +13,10 @@ from modules.shared.src.taxonomy_common_constant import (
 from modules.shared.src.taxonomy_common_error import ConfigurationError
 from modules.shared.src.taxonomy_common_vo import ProfileCreds
 from modules.shared.src.utility_common_logger import logger
-from modules.shared.src.utility_password_crypto import (
+from modules.password.src.utility_password_crypto import (
     sync_credentials_to_profile_logins,
 )
-from modules.shared.src.utility_profile_credential import (
+from modules.9router.src.utility_profile_credential import (
     sort_credentials_by_site,
 )
 from modules.shared.src.utility_profile_discovery import (

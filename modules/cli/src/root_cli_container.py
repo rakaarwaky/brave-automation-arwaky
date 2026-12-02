@@ -6,7 +6,7 @@ Wires feature aggregates to CliCommandSurface.
 from __future__ import annotations
 
 from modules.cli.src.surface_cli_command import CliCommandSurface
-from modules.shared.src.contract_9router_aggregate import (
+from modules.9router.src.contract_9router_aggregate import (
     INineRouterAggregate,
 )
 from modules.shared.src.contract_browser_exec_aggregate import (

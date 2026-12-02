@@ -37,7 +37,7 @@ from modules.shared.src.taxonomy_common_vo import (
     ProfileRequest,
 )
 from modules.shared.src.utility_common_logger import logger
-from modules.shared.src.utility_profile_credential import (
+from modules.9router.src.utility_profile_credential import (
     load_profile_credentials_from_csv,
 )
 from modules.shared.src.utility_profile_discovery import (
@@ -47,7 +47,7 @@ from modules.shared.src.utility_profile_discovery import (
 )
 
 _active_surface: CliCommandSurface | None = None
-from modules.shared.src.contract_9router_aggregate import (
+from modules.9router.src.contract_9router_aggregate import (
     INineRouterAggregate,
 )
 from modules.shared.src.contract_google_aggregate import IGoogleAggregate

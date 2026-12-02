@@ -21,7 +21,7 @@ from modules.shared.src.utility_profile_discovery import (
     local_state_path,
     read_local_state,
 )
-from modules.shared.src.utility_profile_guard import brave_is_running
+from modules.9router.src.utility_profile_guard import brave_is_running
 
 from .contract_profile_protocol import (
     IProfileResetterProtocol,

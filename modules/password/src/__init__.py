@@ -21,6 +21,15 @@ from .contract_password_protocol import (
     IPasswordResetterProtocol,
 )
 from .root_password_container import PasswordContainer
+from .utility_password_crypto import (
+    current_chrome_timestamp,
+    decrypt_brave_password,
+    encrypt_brave_password,
+    get_brave_encryption_key,
+    init_login_data_db,
+    reset_profile_logins,
+    sync_credentials_to_profile_logins,
+)
 
 __all__ = [
     "IPasswordExporterProtocol",
@@ -35,6 +44,13 @@ __all__ = [
     "importer",
     "list_credentials",
     "lister",
+    "current_chrome_timestamp",
+    "decrypt_brave_password",
+    "encrypt_brave_password",
+    "get_brave_encryption_key",
+    "init_login_data_db",
+    "reset_profile_logins",
+    "sync_credentials_to_profile_logins",
     "reset_all_passwords",
     "resetter",
 ]

@@ -62,15 +62,6 @@ from .utility_common_path import (
     resolve_base_dir,
 )
 from .utility_common_totp import generate_totp, validate_totp_secret
-from .utility_profile_credential import (
-    load_profile_credentials_from_csv,
-    parse_profile_credentials,
-    sort_credentials_by_site,
-    sort_password_rows,
-    sort_profile_names,
-    sort_profile_records,
-    validate_profile_name,
-)
 
 __all__ = [
     "APP_NAME",

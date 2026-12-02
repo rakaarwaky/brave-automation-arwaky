@@ -7,7 +7,7 @@ from typing import Any
 
 from modules.shared.src.taxonomy_common_vo import ProfileDirectory
 from modules.shared.src.utility_common_logger import logger
-from modules.shared.src.utility_password_crypto import reset_profile_logins
+from modules.password.src.utility_password_crypto import reset_profile_logins
 from modules.shared.src.utility_profile_discovery import (
     brave_user_data_dir,
     get_existing_brave_profiles,

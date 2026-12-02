@@ -220,7 +220,7 @@ class TestProfileReconcilerPrune:
         csv_file = tmp_path / "profile.csv"
         csv_file.write_text("no,profile,username,password\n", encoding="utf-8")
 
-        import modules.shared.src.utility_profile_guard as guard
+        import modules.9router.src.utility_profile_guard as guard
 
         # safe_prune_unknown resolves brave_is_running via importlib at call time,
         # so patching the guard module attribute is sufficient.

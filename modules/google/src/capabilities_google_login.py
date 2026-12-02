@@ -30,7 +30,7 @@ from modules.shared.src.taxonomy_common_error import (
 )
 from modules.shared.src.utility_common_logger import logger
 from modules.shared.src.utility_common_totp import generate_totp
-from modules.shared.src.utility_profile_credential import validate_profile_name
+from modules.9router.src.utility_profile_credential import validate_profile_name
 from modules.shared.src.utility_profile_discovery import resolve_profile_dir
 
 from .contract_google_protocol import IGoogleLoginProtocol

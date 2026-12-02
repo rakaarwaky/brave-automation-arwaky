@@ -11,7 +11,7 @@ from __future__ import annotations
 import logging
 from functools import cached_property
 
-from modules.shared.src.contract_9router_aggregate import (
+from modules.9router.src.contract_9router_aggregate import (
     INineRouterAggregate,
 )
 from modules.shared.src.contract_browser_aggregate import IBrowserAggregate

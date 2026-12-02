@@ -17,7 +17,7 @@ import logging
 from collections.abc import Coroutine
 from typing import TYPE_CHECKING, Any
 
-from modules.shared.src.contract_9router_aggregate import (
+from modules.9router.src.contract_9router_aggregate import (
     INineRouterAggregate,
 )
 from modules.shared.src.contract_browser_aggregate import IBrowserAggregate

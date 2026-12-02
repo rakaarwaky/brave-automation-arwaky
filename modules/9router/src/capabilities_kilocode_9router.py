@@ -284,7 +284,7 @@ class KilocodeNineRouterAutomation(INineRouterKilocodeProtocol):
     def launch_brave_profile(self, profile: ProfileName | str) -> subprocess.Popen[Any]:
         """Launch Brave with the given profile on a CDP debugging port."""
         str(profile)
-        from modules.shared.src.utility_profile_guard import (
+        from modules.9router.src.utility_profile_guard import (
             brave_is_running,
             close_running_brave,
         )
@@ -595,7 +595,7 @@ class KilocodeNineRouterAutomation(INineRouterKilocodeProtocol):
 
     def load_connect_targets(self, csv_path: str | None = None) -> dict[str, Any]:
         """Load profile credentials for the connect batch from ``csv_path``."""
-        from modules.shared.src.utility_profile_credential import (
+        from modules.9router.src.utility_profile_credential import (
             load_profile_credentials_from_csv,
         )
 

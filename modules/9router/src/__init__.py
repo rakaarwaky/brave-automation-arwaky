@@ -6,7 +6,7 @@ root_*. The 9router aggregate contract lives in the shared kernel because it
 is consumed by the CLI and other features.
 """
 
-from modules.shared.src.contract_9router_aggregate import INineRouterAggregate
+from modules.9router.src.contract_9router_aggregate import INineRouterAggregate
 
 from .agent_9router_orchestrator import NineRouterOrchestrator
 from .capabilities_agy_9router import AgyNineRouterAutomation
@@ -37,6 +37,19 @@ from .taxonomy_9router_constant import (
     NINE_ROUTER_STORAGE_DB_PATH,
 )
 from .utility_9router_sqlite import existing_provider_emails, resolve_db_path
+from .utility_profile_credential import (
+    load_profile_credentials_from_csv,
+    parse_profile_credentials,
+    sort_credentials_by_site,
+    sort_password_rows,
+    sort_profile_names,
+    sort_profile_records,
+    validate_profile_name,
+)
+from .utility_profile_guard import (
+    detect_chromium_running,
+    detect_brave_running,
+)
 
 __all__ = [
     "NINE_ROUTER_AGY_PROVIDER",
@@ -66,4 +79,13 @@ __all__ = [
     "NineRouterOrchestrator",
     "existing_provider_emails",
     "resolve_db_path",
+    "load_profile_credentials_from_csv",
+    "parse_profile_credentials",
+    "sort_credentials_by_site",
+    "sort_password_rows",
+    "sort_profile_names",
+    "sort_profile_records",
+    "validate_profile_name",
+    "detect_chromium_running",
+    "detect_brave_running",
 ]

@@ -228,10 +228,10 @@ def ensure_profiles(
 ) -> list[ProfileOutcome]:
     """Make each profile from profile.csv exist as a Brave profile."""
     _credential = importlib.import_module(
-        "modules.shared.src.utility_profile_credential"
+        "modules.9router.src.utility_profile_credential"
     )
     _discovery = importlib.import_module("modules.shared.src.utility_profile_discovery")
-    _guard = importlib.import_module("modules.shared.src.utility_profile_guard")
+    _guard = importlib.import_module("modules.9router.src.utility_profile_guard")
 
     if is_running is None:
         is_running = _guard.brave_is_running
@@ -352,10 +352,10 @@ def rename_profile_dir(
 ) -> dict[str, Any]:
     """Rename a profile directory and update Local State info_cache and profiles_order."""
     _credential = importlib.import_module(
-        "modules.shared.src.utility_profile_credential"
+        "modules.9router.src.utility_profile_credential"
     )
     _discovery = importlib.import_module("modules.shared.src.utility_profile_discovery")
-    _guard = importlib.import_module("modules.shared.src.utility_profile_guard")
+    _guard = importlib.import_module("modules.9router.src.utility_profile_guard")
 
     base = Path(user_data_dir) if user_data_dir else _discovery.brave_user_data_dir()
 
@@ -537,7 +537,7 @@ def safe_prune_unknown(
     - Cache-only dirs are moved to .baa-pruned-backups/ as well, so that
       the user can recover them if the prune was mistaken.
     """
-    _guard = importlib.import_module("modules.shared.src.utility_profile_guard")
+    _guard = importlib.import_module("modules.9router.src.utility_profile_guard")
     _fs = importlib.import_module("modules.shared.src.utility_common_fs")
     _discovery = importlib.import_module("modules.shared.src.utility_profile_discovery")
 

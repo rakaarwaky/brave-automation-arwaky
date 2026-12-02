@@ -16,7 +16,7 @@ from modules.shared.src.taxonomy_common_error import (
     ConfigurationError,
 )
 from modules.shared.src.utility_common_logger import logger
-from modules.shared.src.utility_profile_credential import (
+from modules.9router.src.utility_profile_credential import (
     load_profile_credentials_from_csv,
     validate_profile_name,
 )
@@ -27,7 +27,7 @@ from modules.shared.src.utility_profile_discovery import (
     local_state_path,
     read_local_state,
 )
-from modules.shared.src.utility_profile_guard import brave_is_running
+from modules.9router.src.utility_profile_guard import brave_is_running
 
 from .contract_profile_protocol import (
     IProfileReconcilerProtocol,

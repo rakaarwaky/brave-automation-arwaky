@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from modules.shared.src.taxonomy_common_vo import ProfileName, ProfileOutcome
-from modules.shared.src.utility_profile_guard import brave_is_running
+from modules.9router.src.utility_profile_guard import brave_is_running
 
 from .contract_profile_protocol import (
     IProfileImporterProtocol,

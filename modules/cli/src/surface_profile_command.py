@@ -13,7 +13,7 @@ from modules.shared.src.contract_profile_aggregate import IProfileAggregate
 from modules.shared.src.taxonomy_common_error import ConfigurationError
 from modules.shared.src.taxonomy_common_vo import ProfileRequest
 from modules.shared.src.utility_common_logger import logger
-from modules.shared.src.utility_profile_credential import (
+from modules.9router.src.utility_profile_credential import (
     load_profile_credentials_from_csv,
 )
 from modules.shared.src.utility_profile_discovery import browser_user_data_dir

@@ -70,7 +70,7 @@ class TestNineRouterContract:
         assert not inspect.isabstract(cap_cls)
 
     def test_orchestrator_implements_aggregate(self) -> None:
-        from modules.shared.src.contract_9router_aggregate import (
+        from modules.9router.src.contract_9router_aggregate import (
             INineRouterAggregate,
         )
 
@@ -88,7 +88,7 @@ class TestNineRouterContract:
         assert callable(orch.execute)
 
     def test_container_implements_aggregate(self) -> None:
-        from modules.shared.src.contract_9router_aggregate import (
+        from modules.9router.src.contract_9router_aggregate import (
             INineRouterAggregate,
         )
 

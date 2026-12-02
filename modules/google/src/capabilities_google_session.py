@@ -26,7 +26,7 @@ from modules.shared.src.utility_common_fs import (
     write_private_text,
 )
 from modules.shared.src.utility_common_logger import logger
-from modules.shared.src.utility_profile_credential import validate_profile_name
+from modules.9router.src.utility_profile_credential import validate_profile_name
 
 from .contract_google_protocol import IGoogleSessionProtocol
 
