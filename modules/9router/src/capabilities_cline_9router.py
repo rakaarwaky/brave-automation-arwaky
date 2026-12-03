@@ -34,56 +34,45 @@ from typing import Any
 from playwright._impl._errors import TargetClosedError
 from playwright._impl._errors import TimeoutError as PlaywrightTimeoutError
 
-from modules.shared.src.common.taxonomy_common_constant import (
+from modules.shared.src.taxonomy_common_constant import (
     BRAVE_BIN,
     CDP_PORT,
 )
-from modules.shared.src.common.taxonomy_common_vo import (
+from modules.shared.src.taxonomy_common_vo import (
     AuthUrl,
     BaseUrl,
     CallbackUrl,
+    CsvPath,
     EmailAddress,
     ProfileCount,
     ProfileName,
     StorageDbPath,
     TimeoutSeconds,
 )
-from modules.shared.src.ninerouter.contract_9router_protocol import (
+
+from .contract_9router_protocol import (
     INineRouterClineProtocol,
 )
-from modules.shared.src.ninerouter.taxonomy_9router_constant import (
+from .taxonomy_9router_constant import (
     NINE_ROUTER_CLINE_PROVIDER,
     NINE_ROUTER_CLINE_PROVIDER_PAGE,
     NINE_ROUTER_DEFAULT_BASE_URL,
     NINE_ROUTER_LOGIN_PATH,
 )
-from modules.shared.src.ninerouter.utility_9router_sqlite import (
+from .utility_9router_sqlite import (
     existing_provider_emails,
+)
+from .utility_profile_credential import (
+    load_profile_credentials_from_csv,
+)
+from .utility_profile_guard import (
+    brave_is_running,
+    close_running_brave,
 )
 
 logger = logging.getLogger(__name__)
 
 _DEFAULT_TIMEOUT_SECONDS: TimeoutSeconds = TimeoutSeconds(90)
-
-
-def _find_cline_add_button(page: Any) -> Any:
-    """Return the standalone "add Add" connection button on the cline page.
-
-    Mirrors the kilocode helper: the dashboard lists per-row Edit/Delete/Add-Model
-    buttons, so broad regexes miss the target. Locate the button whose visible
-    label is exactly "add Add".
-    """
-    for i in range(page.get_by_role("button").count()):
-        btn = page.get_by_role("button").nth(i)
-        try:
-            if not btn.is_visible() or btn.is_disabled():
-                continue
-            label = btn.inner_text().strip().replace("\n", " ")
-        except (OSError, RuntimeError, ValueError, TimeoutError, PlaywrightTimeoutError, TargetClosedError):
-            continue
-        if label.lower() == "add add":
-            return btn
-    return None
 
 
 # ─── Block 1: Module Declaration ──────────────────────────
@@ -115,11 +104,16 @@ class ClineNineRouterAutomation(INineRouterClineProtocol):
         # Login
         page.goto(f"{base_str}{NINE_ROUTER_LOGIN_PATH}", wait_until="domcontentloaded")
         page.locator("input[type=password], #password").first.fill(dash_pwd)
-        page.get_by_role("button", name=re.compile(r"continue|sign in|login|submit", re.IGNORECASE)).first.click()
+        page.get_by_role(
+            "button", name=re.compile(r"continue|sign in|login|submit", re.IGNORECASE)
+        ).first.click()
         page.wait_for_url(lambda u: "login" not in u.lower(), timeout=20000)
 
         # Navigate to cline provider
-        page.goto(f"{base_str}{NINE_ROUTER_CLINE_PROVIDER_PAGE}", wait_until="domcontentloaded")
+        page.goto(
+            f"{base_str}{NINE_ROUTER_CLINE_PROVIDER_PAGE}",
+            wait_until="domcontentloaded",
+        )
         page.wait_for_timeout(2500)
 
         # 9router uses the standalone "add Add" connection button (same shape as
@@ -167,7 +161,9 @@ class ClineNineRouterAutomation(INineRouterClineProtocol):
         logger.info("Cline auth URL obtained: %s", auth_url[:80])
         return pw, browser, AuthUrl(auth_url)
 
-    def dashboard_submit_callback(self, browser: Any, callback_url: CallbackUrl) -> dict[str, Any]:
+    def dashboard_submit_callback(
+        self, browser: Any, callback_url: CallbackUrl
+    ) -> dict[str, Any]:
         """Submit the callback URL to the Cline dashboard dialog to complete connection.
 
         The Connect-Cline dialog has two text inputs: input[0] holds the auth URL
@@ -180,7 +176,10 @@ class ClineNineRouterAutomation(INineRouterClineProtocol):
             ctx = browser.contexts[0]
             # Re-use the existing context's first page (already on the cline provider page).
             page = ctx.pages[0] if ctx.pages else ctx.new_page()
-            page.goto(f"{NINE_ROUTER_DEFAULT_BASE_URL}{NINE_ROUTER_CLINE_PROVIDER_PAGE}", wait_until="domcontentloaded")
+            page.goto(
+                f"{NINE_ROUTER_DEFAULT_BASE_URL}{NINE_ROUTER_CLINE_PROVIDER_PAGE}",
+                wait_until="domcontentloaded",
+            )
             page.wait_for_timeout(2000)
             # Open the popup authorization dialog via the standalone "add Add" button.
             for _try in range(4):
@@ -211,7 +210,9 @@ class ClineNineRouterAutomation(INineRouterClineProtocol):
                     return {"ok": False, "error": "no_callback_input"}
                 target.fill(cb_url_str)
                 # Confirm registration.
-                page.get_by_role("button", name=re.compile(r"^connect$", re.IGNORECASE)).first.click()
+                page.get_by_role(
+                    "button", name=re.compile(r"^connect$", re.IGNORECASE)
+                ).first.click()
                 page.wait_for_timeout(3000)
                 logger.info("Submitted callback URL to Cline dashboard")
                 return {"ok": True}
@@ -234,11 +235,6 @@ class ClineNineRouterAutomation(INineRouterClineProtocol):
 
     def launch_brave_profile(self, profile: ProfileName) -> subprocess.Popen[Any]:
         """Launch Brave with the given profile on a CDP debugging port."""
-        from modules.shared.src.common.utility_profile_guard import (
-            brave_is_running,
-            close_running_brave,
-        )
-
         prof_str = str(profile)
 
         if brave_is_running():
@@ -247,8 +243,12 @@ class ClineNineRouterAutomation(INineRouterClineProtocol):
 
         # Clean any remaining process holding CDP port
         try:
-            subprocess.run(["pkill", "-9", "-f", f"remote-debugging-port={CDP_PORT}"],  # nosec
-                           capture_output=True, timeout=5, check=False)
+            subprocess.run(
+                ["pkill", "-9", "-f", f"remote-debugging-port={CDP_PORT}"],  # nosec
+                capture_output=True,
+                timeout=5,
+                check=False,
+            )
             time.sleep(1)
         except (subprocess.TimeoutExpired, OSError):
             pass
@@ -264,13 +264,23 @@ class ClineNineRouterAutomation(INineRouterClineProtocol):
             "--lang=en-US",
             "about:blank",
         ]
-        proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True, env=env)  # nosec
+        proc = subprocess.Popen(
+            cmd,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+            env=env,
+        )  # nosec
 
         for i in range(120):
             time.sleep(0.5)
             try:
-                with urllib.request.urlopen(f"http://127.0.0.1:{CDP_PORT}/json/version", timeout=2):  # nosec B310
-                    logger.info("Brave CDP ready on port %d (attempt %d)", CDP_PORT, i + 1)
+                with urllib.request.urlopen(
+                    f"http://127.0.0.1:{CDP_PORT}/json/version", timeout=2
+                ):  # nosec B310
+                    logger.info(
+                        "Brave CDP ready on port %d (attempt %d)", CDP_PORT, i + 1
+                    )
                     return proc
             except (urllib.error.URLError, OSError, TimeoutError):
                 pass
@@ -288,15 +298,21 @@ class ClineNineRouterAutomation(INineRouterClineProtocol):
                 proc.wait(timeout=3)
         # Kill any remaining brave processes using this CDP port
         try:
-            subprocess.run(["pkill", "-9", "-f", f"remote-debugging-port={CDP_PORT}"],  # nosec
-                           capture_output=True, timeout=5, check=False)
+            subprocess.run(
+                ["pkill", "-9", "-f", f"remote-debugging-port={CDP_PORT}"],  # nosec
+                capture_output=True,
+                timeout=5,
+                check=False,
+            )
             time.sleep(1)
         except (subprocess.TimeoutExpired, OSError):
             pass
         # Wait for CDP port to free up
         for _ in range(10):
             try:
-                with urllib.request.urlopen(f"http://127.0.0.1:{CDP_PORT}/json/version", timeout=1):  # nosec B310
+                with urllib.request.urlopen(
+                    f"http://127.0.0.1:{CDP_PORT}/json/version", timeout=1
+                ):  # nosec B310
                     time.sleep(0.5)
                     continue
             except (urllib.error.URLError, OSError, TimeoutError):
@@ -304,7 +320,7 @@ class ClineNineRouterAutomation(INineRouterClineProtocol):
 
     def inject_session_cookies(self, ctx: Any, profile: ProfileName) -> ProfileCount:
         """Inject saved session cookies into the browser context if present."""
-        from modules.shared.src.common.taxonomy_common_constant import DEFAULT_SESSION
+        from modules.shared.src.taxonomy_common_constant import DEFAULT_SESSION
 
         prof_str = str(profile)
         cookie_path = Path(DEFAULT_SESSION) / f"{prof_str}_cookies.json"
@@ -319,7 +335,10 @@ class ClineNineRouterAutomation(INineRouterClineProtocol):
             for c in cookies:
                 c = dict(c)
                 c["session"] = False
-                if not isinstance(c.get("expires"), (int, float)) or c.get("expires", 0) <= 0:
+                if (
+                    not isinstance(c.get("expires"), (int, float))
+                    or c.get("expires", 0) <= 0
+                ):
                     c["expires"] = now_ts + 365 * 24 * 3600
                 if c.get("sameSite") not in ("Strict", "Lax", "None"):
                     c["sameSite"] = "Lax"
@@ -355,7 +374,9 @@ class ClineNineRouterAutomation(INineRouterClineProtocol):
 
         auth_url_str = str(auth_url)
         email_str = str(profile_email)
-        prof_label = str(profile_name) if profile_name is not None else email_str.split("@")[0]
+        prof_label = (
+            str(profile_name) if profile_name is not None else email_str.split("@")[0]
+        )
         callback_url = ""
         hard_deadline = time.time() + challenge_wait_seconds
         acc_click_count = 0
@@ -373,11 +394,22 @@ class ClineNineRouterAutomation(INineRouterClineProtocol):
                         f"http://127.0.0.1:{CDP_PORT}", timeout=30000
                     )
                     break
-                except (urllib.error.URLError, OSError, TimeoutError, RuntimeError) as exc:
-                    logger.warning("CDP connect attempt %d failed: %s", _cdp_attempt + 1, exc)
+                except (
+                    urllib.error.URLError,
+                    OSError,
+                    TimeoutError,
+                    RuntimeError,
+                ) as exc:
+                    logger.warning(
+                        "CDP connect attempt %d failed: %s", _cdp_attempt + 1, exc
+                    )
                     time.sleep(3)
             if browser is None:
-                return {"ok": False, "email": email_str, "message": "cdp_connect_failed"}
+                return {
+                    "ok": False,
+                    "email": email_str,
+                    "message": "cdp_connect_failed",
+                }
             ctx = browser.contexts[0]
             self.inject_session_cookies(ctx, ProfileName(prof_label))
 
@@ -389,23 +421,39 @@ class ClineNineRouterAutomation(INineRouterClineProtocol):
                 cur = page.url or ""
 
                 # Capture callback URL when redirected to localhost callback
-                if "localhost:7777/callback" in cur or ("code=" in cur and "localhost" in cur):
+                if "localhost:7777/callback" in cur or (
+                    "code=" in cur and "localhost" in cur
+                ):
                     callback_url = cur
                     logger.info("Captured Cline callback URL: %s", callback_url[:120])
                     page.close()
-                    return {"ok": True, "email": email_str, "message": "callback_captured", "callback_url": callback_url}
+                    return {
+                        "ok": True,
+                        "email": email_str,
+                        "message": "callback_captured",
+                        "callback_url": callback_url,
+                    }
 
                 # AuthKit sign-in page (authkit.cline.bot)
                 if "authkit.cline.bot" in cur:
                     # "Continue with Google" is a link, not a button
-                    google_lnk = page.get_by_role("link", name=re.compile(r"continue with google", re.IGNORECASE))
+                    google_lnk = page.get_by_role(
+                        "link", name=re.compile(r"continue with google", re.IGNORECASE)
+                    )
                     if google_lnk.count():
-                        logger.info("Clicking 'Continue with Google' link on AuthKit page")
+                        logger.info(
+                            "Clicking 'Continue with Google' link on AuthKit page"
+                        )
                         google_lnk.first.click()
                         page.wait_for_timeout(5000)
                         continue
                     # Fallback: check for any sign-in/continue button
-                    cont_btn = page.get_by_role("button", name=re.compile(r"continue|authorize|allow|sign in|connect", re.IGNORECASE))
+                    cont_btn = page.get_by_role(
+                        "button",
+                        name=re.compile(
+                            r"continue|authorize|allow|sign in|connect", re.IGNORECASE
+                        ),
+                    )
                     if cont_btn.count():
                         logger.info("Clicking continue/authorize button on Cline page")
                         cont_btn.first.click()
@@ -418,11 +466,20 @@ class ClineNineRouterAutomation(INineRouterClineProtocol):
                 # Landed on myaccount.google.com or other Google page outside OAuth flow
                 # — session is active but OAuth was lost. Re-navigate to auth URL.
                 if "myaccount.google.com" in cur or "google.com/intl" in cur:
-                    logger.info("Redirected to %s — re-navigating to auth URL to resume OAuth", cur[:80])
+                    logger.info(
+                        "Redirected to %s — re-navigating to auth URL to resume OAuth",
+                        cur[:80],
+                    )
                     try:
                         page.goto(auth_url_str, wait_until="commit", timeout=15000)
                         page.wait_for_timeout(4000)
-                    except (OSError, RuntimeError, ValueError, PlaywrightTimeoutError, TargetClosedError):
+                    except (
+                        OSError,
+                        RuntimeError,
+                        ValueError,
+                        PlaywrightTimeoutError,
+                        TargetClosedError,
+                    ):
                         pass
                     continue
 
@@ -431,14 +488,22 @@ class ClineNineRouterAutomation(INineRouterClineProtocol):
                     # 1. Consent / Continue page (Google OAuth consent screen) — check this FIRST!
                     consent = page.get_by_role(
                         "button",
-                        name=re.compile(r"continue|agree|accept|allow|lanjutkan|berikutnya|setuju|izinkan", re.IGNORECASE),
+                        name=re.compile(
+                            r"continue|agree|accept|allow|lanjutkan|berikutnya|setuju|izinkan",
+                            re.IGNORECASE,
+                        ),
                     )
                     if consent.count() and consent.first.is_visible():
-                        logger.info("Clicking Google consent Continue button (%s)", consent.first.inner_text().strip())
+                        logger.info(
+                            "Clicking Google consent Continue button (%s)",
+                            consent.first.inner_text().strip(),
+                        )
                         consent.first.click(force=True)
                         page.wait_for_timeout(5000)
                         continue
-                    consent_link = page.locator('a:has-text("Continue"), a:has-text("Lanjutkan"), [role=button]:has-text("Continue"), [role=button]:has-text("Lanjutkan")')
+                    consent_link = page.locator(
+                        'a:has-text("Continue"), a:has-text("Lanjutkan"), [role=button]:has-text("Continue"), [role=button]:has-text("Lanjutkan")'
+                    )
                     if consent_link.count() and consent_link.first.is_visible():
                         logger.info("Clicking Google consent Continue link/role=button")
                         consent_link.first.click(force=True)
@@ -452,9 +517,17 @@ class ClineNineRouterAutomation(INineRouterClineProtocol):
                         is_signed_out = "signed out" in body_text.lower()
 
                         if is_signed_out and not signed_out_handled:
-                            logger.info("Account chooser shows 'Signed out' — clicking 'Use another account'")
+                            logger.info(
+                                "Account chooser shows 'Signed out' — clicking 'Use another account'"
+                            )
                             signed_out_handled = True
-                            other = page.get_by_role("link", name=re.compile(r"use another account|akun lain|another account", re.IGNORECASE))
+                            other = page.get_by_role(
+                                "link",
+                                name=re.compile(
+                                    r"use another account|akun lain|another account",
+                                    re.IGNORECASE,
+                                ),
+                            )
                             if other.count():
                                 other.first.click()
                                 page.wait_for_timeout(4000)
@@ -474,11 +547,21 @@ class ClineNineRouterAutomation(INineRouterClineProtocol):
                             if clicked_other:
                                 page.wait_for_timeout(4000)
                                 continue
-                            logger.warning("Could not find 'Use another account' — re-starting OAuth flow")
+                            logger.warning(
+                                "Could not find 'Use another account' — re-starting OAuth flow"
+                            )
                             try:
-                                page.goto(auth_url_str, wait_until="commit", timeout=15000)
+                                page.goto(
+                                    auth_url_str, wait_until="commit", timeout=15000
+                                )
                                 page.wait_for_timeout(4000)
-                            except (OSError, RuntimeError, ValueError, PlaywrightTimeoutError, TargetClosedError):
+                            except (
+                                OSError,
+                                RuntimeError,
+                                ValueError,
+                                PlaywrightTimeoutError,
+                                TargetClosedError,
+                            ):
                                 pass
                             continue
 
@@ -489,46 +572,85 @@ class ClineNineRouterAutomation(INineRouterClineProtocol):
                             if acc_by_id.count():
                                 acc_click_count += 1
                                 if acc_click_count <= 2:
-                                    logger.info("Selecting account: %s (attempt %d via data-identifier)", email_str, acc_click_count)
+                                    logger.info(
+                                        "Selecting account: %s (attempt %d via data-identifier)",
+                                        email_str,
+                                        acc_click_count,
+                                    )
                                     acc_by_id.first.click(force=True, timeout=5000)
                                     page.wait_for_timeout(5000)
                                     post_url = page.url or ""
                                     if "myaccount.google.com" in post_url:
-                                        logger.info("Chooser click led to myaccount — re-navigating to auth URL")
+                                        logger.info(
+                                            "Chooser click led to myaccount — re-navigating to auth URL"
+                                        )
                                         try:
-                                            page.goto(auth_url_str, wait_until="commit", timeout=15000)
+                                            page.goto(
+                                                auth_url_str,
+                                                wait_until="commit",
+                                                timeout=15000,
+                                            )
                                             page.wait_for_timeout(4000)
-                                        except (OSError, RuntimeError, ValueError, PlaywrightTimeoutError, TargetClosedError):
+                                        except (
+                                            OSError,
+                                            RuntimeError,
+                                            ValueError,
+                                            PlaywrightTimeoutError,
+                                            TargetClosedError,
+                                        ):
                                             pass
                                         continue
                                     continue
                             # Account not found in chooser by data-identifier — click "Use another account"
-                            logger.warning("Account %s not in chooser — using 'Use another account'", email_str)
+                            logger.warning(
+                                "Account %s not in chooser — using 'Use another account'",
+                                email_str,
+                            )
                             other = page.get_by_role(
-                                "link", name=re.compile(r"use another account|akun lain|another account", re.IGNORECASE)
+                                "link",
+                                name=re.compile(
+                                    r"use another account|akun lain|another account",
+                                    re.IGNORECASE,
+                                ),
                             )
                             if other.count():
                                 other.first.click()
                                 page.wait_for_timeout(4000)
                                 continue
                             other_btn = page.get_by_role(
-                                "button", name=re.compile(r"use another account|akun lain|another account", re.IGNORECASE)
+                                "button",
+                                name=re.compile(
+                                    r"use another account|akun lain|another account",
+                                    re.IGNORECASE,
+                                ),
                             )
                             if other_btn.count():
                                 other_btn.first.click()
                                 page.wait_for_timeout(4000)
                                 continue
-                            logger.warning("No 'use another account' — re-starting OAuth flow")
+                            logger.warning(
+                                "No 'use another account' — re-starting OAuth flow"
+                            )
                             try:
-                                page.goto(auth_url_str, wait_until="commit", timeout=15000)
+                                page.goto(
+                                    auth_url_str, wait_until="commit", timeout=15000
+                                )
                                 page.wait_for_timeout(3000)
-                            except (OSError, RuntimeError, ValueError, PlaywrightTimeoutError, TargetClosedError):
+                            except (
+                                OSError,
+                                RuntimeError,
+                                ValueError,
+                                PlaywrightTimeoutError,
+                                TargetClosedError,
+                            ):
                                 pass
                             continue
                         else:
                             acc_click_count = 0
                     # Email input form (Google uses type=text name=identifier, or type=email)
-                    email_in = page.locator('input[name="identifier"], input[type="email"]')
+                    email_in = page.locator(
+                        'input[name="identifier"], input[type="email"]'
+                    )
                     if email_in.count() and email_in.first.is_visible():
                         logger.info("Filling Google email form: %s", email_str)
                         email_in.first.fill(email_str)
@@ -545,22 +667,46 @@ class ClineNineRouterAutomation(INineRouterClineProtocol):
                             page.wait_for_timeout(4000)
                             continue
                         # No password available — abort instead of looping forever
-                        logger.error("Google password required but no password provided for %s", email_str)
+                        logger.error(
+                            "Google password required but no password provided for %s",
+                            email_str,
+                        )
                         page.close()
-                        return {"ok": False, "email": email_str, "message": "no_password"}
+                        return {
+                            "ok": False,
+                            "email": email_str,
+                            "message": "no_password",
+                        }
                     # Other security challenge (reCAPTCHA, 2FA, etc.)
                     body = page.locator("body").inner_text()
-                    if re.search(r"verifikasi|verify|challenge|reCAPTCHA|recaptcha|confirm you", body, re.IGNORECASE):
-                        logger.warning("Google security challenge (reCAPTCHA/2FA) for %s — cannot auto-solve", email_str)
+                    if re.search(
+                        r"verifikasi|verify|challenge|reCAPTCHA|recaptcha|confirm you",
+                        body,
+                        re.IGNORECASE,
+                    ):
+                        logger.warning(
+                            "Google security challenge (reCAPTCHA/2FA) for %s — cannot auto-solve",
+                            email_str,
+                        )
                         page.close()
-                        return {"ok": False, "email": email_str, "message": "security_challenge"}
+                        return {
+                            "ok": False,
+                            "email": email_str,
+                            "message": "security_challenge",
+                        }
                     # On Google homepage or unknown page — re-navigate to auth URL
                     if "signin" not in cur.lower() and "accounts.google.com/" in cur:
                         logger.debug("On Google homepage, re-navigating to auth URL")
                         try:
                             page.goto(auth_url_str, wait_until="commit", timeout=15000)
                             page.wait_for_timeout(3000)
-                        except (OSError, RuntimeError, ValueError, PlaywrightTimeoutError, TargetClosedError):
+                        except (
+                            OSError,
+                            RuntimeError,
+                            ValueError,
+                            PlaywrightTimeoutError,
+                            TargetClosedError,
+                        ):
                             pass
                         continue
                     logger.debug("Google page state unclear, waiting...")
@@ -572,11 +718,21 @@ class ClineNineRouterAutomation(INineRouterClineProtocol):
                     logger.info("On Cline API callback page: %s", cur[:100])
                     page.wait_for_timeout(2000)
                     cur2 = page.url or ""
-                    if "localhost:7777/callback" in cur2 or ("code=" in cur2 and "localhost" in cur2):
+                    if "localhost:7777/callback" in cur2 or (
+                        "code=" in cur2 and "localhost" in cur2
+                    ):
                         callback_url = cur2
-                        logger.info("Captured Cline callback URL after API redirect: %s", callback_url[:120])
+                        logger.info(
+                            "Captured Cline callback URL after API redirect: %s",
+                            callback_url[:120],
+                        )
                         page.close()
-                        return {"ok": True, "email": email_str, "message": "callback_captured", "callback_url": callback_url}
+                        return {
+                            "ok": True,
+                            "email": email_str,
+                            "message": "callback_captured",
+                            "callback_url": callback_url,
+                        }
                     continue
 
                 # Unknown page - wait
@@ -584,7 +740,11 @@ class ClineNineRouterAutomation(INineRouterClineProtocol):
                 page.wait_for_timeout(1000)
 
             page.close()
-            logger.warning("Cline auth timed out for %s after %d seconds.", email_str, challenge_wait_seconds)
+            logger.warning(
+                "Cline auth timed out for %s after %d seconds.",
+                email_str,
+                challenge_wait_seconds,
+            )
             return {"ok": False, "email": email_str, "message": "timeout"}
 
         if shared_pw is not None:
@@ -592,7 +752,9 @@ class ClineNineRouterAutomation(INineRouterClineProtocol):
         with sync_playwright() as pw:
             return _drive(pw)
 
-    def existing_cline_emails(self, storage_db: StorageDbPath | None = None) -> set[str]:
+    def existing_cline_emails(
+        self, storage_db: StorageDbPath | None = None
+    ) -> set[str]:
         """Return set of emails already connected to cline in the local 9router DB."""
         return existing_provider_emails(NINE_ROUTER_CLINE_PROVIDER, storage_db)
 
@@ -603,7 +765,9 @@ class ClineNineRouterAutomation(INineRouterClineProtocol):
         ok_count = sum(1 for r in results if r.get("ok"))
         return ok_count, len(results)
 
-    def wait_for_cline_connection(self, email: EmailAddress, timeout: TimeoutSeconds = _DEFAULT_TIMEOUT_SECONDS) -> bool:
+    def wait_for_cline_connection(
+        self, email: EmailAddress, timeout: TimeoutSeconds = _DEFAULT_TIMEOUT_SECONDS
+    ) -> bool:
         """Poll the 9router DB until ``email`` appears as a cline connection."""
         email_str = str(email)
         start = time.time()
@@ -615,15 +779,9 @@ class ClineNineRouterAutomation(INineRouterClineProtocol):
         logger.warning("Timed out waiting for cline connection of %s", email_str)
         return False
 
-    def load_connect_targets(
-        self, csv_path: str | None = None
-    ) -> dict[str, Any]:
+    def load_connect_targets(self, csv_path: CsvPath | None = None) -> dict[str, Any]:
         """Load profile credentials for the connect batch from ``csv_path``."""
-        from modules.shared.src.common.utility_profile_credential import (
-            load_profile_credentials_from_csv,
-        )
-
-        path = csv_path or "profile.csv"
+        path = str(csv_path.value) if csv_path is not None else "profile.csv"
         records = load_profile_credentials_from_csv(path)
         out: dict[str, Any] = {}
         for name, record in records.items():
@@ -639,3 +797,30 @@ class ClineNineRouterAutomation(INineRouterClineProtocol):
             logger.debug("could not read cookies from context: %s", exc)
             return []
         return list(cookies)
+
+
+def _find_cline_add_button(page: Any) -> Any:
+    """Return the standalone "add Add" connection button on the cline page.
+
+    Mirrors the kilocode helper: the dashboard lists per-row Edit/Delete/Add-Model
+    buttons, so broad regexes miss the target. Locate the button whose visible
+    label is exactly "add Add".
+    """
+    for i in range(page.get_by_role("button").count()):
+        btn = page.get_by_role("button").nth(i)
+        try:
+            if not btn.is_visible() or btn.is_disabled():
+                continue
+            label = btn.inner_text().strip().replace("\n", " ")
+        except (
+            OSError,
+            RuntimeError,
+            ValueError,
+            TimeoutError,
+            PlaywrightTimeoutError,
+            TargetClosedError,
+        ):
+            continue
+        if label.lower() == "add add":
+            return btn
+    return None

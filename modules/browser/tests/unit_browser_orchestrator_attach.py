@@ -6,15 +6,15 @@ import asyncio
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+
 from modules.browser.src.agent_browser_orchestrator import BrowserOrchestrator
-from modules.shared.src.common.utility_profile_port_registry import (
+from modules.browser.src.utility_profile_port_registry import (
     clear_port_entry,
     read_port_entry,
     write_port_entry,
 )
-
-from modules.shared.src.common.taxonomy_common_error import BraveBrowserError
-from modules.shared.src.common.taxonomy_common_vo import PortNumber
+from modules.shared.src.taxonomy_common_error import BraveBrowserError
+from modules.shared.src.taxonomy_common_vo import PortNumber
 
 _PROFILE = "attach-only-profile"
 _CDP_PORT = PortNumber(9222)

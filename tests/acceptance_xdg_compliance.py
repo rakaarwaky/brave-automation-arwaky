@@ -1,6 +1,7 @@
 """
 Unit tests for XDG compliance, fsutil permissions, and WorkspaceProvisioner.
 """
+
 from __future__ import annotations
 
 import os
@@ -36,10 +37,14 @@ class TestXDGConstants:
 
     def test_resolve_base_dir_absolute(self) -> None:
         custom_dir = "/tmp/my_custom_xdg"
-        res = resolve_base_dir("XDG_DATA_HOME", {"XDG_DATA_HOME": custom_dir}, vendor=True)
+        res = resolve_base_dir(
+            "XDG_DATA_HOME", {"XDG_DATA_HOME": custom_dir}, vendor=True
+        )
         assert res == Path(custom_dir) / APP_NAME
 
-        res_no_vendor = resolve_base_dir("XDG_DATA_HOME", {"XDG_DATA_HOME": custom_dir}, vendor=False)
+        res_no_vendor = resolve_base_dir(
+            "XDG_DATA_HOME", {"XDG_DATA_HOME": custom_dir}, vendor=False
+        )
         assert res_no_vendor == Path(custom_dir)
 
     def test_resolve_base_dir_empty_uses_default(self) -> None:
@@ -48,7 +53,9 @@ class TestXDGConstants:
 
     def test_resolve_base_dir_relative_warns_and_falls_back(self) -> None:
         with pytest.warns(RuntimeWarning, match="is not an absolute path"):
-            res = resolve_base_dir("XDG_DATA_HOME", {"XDG_DATA_HOME": "relative/path"}, vendor=True)
+            res = resolve_base_dir(
+                "XDG_DATA_HOME", {"XDG_DATA_HOME": "relative/path"}, vendor=True
+            )
         assert res.name == APP_NAME
 
 
@@ -91,12 +98,14 @@ class TestFSUtilPermissions:
         assert mode == 0o600
 
 
-
 class TestWorkspaceProvisioner:
     """Test WorkspaceProvisioner behavior."""
 
-    def test_init_workspace_creates_symlinks_and_gitignore(self, tmp_path: Path) -> None:
+    def test_init_workspace_creates_symlinks_and_gitignore(
+        self, tmp_path: Path
+    ) -> None:
         from modules.workspace.src.root_workspace_container import WorkspaceContainer
+
         provisioner = WorkspaceContainer().provisioner
         provisioner.init_workspace(tmp_path)
 
@@ -138,6 +147,7 @@ class TestWorkspaceProvisioner:
 
     def test_init_workspace_is_idempotent(self, tmp_path: Path) -> None:
         from modules.workspace.src.root_workspace_container import WorkspaceContainer
+
         provisioner = WorkspaceContainer().provisioner
         res1 = provisioner.init_workspace(tmp_path)
         res2 = provisioner.init_workspace(tmp_path)
@@ -154,6 +164,7 @@ class TestWorkspaceProvisioner:
         (stale_log / "dummy.txt").write_text("dummy", encoding="utf-8")
 
         from modules.workspace.src.root_workspace_container import WorkspaceContainer
+
         provisioner = WorkspaceContainer().provisioner
         provisioner.init_workspace(tmp_path)
 
@@ -167,6 +178,7 @@ class TestWorkspaceProvisioner:
         (stale_venv / "dummy.txt").write_text("dummy", encoding="utf-8")
 
         from modules.workspace.src.root_workspace_container import WorkspaceContainer
+
         provisioner = WorkspaceContainer().provisioner
         provisioner.init_workspace(tmp_path)
 
@@ -185,6 +197,7 @@ class TestWorkspaceProvisioner:
         (real_venv / "pyvenv.cfg").write_text("home = /usr/bin\n", encoding="utf-8")
 
         from modules.workspace.src.root_workspace_container import WorkspaceContainer
+
         provisioner = WorkspaceContainer().provisioner
         provisioner.init_workspace(tmp_path)
 
@@ -199,6 +212,7 @@ class TestWorkspaceProvisioner:
         (tmp_path / ".venv").mkdir(parents=True)
 
         from modules.workspace.src.root_workspace_container import WorkspaceContainer
+
         provisioner = WorkspaceContainer().provisioner
         provisioner.init_workspace(tmp_path)
 
@@ -215,6 +229,7 @@ class TestWorkspaceProvisioner:
         (real_venv / "pyvenv.cfg").write_text("home = /usr/bin\n", encoding="utf-8")
 
         from modules.workspace.src.root_workspace_container import WorkspaceContainer
+
         provisioner = WorkspaceContainer().provisioner
         provisioner.init_workspace(tmp_path)
         provisioner.init_workspace(tmp_path)

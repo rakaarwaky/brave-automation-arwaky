@@ -13,15 +13,14 @@ from modules.browser.src.capabilities_browser_connector import BrowserCdpConnect
 from modules.browser.src.capabilities_browser_lifecycle import BrowserProcessExecutor
 from modules.browser.src.capabilities_browser_resolver import BrowserBinaryResolver
 from modules.browser.src.capabilities_browser_selector import BrowserPortSelector
-from modules.shared.src.browser.contract_browser_aggregate import IBrowserAggregate
-from modules.shared.src.browser.contract_browser_protocol import (
+from modules.browser.src.contract_browser_aggregate import IBrowserAggregate
+from modules.browser.src.contract_browser_protocol import (
     IBrowserConnectorProtocol,
     IBrowserLifecycleProtocol,
     IBrowserResolverProtocol,
     IBrowserSelectorProtocol,
 )
-
-from modules.shared.src.common.taxonomy_common_vo import PortNumber
+from modules.shared.src.taxonomy_common_vo import PortNumber
 
 
 class TestBrowserContract:

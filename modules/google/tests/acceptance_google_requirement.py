@@ -7,9 +7,9 @@ Proves the CSV column-validation business rule stated in the FRD.
 from __future__ import annotations
 
 import pytest
-from modules.google.src.capabilities_google_login import GoogleLoginAutomation
 
-from modules.shared.src.common.taxonomy_common_error import ConfigurationError
+from modules.google.src.capabilities_google_login import GoogleLoginAutomation
+from modules.shared.src.taxonomy_common_error import ConfigurationError
 
 
 class TestGoogleCSVAcceptance:
@@ -31,8 +31,7 @@ class TestGoogleCSVAcceptance:
         login = GoogleLoginAutomation()
         csv_path = tmp_path / "profile.csv"
         csv_path.write_text(
-            "profile,username,password\n"
-            "Default,alice@example.com,secret\n",
+            "profile,username,password\nDefault,alice@example.com,secret\n",
             encoding="utf-8",
         )
         rows = login.load_profiles_from_csv(csv_path)

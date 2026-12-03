@@ -3,6 +3,7 @@ Contract tests for Password feature.
 Verifies that concrete capabilities implement protocol ABCs (AES403)
 and orchestrator implements aggregate ABCs (AES405).
 """
+
 from __future__ import annotations
 
 import inspect
@@ -14,15 +15,14 @@ from modules.password.src.capabilities_password_exporter import PasswordExporter
 from modules.password.src.capabilities_password_importer import PasswordImporter
 from modules.password.src.capabilities_password_lister import PasswordLister
 from modules.password.src.capabilities_password_reset import PasswordResetter
-from modules.shared.src.password.contract_password_aggregate import IPasswordAggregate
-from modules.shared.src.password.contract_password_protocol import (
+from modules.password.src.contract_password_aggregate import IPasswordAggregate
+from modules.password.src.contract_password_protocol import (
     IPasswordExporterProtocol,
     IPasswordImporterProtocol,
     IPasswordListerProtocol,
     IPasswordResetterProtocol,
 )
-
-from modules.shared.src.common.taxonomy_common_vo import PasswordRequest
+from modules.shared.src.taxonomy_common_vo import PasswordRequest
 
 
 class TestPasswordContract:
@@ -52,8 +52,7 @@ class TestPasswordContract:
     def test_password_lister_reads_explicit_csv(self, tmp_path: Path) -> None:
         csv_file = tmp_path / "passwords.csv"
         csv_file.write_text(
-            "username,password,sites\n"
-            "user@example.com,secret,https://example.com\n",
+            "username,password,sites\nuser@example.com,secret,https://example.com\n",
             encoding="utf-8",
         )
 
@@ -75,8 +74,7 @@ class TestPasswordContract:
         monkeypatch.chdir(tmp_path)
         profile_file = tmp_path / "profile.csv"
         profile_file.write_text(
-            "profile,username,password\n"
-            "work,user@example.com,secret\n",
+            "profile,username,password\nwork,user@example.com,secret\n",
             encoding="utf-8",
         )
 
@@ -107,11 +105,13 @@ class TestPasswordContract:
             resetter=MagicMock(spec=IPasswordResetterProtocol),
         )
 
-        response = orchestrator.execute(PasswordRequest(
-            op="list_credentials",
-            csv_path="profile.csv",
-            environ={"BAA_PROFILE_TEST": "user|secret|https://example.com"},
-        ))
+        response = orchestrator.execute(
+            PasswordRequest(
+                op="list_credentials",
+                csv_path="profile.csv",
+                environ={"BAA_PROFILE_TEST": "user|secret|https://example.com"},
+            )
+        )
 
         assert response.ok is True
         assert response.payload is expected

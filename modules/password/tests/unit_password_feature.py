@@ -1,4 +1,5 @@
 """Unit: password lister's group path returns a dict or empty mapping."""
+
 from __future__ import annotations
 
 from modules.password.src.capabilities_password_lister import PasswordLister

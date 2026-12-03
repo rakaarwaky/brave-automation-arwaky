@@ -12,13 +12,13 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
-from modules.shared.src.common.taxonomy_common_constant import SUPPORTED_BROWSERS
-from modules.shared.src.common.taxonomy_common_error import (
+from modules.shared.src.taxonomy_common_constant import SUPPORTED_BROWSERS
+from modules.shared.src.taxonomy_common_error import (
     BraveAutomationError,
     ConfigurationError,
 )
-from modules.shared.src.common.taxonomy_common_vo import OmniRouteRequest
-from modules.shared.src.common.utility_common_logger import logger
+from modules.shared.src.taxonomy_common_vo import OmniRouteRequest
+from modules.shared.src.utility_common_logger import logger
 
 
 class _MenuExit(Exception):
@@ -321,18 +321,30 @@ class CliInteractiveWizard:
             if choice == "0":
                 break
             if choice in ("1", "2", "3"):
-                op_map = {"1": "agy_connect", "2": "kilocode_connect", "3": "cline_connect"}
+                op_map = {
+                    "1": "agy_connect",
+                    "2": "kilocode_connect",
+                    "3": "cline_connect",
+                }
                 op = op_map[choice]
-                provider_name = {"1": "antigravity", "2": "kilocode", "3": "cline"}[choice]
+                provider_name = {"1": "antigravity", "2": "kilocode", "3": "cline"}[
+                    choice
+                ]
                 print(f"\n--- {provider_name.title()} Provider Connection ---")
                 csv_path = self._prompt(
                     "Path to profile.csv",
                     os.environ.get("BAA_CSV_PATH") or "profile.csv",
                 )
-                base_url = self._prompt("9router dashboard URL", "http://localhost:20128")
+                base_url = self._prompt(
+                    "9router dashboard URL", "http://localhost:20128"
+                )
                 dash_password = self._prompt("Dashboard password", "CHANGEME")
-                headless = self._prompt_bool("Headless mode (without browser GUI)?", False)
-                skip_existing = self._prompt_bool("Skip already-connected profiles?", True)
+                headless = self._prompt_bool(
+                    "Headless mode (without browser GUI)?", False
+                )
+                skip_existing = self._prompt_bool(
+                    "Skip already-connected profiles?", True
+                )
                 delay = self._prompt_float("Delay between profiles in seconds", 2.0)
                 challenge_wait = self._prompt_float(
                     "Max seconds to wait for CAPTCHA/2FA per profile", 900.0
@@ -371,7 +383,9 @@ class CliInteractiveWizard:
         )
         response = self._surface._ninerouter.execute(request)
         if not response.ok:
-            raise ConfigurationError(response.error or f"9router {op} connection failed.")
+            raise ConfigurationError(
+                response.error or f"9router {op} connection failed."
+            )
         payload = response.payload
         if isinstance(payload, list):
             ok_count = sum(1 for r in payload if r.get("ok"))

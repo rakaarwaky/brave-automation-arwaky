@@ -5,12 +5,12 @@ from __future__ import annotations
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+
 from modules.browser.src.agent_browser_orchestrator import (
     BrowserOrchestrator,
 )
 from modules.browser.src.capabilities_browser_executor import BrowserExecCapability
-
-from modules.shared.src.common.taxonomy_common_error import BraveBrowserError
+from modules.shared.src.taxonomy_common_error import BraveBrowserError
 
 _PROFILE = "profile-1"
 

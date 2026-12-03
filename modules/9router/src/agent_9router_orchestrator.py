@@ -17,27 +17,27 @@ import logging
 from collections.abc import Coroutine
 from typing import TYPE_CHECKING, Any
 
-from modules.shared.src.browser.contract_browser_aggregate import IBrowserAggregate
-from modules.shared.src.common.taxonomy_common_vo import (
+from modules.browser.src.contract_browser_aggregate import IBrowserAggregate
+from modules.shared.src.taxonomy_common_vo import (
     AuthUrl,
     BaseUrl,
     CallbackUrl,
+    CsvPath,
     EmailAddress,
     OmniRouteRequest,
     OmniRouteResponse,
     ProfileName,
     TimeoutSeconds,
 )
-from modules.shared.src.ninerouter.contract_9router_aggregate import (
-    INineRouterAggregate,
-)
-from modules.shared.src.ninerouter.contract_9router_protocol import (
+
+from .contract_9router_aggregate import INineRouterAggregate
+from .contract_9router_protocol import (
     BraveProcess,
     INineRouterAgyProtocol,
     INineRouterClineProtocol,
     INineRouterKilocodeProtocol,
 )
-from modules.shared.src.ninerouter.taxonomy_9router_constant import (
+from .taxonomy_9router_constant import (
     NINE_ROUTER_DEFAULT_BASE_URL,
 )
 
@@ -112,7 +112,8 @@ class NineRouterOrchestrator(INineRouterAggregate):
 
     def _run_agy_single(self, request: OmniRouteRequest) -> OmniRouteResponse:
         try:
-            creds = self.capability.load_connect_targets(request.csv_path)
+            _csv = CsvPath(request.csv_path) if request.csv_path else None
+            creds = self.capability.load_connect_targets(_csv)
             if request.profile_name not in creds:
                 return OmniRouteResponse(
                     op="agy_connect",
@@ -158,7 +159,10 @@ class NineRouterOrchestrator(INineRouterAggregate):
                         "message": outcome.get("message", "no_callback_url"),
                     }
                     return OmniRouteResponse(
-                        op="agy_connect", ok=False, payload=summary, error=summary["message"]
+                        op="agy_connect",
+                        ok=False,
+                        payload=summary,
+                        error=summary["message"],
                     )
                 final_result = self.capability.dashboard_submit_callback(
                     session, CallbackUrl(callback_url)
@@ -176,7 +180,10 @@ class NineRouterOrchestrator(INineRouterAggregate):
                     "submit": final_result,
                 }
                 return OmniRouteResponse(
-                    op="agy_connect", ok=ok, payload=summary, error=None if ok else summary["message"]
+                    op="agy_connect",
+                    ok=ok,
+                    payload=summary,
+                    error=None if ok else summary["message"],
                 )
             finally:
                 self.capability.close_brave(brave_proc)
@@ -208,7 +215,8 @@ class NineRouterOrchestrator(INineRouterAggregate):
                     len(existing),
                     sorted(existing)[:5],
                 )
-            creds = self.capability.load_connect_targets(request.csv_path)
+            _csv = CsvPath(request.csv_path) if request.csv_path else None
+            creds = self.capability.load_connect_targets(_csv)
             total = len(creds)
             for idx, (profile_name, account) in enumerate(creds.items(), start=1):
                 acct_email = str(self.capability.normalize_email(account))
@@ -316,7 +324,7 @@ class NineRouterOrchestrator(INineRouterAggregate):
 
     @staticmethod
     def _extract_callback_url(redirect_url: str, auth_url: AuthUrl) -> str:
-        from modules.shared.src.ninerouter.taxonomy_9router_constant import (
+        from .taxonomy_9router_constant import (
             NINE_ROUTER_CALLBACK_HOSTS,
         )
 
@@ -338,7 +346,8 @@ class NineRouterOrchestrator(INineRouterAggregate):
 
         import time as _time
 
-        targets = self.kilocode.load_connect_targets(request.csv_path)
+        _csv = CsvPath(request.csv_path) if request.csv_path else None
+        targets = self.kilocode.load_connect_targets(_csv)
         if request.profile_name:
             if request.profile_name not in targets:
                 return OmniRouteResponse(
@@ -420,9 +429,7 @@ class NineRouterOrchestrator(INineRouterAggregate):
                     results.append(summary)
                     ok_count, _ = self.kilocode.summarize_connect_results(results)
                     status = "OK" if ok else f"FAIL ({summary['message']})"
-                    msg2 = (
-                        f"[{idx}/{total}] {profile_name} -> {status}  {ok_count} connected"
-                    )
+                    msg2 = f"[{idx}/{total}] {profile_name} -> {status}  {ok_count} connected"
                     logger.info(msg2)
                 except (
                     OSError,
@@ -436,7 +443,10 @@ class NineRouterOrchestrator(INineRouterAggregate):
                     # browser is still owned by this iteration; close it before continuing.
                     logger.warning(
                         "[%d/%d] %s -> error: %s",
-                        idx, total, profile_name, profile_exc,
+                        idx,
+                        total,
+                        profile_name,
+                        profile_exc,
                     )
                     try:
                         if dash_browser is not None:
@@ -489,7 +499,8 @@ class NineRouterOrchestrator(INineRouterAggregate):
 
         import time as _time
 
-        targets = self.cline.load_connect_targets(request.csv_path)
+        _csv = CsvPath(request.csv_path) if request.csv_path else None
+        targets = self.cline.load_connect_targets(_csv)
         if request.profile_name:
             if request.profile_name not in targets:
                 return OmniRouteResponse(
@@ -546,7 +557,9 @@ class NineRouterOrchestrator(INineRouterAggregate):
                         )
                     )
                     self.cline.close_brave(brave_proc)
-                    brave_proc = self.cline.launch_brave_profile(ProfileName(profile_name))
+                    brave_proc = self.cline.launch_brave_profile(
+                        ProfileName(profile_name)
+                    )
                     outcome = self.cline.drive_cline_auth(
                         auth_url,
                         EmailAddress(email),
@@ -597,13 +610,21 @@ class NineRouterOrchestrator(INineRouterAggregate):
                     msg2 = f"[{idx}/{total}] {profile_name} -> {status}"
                     logger.info(msg2)
                 except Exception as exc:
-                    logger.warning("[%d/%d] %s failed with exception", idx, total, profile_name, exc_info=True)
-                    results.append({
-                        "profile": profile_name,
-                        "ok": False,
-                        "email": email,
-                        "message": f"exception: {exc}",
-                    })
+                    logger.warning(
+                        "[%d/%d] %s failed with exception",
+                        idx,
+                        total,
+                        profile_name,
+                        exc_info=True,
+                    )
+                    results.append(
+                        {
+                            "profile": profile_name,
+                            "ok": False,
+                            "email": email,
+                            "message": f"exception: {exc}",
+                        }
+                    )
                     # Clean up dashboard session on failure
                     try:
                         if dash_browser is not None:

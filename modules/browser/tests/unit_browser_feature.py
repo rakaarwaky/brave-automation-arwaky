@@ -1,4 +1,5 @@
 """Unit: browser binary resolver returns a concrete path for a known browser."""
+
 from __future__ import annotations
 
 from modules.browser.src.capabilities_browser_resolver import BrowserBinaryResolver

@@ -17,17 +17,23 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any, cast
 
+from modules.browser.src.contract_browser_exec_aggregate import (
+    IBrowserExecOrchestrator,
+)
 from modules.cli.src.surface_cli_controller import run_interactive_wizard
 from modules.cli.src.surface_cli_router import build_cli_parser
 from modules.cli.src.surface_profile_command import cmd_profile_ensure
-from modules.shared.src.browser.contract_browser_exec_aggregate import (
-    IBrowserExecOrchestrator,
+from modules.feature_9router.src.contract_9router_aggregate import (
+    INineRouterAggregate,
 )
-from modules.shared.src.common.taxonomy_common_error import (
+from modules.feature_9router.src.utility_profile_credential import (
+    load_profile_credentials_from_csv,
+)
+from modules.shared.src.taxonomy_common_error import (
     BraveAutomationError,
     ConfigurationError,
 )
-from modules.shared.src.common.taxonomy_common_vo import (
+from modules.shared.src.taxonomy_common_vo import (
     BrowserExecOp,
     BrowserExecRequest,
     GoogleRequest,
@@ -36,24 +42,19 @@ from modules.shared.src.common.taxonomy_common_vo import (
     ProfileName,
     ProfileRequest,
 )
-from modules.shared.src.common.utility_common_logger import logger
-from modules.shared.src.common.utility_profile_credential import (
-    load_profile_credentials_from_csv,
-)
-from modules.shared.src.common.utility_profile_discovery import (
+from modules.shared.src.utility_common_logger import logger
+from modules.shared.src.utility_profile_discovery import (
     browser_user_data_dir,
     discover_profiles,
     get_existing_brave_profiles,
 )
 
 _active_surface: CliCommandSurface | None = None
-from modules.shared.src.google.contract_google_aggregate import IGoogleAggregate
-from modules.shared.src.ninerouter.contract_9router_aggregate import (
-    INineRouterAggregate,
-)
-from modules.shared.src.password.contract_password_aggregate import IPasswordAggregate
-from modules.shared.src.profile.contract_profile_aggregate import IProfileAggregate
-from modules.shared.src.workspace.contract_workspace_aggregate import (
+
+from modules.google.src.contract_google_aggregate import IGoogleAggregate
+from modules.password.src.contract_password_aggregate import IPasswordAggregate
+from modules.profile.src.contract_profile_aggregate import IProfileAggregate
+from modules.workspace.src.contract_workspace_aggregate import (
     IWorkspaceAggregate,
 )
 
@@ -723,7 +724,9 @@ class CliCommandSurface:
         )
         response = self._ninerouter.execute(request)
         if not response.ok:
-            raise ConfigurationError(response.error or "9router kilocode connection failed.")
+            raise ConfigurationError(
+                response.error or "9router kilocode connection failed."
+            )
         payload = response.payload
         if isinstance(payload, list):
             ok_count = sum(1 for r in payload if r.get("ok"))
@@ -762,7 +765,9 @@ class CliCommandSurface:
         )
         response = self._ninerouter.execute(request)
         if not response.ok:
-            raise ConfigurationError(response.error or "9router cline connection failed.")
+            raise ConfigurationError(
+                response.error or "9router cline connection failed."
+            )
         payload = response.payload
         if isinstance(payload, list):
             ok_count = sum(1 for r in payload if r.get("ok"))

@@ -1,4 +1,5 @@
 """Smoke: the browser feature module imports and exposes its public capability classes."""
+
 from __future__ import annotations
 
 from modules.browser.src import capabilities_browser_connector

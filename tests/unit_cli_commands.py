@@ -1,6 +1,7 @@
 """
 Unit tests for CLI commands router and execution.
 """
+
 from __future__ import annotations
 
 import os
@@ -53,22 +54,34 @@ class TestCLICommands:
         user_data = tmp_path / "user_data"
         user_data.mkdir()
         csv_file = tmp_path / "profile.csv"
-        csv_file.write_text("no,profile,username,password\n1,testuser,user@gmail.com,pass123\n")
-        with patch.dict(
-            os.environ,
-            {"BAA_BRAVE_USER_DATA_DIR": str(user_data)},
-        ), patch("sys.argv", ["baa", "profile", "ensure", "--csv", str(csv_file), "--dry-run"]):
+        csv_file.write_text(
+            "no,profile,username,password\n1,testuser,user@gmail.com,pass123\n"
+        )
+        with (
+            patch.dict(
+                os.environ,
+                {"BAA_BRAVE_USER_DATA_DIR": str(user_data)},
+            ),
+            patch(
+                "sys.argv",
+                ["baa", "profile", "ensure", "--csv", str(csv_file), "--dry-run"],
+            ),
+        ):
             main()
 
     def test_cli_password_list(self, tmp_path: Path) -> None:
         csv_file = tmp_path / "profile.csv"
-        csv_file.write_text("no,profile,username,password\n1,alice,alice@gmail.com,secretpass\n")
+        csv_file.write_text(
+            "no,profile,username,password\n1,alice,alice@gmail.com,secretpass\n"
+        )
         with patch("sys.argv", ["baa", "password", "list", "--csv", str(csv_file)]):
             main()
 
     def test_cli_password_generate(self, tmp_path: Path) -> None:
         csv_file = tmp_path / "profile.csv"
-        csv_file.write_text("no,profile,username,password\n1,bob,bob@gmail.com,bobpass\n")
+        csv_file.write_text(
+            "no,profile,username,password\n1,bob,bob@gmail.com,bobpass\n"
+        )
         all_dir = tmp_path / "all_csv"
         with patch(
             "sys.argv",
@@ -99,8 +112,7 @@ class TestCLICommands:
         csv_file = tmp_path / "profile.csv"
         csv_file.write_text("no,profile,username,password\n1,prof1,u1@gmail.com,p1\n")
         from modules.google.src.agent_google_orchestrator import GoogleOrchestrator
-
-        from modules.shared.src.common.taxonomy_common_vo import GoogleResponse
+        from modules.shared.src.taxonomy_common_vo import GoogleResponse
 
         canned = GoogleResponse(
             op="login",
@@ -109,13 +121,27 @@ class TestCLICommands:
         )
         with (
             patch.object(GoogleOrchestrator, "execute", return_value=canned),
-            patch("sys.argv", ["baa", "google", "login", "--csv", str(csv_file), "--profile", "prof1"]),
+            patch(
+                "sys.argv",
+                [
+                    "baa",
+                    "google",
+                    "login",
+                    "--csv",
+                    str(csv_file),
+                    "--profile",
+                    "prof1",
+                ],
+            ),
         ):
             main()
 
     def test_cli_google_logout(self) -> None:
         with (
-            patch("modules.google.logout_profile", return_value={"profile": "prof1", "status": "success", "message": "OK"}),
+            patch(
+                "modules.google.logout_profile",
+                return_value={"profile": "prof1", "status": "success", "message": "OK"},
+            ),
             patch("sys.argv", ["baa", "google", "logout", "--profile", "prof1"]),
         ):
             main()
@@ -135,8 +161,7 @@ class TestCLICommands:
         from modules.profile.src.agent_profile_orchestrator import (
             ProfileOrchestrator,
         )
-
-        from modules.shared.src.common.taxonomy_common_vo import ProfileResponse
+        from modules.shared.src.taxonomy_common_vo import ProfileResponse
 
         secret_code = (
             "logic loyal you monitor govern industry join switch dignity "
@@ -178,9 +203,9 @@ class TestCLICommands:
                 break
         assert not leaked, "Full Sync Chain code leaked into logs"
         # The redacted prefix form should be present instead.
-        assert any(
-            "sync_code_words" in (c.kwargs) for c in all_calls
-        ), "Expected redacted sync_code_words field in log"
+        assert any("sync_code_words" in (c.kwargs) for c in all_calls), (
+            "Expected redacted sync_code_words field in log"
+        )
 
     def test_cli_google_session_clear(self) -> None:
         with (
@@ -200,7 +225,9 @@ class TestCLICommands:
 
     def test_cli_password_import(self, tmp_path: Path) -> None:
         csv_file = tmp_path / "passwords.csv"
-        csv_file.write_text("username,password,sites,note\nu@gmail.com,p,https://accounts.google.com,\n")
+        csv_file.write_text(
+            "username,password,sites,note\nu@gmail.com,p,https://accounts.google.com,\n"
+        )
         with patch("sys.argv", ["baa", "password", "import", "--csv", str(csv_file)]):
             main()
 
@@ -222,7 +249,10 @@ class TestCLICommands:
         csv_file.write_text("no,profile,username,password\n1,p1,u1@gmail.com,secret1\n")
         with (
             patch.dict(os.environ, {"BAA_BRAVE_USER_DATA_DIR": str(user_data)}),
-            patch("sys.argv", ["baa", "profile", "ensure", "--csv", str(csv_file), "--dry-run"]),
+            patch(
+                "sys.argv",
+                ["baa", "profile", "ensure", "--csv", str(csv_file), "--dry-run"],
+            ),
         ):
             main()
 
@@ -247,27 +277,46 @@ class TestCLICommands:
         assert (all_dir / "passwords.csv").is_file()
 
     def test_cli_interactive_exit(self) -> None:
-        with patch("sys.argv", ["baa", "interactive"]), patch("builtins.input", side_effect=["0"]):
+        with (
+            patch("sys.argv", ["baa", "interactive"]),
+            patch("builtins.input", side_effect=["0"]),
+        ):
             main()
 
     def test_cli_interactive_flag(self) -> None:
-        with patch("sys.argv", ["baa", "-i"]), patch("builtins.input", side_effect=["q"]):
+        with (
+            patch("sys.argv", ["baa", "-i"]),
+            patch("builtins.input", side_effect=["q"]),
+        ):
             main()
 
     def test_cli_interactive_help_and_exit(self) -> None:
-        with patch("sys.argv", ["baa", "interactive"]), patch("builtins.input", side_effect=["6", "", "0"]):
+        with (
+            patch("sys.argv", ["baa", "interactive"]),
+            patch("builtins.input", side_effect=["6", "", "0"]),
+        ):
             main()
 
     def test_cli_interactive_quick_list(self) -> None:
-        with patch("sys.argv", ["baa", "interactive"]), patch("builtins.input", side_effect=["5", "", "0"]):
+        with (
+            patch("sys.argv", ["baa", "interactive"]),
+            patch("builtins.input", side_effect=["5", "", "0"]),
+        ):
             main()
 
     def test_cli_interactive_eof_handling(self) -> None:
-        with patch("sys.argv", ["baa", "interactive"]), patch("builtins.input", side_effect=EOFError):
+        with (
+            patch("sys.argv", ["baa", "interactive"]),
+            patch("builtins.input", side_effect=EOFError),
+        ):
             main()
 
     def test_cli_no_args_isatty(self) -> None:
-        with patch("sys.argv", ["baa"]), patch("sys.stdin.isatty", return_value=True), patch("builtins.input", side_effect=["0"]):
+        with (
+            patch("sys.argv", ["baa"]),
+            patch("sys.stdin.isatty", return_value=True),
+            patch("builtins.input", side_effect=["0"]),
+        ):
             main()
 
     def test_cli_interactive_profile_menu(self, tmp_path: Path) -> None:
@@ -289,7 +338,3 @@ class TestCLICommands:
         assert args.list is True
         args_init = parser.parse_args(["init", "--dir", "/tmp"])
         assert args_init.target_dir == "/tmp"
-
-
-
-

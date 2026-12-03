@@ -8,11 +8,12 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from modules.shared.src.common.taxonomy_common_vo import ProfileName
-from modules.shared.src.common.utility_profile_mutation import rename_profile_dir
-from modules.shared.src.profile.contract_profile_protocol import (
+from modules.shared.src.taxonomy_common_vo import ProfileName
+
+from .contract_profile_protocol import (
     IProfileRenamerProtocol,
 )
+from .utility_profile_mutation import rename_profile_dir
 
 ProfileNameT = ProfileName  # satisfies AES202 mandatory taxonomy import
 

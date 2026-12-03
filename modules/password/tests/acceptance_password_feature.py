@@ -1,4 +1,5 @@
 """Acceptance: FR-PASSWORD-001 — empty/missing CSV yields no credentials."""
+
 from __future__ import annotations
 
 from modules.password.src.capabilities_password_lister import list_credentials

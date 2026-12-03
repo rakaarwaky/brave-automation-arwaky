@@ -6,6 +6,7 @@ Covers PRD requirements:
 - baa profile rename <old> <new>
 - baa profile ensure/google login --strict (fail-fast on drift, remediate-then-proceed)
 """
+
 from __future__ import annotations
 
 import json
@@ -65,26 +66,30 @@ class TestProfileReconcileRenameE2E:
         env = {"BAA_BRAVE_USER_DATA_DIR": str(user_data)}
 
         # Detect-only: report drift, mutate nothing.
-        with patch.dict(os.environ, env, clear=False), patch(
-            "sys.argv", ["baa", "profile", "reconcile", "--csv", str(csv_file)]
+        with (
+            patch.dict(os.environ, env, clear=False),
+            patch("sys.argv", ["baa", "profile", "reconcile", "--csv", str(csv_file)]),
         ):
             main()
         assert (user_data / "rogue").exists()
         assert (user_data / "prof1").exists()
 
         # Prune removes rogue; auto-fix creates alice/bob and renames prof1->alice.
-        with patch.dict(os.environ, env, clear=False), patch(
-            "sys.argv",
-            [
-                "baa",
-                "profile",
-                "reconcile",
-                "--csv",
-                str(csv_file),
-                "--prune",
-                "--auto-fix",
-                "--yes",
-            ],
+        with (
+            patch.dict(os.environ, env, clear=False),
+            patch(
+                "sys.argv",
+                [
+                    "baa",
+                    "profile",
+                    "reconcile",
+                    "--csv",
+                    str(csv_file),
+                    "--prune",
+                    "--auto-fix",
+                    "--yes",
+                ],
+            ),
         ):
             main()
 
@@ -107,34 +112,51 @@ class TestProfileReconcileRenameE2E:
         _make_dir(user_data, "Default")
         _make_dir(user_data, "rogue")
         csv_file = tmp_path / "profile.csv"
-        csv_file.write_text("no,profile,username,password\n1,alice,u@g.com,p\n", encoding="utf-8")
+        csv_file.write_text(
+            "no,profile,username,password\n1,alice,u@g.com,p\n", encoding="utf-8"
+        )
 
         env = {"BAA_BRAVE_USER_DATA_DIR": str(user_data)}
 
         # --strict without remediation flag fails fast (non-zero exit).
-        with patch.dict(os.environ, env, clear=False), patch(
-            "sys.argv",
-            ["baa", "profile", "ensure", "--csv", str(csv_file), "--strict", "--yes"],
-        ), pytest.raises(SystemExit):
+        with (
+            patch.dict(os.environ, env, clear=False),
+            patch(
+                "sys.argv",
+                [
+                    "baa",
+                    "profile",
+                    "ensure",
+                    "--csv",
+                    str(csv_file),
+                    "--strict",
+                    "--yes",
+                ],
+            ),
+            pytest.raises(SystemExit),
+        ):
             main()
 
         # Rogue untouched by the failed run.
         assert (user_data / "rogue").exists()
 
         # --strict --prune --auto-fix remediates drift then proceeds with ensure.
-        with patch.dict(os.environ, env, clear=False), patch(
-            "sys.argv",
-            [
-                "baa",
-                "profile",
-                "ensure",
-                "--csv",
-                str(csv_file),
-                "--strict",
-                "--prune",
-                "--auto-fix",
-                "--yes",
-            ],
+        with (
+            patch.dict(os.environ, env, clear=False),
+            patch(
+                "sys.argv",
+                [
+                    "baa",
+                    "profile",
+                    "ensure",
+                    "--csv",
+                    str(csv_file),
+                    "--strict",
+                    "--prune",
+                    "--auto-fix",
+                    "--yes",
+                ],
+            ),
         ):
             main()
 
@@ -148,9 +170,12 @@ class TestProfileReconcileRenameE2E:
         _make_dir(user_data, "prof1")
         env = {"BAA_BRAVE_USER_DATA_DIR": str(user_data)}
 
-        with patch.dict(os.environ, env, clear=False), patch(
-            "sys.argv",
-            ["baa", "profile", "rename", "prof1", "alice", "--yes"],
+        with (
+            patch.dict(os.environ, env, clear=False),
+            patch(
+                "sys.argv",
+                ["baa", "profile", "rename", "prof1", "alice", "--yes"],
+            ),
         ):
             main()
 

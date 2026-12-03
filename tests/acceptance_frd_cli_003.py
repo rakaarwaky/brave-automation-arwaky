@@ -3,6 +3,7 @@ Acceptance tests for FR-003: Interactive Menu Mode (modules/cli/FRD.md).
 Validates end-to-end interactive terminal menu navigation, default prompt fallbacks,
 and graceful exit workflows.
 """
+
 from __future__ import annotations
 
 import os
@@ -32,7 +33,9 @@ class TestAcceptanceFrdCli003:
         user_data = tmp_path / "brave_user_data"
         user_data.mkdir()
         csv_file = tmp_path / "profile.csv"
-        csv_file.write_text("no,profile,username,password\n1,work,work@gmail.com,secret\n")
+        csv_file.write_text(
+            "no,profile,username,password\n1,work,work@gmail.com,secret\n"
+        )
 
         env_patch = {
             "BAA_BRAVE_USER_DATA_DIR": str(user_data),
@@ -48,10 +51,11 @@ class TestAcceptanceFrdCli003:
         # Main menu: "0" (Exit)
         inputs = ["1", "1", str(csv_file), "brave", "", "0", "0"]
 
-        with patch.dict(os.environ, env_patch), patch(
-            "sys.argv", ["baa", "interactive"]
-        ), patch("sys.stdin.isatty", return_value=True), patch(
-            "builtins.input", side_effect=inputs
+        with (
+            patch.dict(os.environ, env_patch),
+            patch("sys.argv", ["baa", "interactive"]),
+            patch("sys.stdin.isatty", return_value=True),
+            patch("builtins.input", side_effect=inputs),
         ):
             main()
 
@@ -72,9 +76,11 @@ class TestAcceptanceFrdCli003:
         target_ws = tmp_path / "interactive_ws"
         inputs = ["4", str(target_ws), "", "0"]
 
-        with patch("sys.argv", ["baa", "-i"]), patch(
-            "sys.stdin.isatty", return_value=True
-        ), patch("builtins.input", side_effect=inputs):
+        with (
+            patch("sys.argv", ["baa", "-i"]),
+            patch("sys.stdin.isatty", return_value=True),
+            patch("builtins.input", side_effect=inputs),
+        ):
             main()
 
         assert target_ws.is_dir()
@@ -93,9 +99,11 @@ class TestAcceptanceFrdCli003:
         2. User hits Ctrl+C (KeyboardInterrupt) at prompt.
         3. CLI catches _MenuExit and exits cleanly without unhandled Python traceback.
         """
-        with patch("sys.argv", ["baa", "interactive"]), patch(
-            "sys.stdin.isatty", return_value=True
-        ), patch("builtins.input", side_effect=KeyboardInterrupt):
+        with (
+            patch("sys.argv", ["baa", "interactive"]),
+            patch("sys.stdin.isatty", return_value=True),
+            patch("builtins.input", side_effect=KeyboardInterrupt),
+        ):
             main()
 
         captured = capsys.readouterr()

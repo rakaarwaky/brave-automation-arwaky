@@ -1,9 +1,10 @@
 """Contract: profile protocol ABCs are abstract."""
+
 from __future__ import annotations
 
 import inspect
 
-from modules.shared.src.profile.contract_profile_protocol import (
+from modules.profile.src.contract_profile_protocol import (
     IProfileExporterProtocol,
     IProfileImporterProtocol,
     IProfileListerProtocol,

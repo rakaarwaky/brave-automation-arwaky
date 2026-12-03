@@ -10,20 +10,21 @@ import io
 from pathlib import Path
 from typing import Any
 
-from modules.shared.src.common.taxonomy_common_error import ConfigurationError
-from modules.shared.src.common.utility_common_fs import write_private_text
-from modules.shared.src.common.utility_common_logger import logger
-from modules.shared.src.common.utility_profile_credential import (
+from modules.feature_9router.src.utility_profile_credential import (
     load_profile_credentials_from_csv,
     sort_profile_records,
     validate_profile_name,
 )
-from modules.shared.src.common.utility_profile_discovery import (
+from modules.shared.src.taxonomy_common_error import ConfigurationError
+from modules.shared.src.utility_common_fs import write_private_text
+from modules.shared.src.utility_common_logger import logger
+from modules.shared.src.utility_profile_discovery import (
     browser_user_data_dir,
     discover_profiles,
     get_existing_brave_profiles,
 )
-from modules.shared.src.profile.contract_profile_protocol import (
+
+from .contract_profile_protocol import (
     IProfileExporterProtocol,
 )
 
@@ -169,7 +170,9 @@ class ProfileExporter(IProfileExporterProtocol):
             with open(target_path, "r", encoding="utf-8-sig") as f:
                 reader = _csv.DictReader(f)
                 field_map = {
-                    name.strip().lower(): name for name in (reader.fieldnames or []) if name
+                    name.strip().lower(): name
+                    for name in (reader.fieldnames or [])
+                    if name
                 }
                 prof_col = field_map.get("profile")
                 user_col = field_map.get("username")

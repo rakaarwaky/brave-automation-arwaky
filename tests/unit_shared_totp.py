@@ -2,15 +2,16 @@
 Unit tests for shared TOTP generator (utility_common_totp.py).
 Tests RFC 6238 standard compliance, padding normalization, and error handling.
 """
+
 from __future__ import annotations
 
 import pytest
-from modules.shared.src.common.utility_common_totp import (
+
+from modules.shared.src.taxonomy_common_error import ConfigurationError
+from modules.shared.src.utility_common_totp import (
     generate_totp,
     validate_totp_secret,
 )
-
-from modules.shared.src.common.taxonomy_common_error import ConfigurationError
 
 
 class TestUnitSharedTotp:

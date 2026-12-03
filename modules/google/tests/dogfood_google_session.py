@@ -19,4 +19,7 @@ class TestGoogleSessionDogfood:
 
     def test_clear_missing_session_is_noop(self, tmp_path) -> None:
         storage = GoogleSessionStorage()
-        assert storage.clear_session_cookies("no-such-profile", session_dir=tmp_path) is False
+        assert (
+            storage.clear_session_cookies("no-such-profile", session_dir=tmp_path)
+            is False
+        )
