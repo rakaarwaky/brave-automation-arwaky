@@ -13,8 +13,9 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from modules.shared.src.common.taxonomy_common_vo import ProfileDirectory
-from modules.shared.src.workspace.contract_workspace_protocol import (
+from modules.shared.src.taxonomy_common_vo import ProfileDirectory
+
+from .contract_workspace_protocol import (
     IWorkspaceArtifactProvisionerProtocol,
     IWorkspaceProvisionerProtocol,
     IWorkspaceSymlinkProvisionerProtocol,
@@ -36,7 +37,7 @@ class WorkspaceProvisioner(IWorkspaceProvisionerProtocol):
         artifact_provisioner: IWorkspaceArtifactProvisionerProtocol | None = None,
     ) -> None:
         if symlink_provisioner is None or artifact_provisioner is None:
-            from modules.shared.src.common.taxonomy_common_error import (
+            from modules.shared.src.taxonomy_common_error import (
                 ConfigurationError,
             )
 
@@ -71,7 +72,7 @@ class WorkspaceProvisioner(IWorkspaceProvisionerProtocol):
     @staticmethod
     def _stash_stale_directory(link_path: Path) -> Path:
         """Delegate to the shared stashing helper (no capability import needed)."""
-        from modules.shared.src.common.utility_workspace_provisioning import (
+        from .utility_workspace_provisioning import (
             stash_stale_directory,
         )
 

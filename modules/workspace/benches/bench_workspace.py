@@ -8,6 +8,7 @@ import time
 def measure_initialize_workspace(iterations: int = 10) -> float:
     """Return the mean wall-clock seconds of one workspace provisioning."""
     from modules.workspace.src.root_workspace_container import WorkspaceContainer
+
     provisioner = WorkspaceContainer().provisioner
     elapsed: list[float] = []
     import tempfile

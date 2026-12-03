@@ -8,12 +8,13 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from modules.shared.src.common.taxonomy_common_vo import ProfileName
-from modules.shared.src.common.utility_profile_discovery import (
+from modules.shared.src.taxonomy_common_vo import ProfileName
+from modules.shared.src.utility_profile_discovery import (
     discover_profiles,
     get_existing_brave_profiles,
 )
-from modules.shared.src.profile.contract_profile_protocol import IProfileListerProtocol
+
+from .contract_profile_protocol import IProfileListerProtocol
 
 
 # ─── Block 1: Module Declaration ─────────────────────────────

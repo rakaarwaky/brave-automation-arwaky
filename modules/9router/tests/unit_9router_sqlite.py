@@ -1,22 +1,25 @@
-"""Unit tests for 9router shared kernel (SQLite utility + constants).
+"""Unit tests for the 9router SQLite utility + constants.
 
 Verifies the ``existing_provider_emails`` helper reads the 9router
 ``providerConnections`` table from a real temporary SQLite DB, and that the
-9router-specific constants carry the documented 9router values.
+9router-specific constants carry the documented 9router values. The feature
+package is imported through the digit-safe ``modules.feature_9router`` alias
+(registered in ``modules/shared/src/__init__.py``).
 """
+
 from __future__ import annotations
 
 import sqlite3
 import tempfile
 from pathlib import Path
 
-from modules.shared.src.ninerouter.taxonomy_9router_constant import (
+from modules.feature_9router.src.taxonomy_9router_constant import (
     NINE_ROUTER_AGY_PROVIDER,
     NINE_ROUTER_DASHBOARD_URL,
     NINE_ROUTER_DEFAULT_BASE_URL,
     NINE_ROUTER_PROVIDER_TABLE,
 )
-from modules.shared.src.ninerouter.utility_9router_sqlite import (
+from modules.feature_9router.src.utility_9router_sqlite import (
     existing_provider_emails,
     resolve_db_path,
 )

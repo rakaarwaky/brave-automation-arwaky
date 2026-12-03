@@ -2,6 +2,7 @@
 
 Skips when the 9router dashboard is not reachable, per AES dogfood guidance.
 """
+
 from __future__ import annotations
 
 import importlib
@@ -10,7 +11,7 @@ import socket
 import pytest
 
 _nr_container_mod = importlib.import_module(
-    "modules.9router.src.root_9router_container"
+    "modules.feature_9router.src.root_9router_container"
 )
 
 _DASHBOARD_HOST = "localhost"

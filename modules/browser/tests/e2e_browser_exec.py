@@ -6,8 +6,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 from modules.browser.src.agent_browser_orchestrator import BrowserOrchestrator
 from modules.browser.src.capabilities_browser_executor import BrowserExecCapability
-
-from modules.shared.src.common.taxonomy_common_vo import (
+from modules.shared.src.taxonomy_common_vo import (
     BrowserExecRequest,
     BrowserExecResponse,
     PortNumber,

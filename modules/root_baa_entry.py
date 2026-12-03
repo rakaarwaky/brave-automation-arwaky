@@ -14,16 +14,19 @@ from modules.cli.src.surface_cli_command import CliCommandSurface, set_active_su
 from modules.google.src.root_google_container import GoogleContainer
 from modules.password.src.root_password_container import PasswordContainer
 from modules.profile.src.root_profile_container import ProfileContainer
-from modules.shared.src.ninerouter.utility_9router_sqlite import (
-    existing_provider_emails,
-)
 from modules.workspace.src.root_workspace_container import WorkspaceContainer
 
 # The 9router feature module's package name begins with a digit, so it cannot be
 # imported with literal ``from modules.9router... import`` syntax. Load it via
 # the import system instead (registered in sys.modules by modules/shared).
-_nr_container_mod = importlib.import_module("modules.9router.src.root_9router_container")
+_nr_container_mod = importlib.import_module(
+    "modules.feature_9router.src.root_9router_container"
+)
+_nr_sqlite_mod = importlib.import_module(
+    "modules.feature_9router.src.utility_9router_sqlite"
+)
 NineRouterContainer = _nr_container_mod.NineRouterContainer
+existing_provider_emails = _nr_sqlite_mod.existing_provider_emails
 
 # Static consumer edge into the 9router shared kernel (contract + utility).
 # The kernel's only reachable consumers live inside the digit-named

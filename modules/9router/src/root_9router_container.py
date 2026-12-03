@@ -11,27 +11,25 @@ from __future__ import annotations
 import logging
 from functools import cached_property
 
-from modules.shared.src.browser.contract_browser_aggregate import IBrowserAggregate
-from modules.shared.src.common.taxonomy_common_vo import (
+from modules.browser.src.contract_browser_aggregate import IBrowserAggregate
+from modules.shared.src.taxonomy_common_vo import (
     OmniRouteRequest,
     OmniRouteResponse,
-)
-from modules.shared.src.ninerouter.contract_9router_aggregate import (
-    INineRouterAggregate,
-)
-from modules.shared.src.ninerouter.contract_9router_protocol import (
-    INineRouterAgyProtocol,
-    INineRouterClineProtocol,
-    INineRouterKilocodeProtocol,
-)
-from modules.shared.src.ninerouter.taxonomy_9router_constant import (
-    NINE_ROUTER_DEFAULT_BASE_URL,
 )
 
 from .agent_9router_orchestrator import NineRouterOrchestrator
 from .capabilities_agy_9router import AgyNineRouterAutomation
 from .capabilities_cline_9router import ClineNineRouterAutomation
 from .capabilities_kilocode_9router import KilocodeNineRouterAutomation
+from .contract_9router_aggregate import INineRouterAggregate
+from .contract_9router_protocol import (
+    INineRouterAgyProtocol,
+    INineRouterClineProtocol,
+    INineRouterKilocodeProtocol,
+)
+from .taxonomy_9router_constant import (
+    NINE_ROUTER_DEFAULT_BASE_URL,
+)
 
 logger = logging.getLogger(__name__)
 

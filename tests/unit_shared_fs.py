@@ -2,19 +2,21 @@
 Unit tests for shared filesystem utilities (utility_common_fs.py).
 Tests permission hardening, atomic replacement, and path canonicalization.
 """
+
 from __future__ import annotations
 
 import stat
 from pathlib import Path
 
 import pytest
-from modules.shared.src.common.utility_common_fs import (
+
+from modules.shared.src.utility_common_fs import (
     copy_private_file,
     ensure_private_dir,
     ensure_private_file,
     write_private_text,
 )
-from modules.shared.src.common.utility_common_path import resolve_base_dir
+from modules.shared.src.utility_common_path import resolve_base_dir
 
 
 class TestUnitSharedFs:
@@ -32,7 +34,9 @@ class TestUnitSharedFs:
 
     def test_resolve_base_dir_relative_warns_and_falls_back(self) -> None:
         with pytest.warns(RuntimeWarning, match="relative"):
-            resolved = resolve_base_dir("XDG_DATA_HOME", environ={"XDG_DATA_HOME": "relative/path"})
+            resolved = resolve_base_dir(
+                "XDG_DATA_HOME", environ={"XDG_DATA_HOME": "relative/path"}
+            )
         assert resolved.is_absolute()
         assert "relative/path" not in str(resolved)
 

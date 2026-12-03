@@ -14,12 +14,13 @@ import urllib.error
 import urllib.request
 from typing import Any, Final
 
-from modules.shared.src.browser.contract_browser_protocol import (
+from modules.shared.src.taxonomy_common_error import BraveBrowserError
+from modules.shared.src.taxonomy_common_vo import PortNumber, ProfileName
+from modules.shared.src.utility_common_logger import logger
+
+from .contract_browser_protocol import (
     IBrowserLifecycleProtocol,
 )
-from modules.shared.src.common.taxonomy_common_error import BraveBrowserError
-from modules.shared.src.common.taxonomy_common_vo import PortNumber, ProfileName
-from modules.shared.src.common.utility_common_logger import logger
 
 _STANDARD_BROWSER_FLAGS: Final[list[str]] = [
     "--no-first-run",
@@ -64,10 +65,10 @@ class BrowserProcessExecutor(IBrowserLifecycleProtocol):
             cmd.append("--headless=new")
         cmd.append("about:blank")
 
-        from modules.shared.src.common.utility_profile_guard import (
-            brave_is_running,
-            close_running_brave,
-        )
+        import importlib as _il
+        _guard = _il.import_module("modules.feature_9router.src.utility_profile_guard")
+        brave_is_running = _guard.brave_is_running
+        close_running_brave = _guard.close_running_brave
 
         if brave_is_running():
             logger.info(
@@ -146,7 +147,9 @@ class BrowserProcessExecutor(IBrowserLifecycleProtocol):
         # before it exits. Waiting here avoids interrupting that flush.
         try:
             proc.wait(timeout=60)
-            logger.info("Browser process exited naturally", pid=pid, code=proc.returncode)
+            logger.info(
+                "Browser process exited naturally", pid=pid, code=proc.returncode
+            )
             return
         except subprocess.TimeoutExpired:
             pass

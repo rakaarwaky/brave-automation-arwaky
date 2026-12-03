@@ -23,12 +23,13 @@ except ImportError as exc:
         "Install it with: uv pip install playwright"
     ) from exc
 
-from modules.shared.src.browser.contract_browser_protocol import (
+from modules.shared.src.taxonomy_common_error import BraveBrowserError
+from modules.shared.src.taxonomy_common_vo import PortNumber
+from modules.shared.src.utility_common_logger import logger
+
+from .contract_browser_protocol import (
     IBrowserConnectorProtocol,
 )
-from modules.shared.src.common.taxonomy_common_error import BraveBrowserError
-from modules.shared.src.common.taxonomy_common_vo import PortNumber
-from modules.shared.src.common.utility_common_logger import logger
 
 
 # ─── Block 1: Module Declaration ──────────────────────────

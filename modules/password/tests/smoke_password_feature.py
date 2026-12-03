@@ -1,4 +1,5 @@
 """Smoke: password feature module imports and exposes its public classes."""
+
 from __future__ import annotations
 
 from modules.password.src import capabilities_password_lister

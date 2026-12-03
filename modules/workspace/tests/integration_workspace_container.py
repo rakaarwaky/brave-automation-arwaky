@@ -1,7 +1,8 @@
 """Integration: workspace DI container wires the orchestrator behind the aggregate."""
+
 from __future__ import annotations
 
-from modules.shared.src.workspace.contract_workspace_aggregate import (
+from modules.workspace.src.contract_workspace_aggregate import (
     IWorkspaceAggregate,
 )
 from modules.workspace.src.root_workspace_container import WorkspaceContainer

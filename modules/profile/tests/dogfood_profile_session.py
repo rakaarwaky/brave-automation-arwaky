@@ -1,4 +1,5 @@
 """Dogfood: profile exporter runs against a non-existent user data dir without crashing."""
+
 from __future__ import annotations
 
 from pathlib import Path

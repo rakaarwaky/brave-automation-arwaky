@@ -1,10 +1,11 @@
 """Acceptance tests for 9router feature requirements."""
+
 from __future__ import annotations
 
 import importlib
 
 _nr_container_mod = importlib.import_module(
-    "modules.9router.src.root_9router_container"
+    "modules.feature_9router.src.root_9router_container"
 )
 
 

@@ -1,4 +1,5 @@
 """Unit: profile lister instantiates without I/O."""
+
 from __future__ import annotations
 
 from modules.profile.src.capabilities_profile_lister import ProfileLister

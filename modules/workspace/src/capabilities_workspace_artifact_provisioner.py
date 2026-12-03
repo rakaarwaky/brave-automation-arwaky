@@ -9,19 +9,20 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from modules.shared.src.common.taxonomy_common_constant import (
+from modules.shared.src.taxonomy_common_constant import (
     WORKSPACE_PROFILE_CSV_TEMPLATE,
 )
-from modules.shared.src.common.taxonomy_common_vo import ProfileDirectory
-from modules.shared.src.common.utility_common_fs import (
+from modules.shared.src.taxonomy_common_vo import ProfileDirectory
+from modules.shared.src.utility_common_fs import (
     ensure_private_file,
     write_private_text,
 )
-from modules.shared.src.common.utility_workspace_provisioning import (
-    resolve_workspace_path,
-)
-from modules.shared.src.workspace.contract_workspace_protocol import (
+
+from .contract_workspace_protocol import (
     IWorkspaceArtifactProvisionerProtocol,
+)
+from .utility_workspace_provisioning import (
+    resolve_workspace_path,
 )
 
 

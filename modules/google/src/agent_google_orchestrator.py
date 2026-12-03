@@ -11,16 +11,17 @@ import concurrent.futures
 from collections.abc import Coroutine
 from typing import Any
 
-from modules.shared.src.browser.contract_browser_aggregate import IBrowserAggregate
-from modules.shared.src.common.taxonomy_common_error import (
+from modules.browser.src.contract_browser_aggregate import IBrowserAggregate
+from modules.google.src.contract_google_aggregate import IGoogleAggregate
+from modules.shared.src.taxonomy_common_error import (
     BraveAutomationError,
     ConfigurationError,
 )
-from modules.shared.src.common.taxonomy_common_vo import GoogleRequest, GoogleResponse
-from modules.shared.src.common.utility_common_logger import logger
-from modules.shared.src.common.utility_profile_discovery import resolve_profile_dir
-from modules.shared.src.google.contract_google_aggregate import IGoogleAggregate
-from modules.shared.src.google.contract_google_protocol import (
+from modules.shared.src.taxonomy_common_vo import GoogleRequest, GoogleResponse
+from modules.shared.src.utility_common_logger import logger
+from modules.shared.src.utility_profile_discovery import resolve_profile_dir
+
+from .contract_google_protocol import (
     IGoogleLoginProtocol,
     IGoogleLogoutProtocol,
     IGoogleSessionProtocol,

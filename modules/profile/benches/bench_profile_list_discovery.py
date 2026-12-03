@@ -1,4 +1,5 @@
 """Benchmark: profile discovery against an empty user-data dir."""
+
 from __future__ import annotations
 
 from time import perf_counter

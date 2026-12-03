@@ -18,8 +18,21 @@ from collections.abc import AsyncIterator, Mapping
 from contextlib import AbstractAsyncContextManager
 from typing import Any
 
-from modules.shared.src.browser.contract_browser_aggregate import IBrowserAggregate
-from modules.shared.src.browser.contract_browser_protocol import (
+from modules.browser.src.contract_browser_aggregate import IBrowserAggregate
+from modules.browser.src.contract_browser_exec_aggregate import (
+    IBrowserExecOrchestrator,
+)
+from modules.shared.src.taxonomy_common_error import BraveBrowserError
+from modules.shared.src.taxonomy_common_vo import (
+    BrowserExecOp,
+    BrowserExecRequest,
+    BrowserExecResponse,
+    BrowserKind,
+    PortNumber,
+    ProfileName,
+)
+
+from .contract_browser_protocol import (
     IBrowserConnectorProtocol,
     IBrowserExecProtocol,
     IBrowserKindSelectorProtocol,
@@ -28,16 +41,7 @@ from modules.shared.src.browser.contract_browser_protocol import (
     IBrowserSelectorProtocol,
     IBrowserSessionFlushProtocol,
 )
-from modules.shared.src.common.taxonomy_common_error import BraveBrowserError
-from modules.shared.src.common.taxonomy_common_vo import (
-    BrowserExecOp,
-    BrowserExecRequest,
-    BrowserExecResponse,
-    BrowserKind,
-    PortNumber,
-    ProfileName,
-)
-from modules.shared.src.common.utility_profile_port_registry import (
+from .utility_profile_port_registry import (
     clear_port_entry,
     read_port_entry,
     write_port_entry,
@@ -45,7 +49,7 @@ from modules.shared.src.common.utility_profile_port_registry import (
 
 
 # ─── Block 1: Module Declaration ─────────────────────────────
-class BrowserOrchestrator(IBrowserAggregate):
+class BrowserOrchestrator(IBrowserAggregate, IBrowserExecOrchestrator):
     """Single browser orchestrator: lifecycle, CDP, and exec primitives.
 
     Implements ``IBrowserAggregate`` (async launch/connect/teardown via

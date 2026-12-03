@@ -2,6 +2,7 @@
 Smoke tests for Brave Automation CLI (baa).
 Ensures the CLI application boots, parses arguments, and responds in under 5 seconds.
 """
+
 from __future__ import annotations
 
 import time
@@ -39,7 +40,9 @@ class TestCliSmoke:
         assert "baa" in captured.out
         assert duration < 2.0
 
-    def test_smoke_cli_no_args_shows_help(self, capsys: pytest.CaptureFixture[str]) -> None:
+    def test_smoke_cli_no_args_shows_help(
+        self, capsys: pytest.CaptureFixture[str]
+    ) -> None:
         start = time.perf_counter()
         with patch("sys.argv", ["baa"]):
             main()
@@ -51,7 +54,10 @@ class TestCliSmoke:
 
     def test_smoke_cli_interactive_instant_exit(self) -> None:
         start = time.perf_counter()
-        with patch("sys.argv", ["baa", "interactive"]), patch("builtins.input", return_value="0"):
+        with (
+            patch("sys.argv", ["baa", "interactive"]),
+            patch("builtins.input", return_value="0"),
+        ):
             main()
 
         duration = time.perf_counter() - start

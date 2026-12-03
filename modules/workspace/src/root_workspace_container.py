@@ -7,14 +7,6 @@ artifact (profile.csv + .gitignore) provisioning.
 
 from __future__ import annotations
 
-from modules.shared.src.workspace.contract_workspace_aggregate import (
-    IWorkspaceAggregate,
-)
-from modules.shared.src.workspace.contract_workspace_protocol import (
-    IWorkspaceArtifactProvisionerProtocol,
-    IWorkspaceProvisionerProtocol,
-    IWorkspaceSymlinkProvisionerProtocol,
-)
 from modules.workspace.src.agent_workspace_orchestrator import (
     WorkspaceOrchestrator,
 )
@@ -27,15 +19,22 @@ from modules.workspace.src.capabilities_workspace_initializer import (
 from modules.workspace.src.capabilities_workspace_symlink_provisioner import (
     WorkspaceSymlinkProvisioner,
 )
+from modules.workspace.src.contract_workspace_aggregate import (
+    IWorkspaceAggregate,
+)
+
+from .contract_workspace_protocol import (
+    IWorkspaceArtifactProvisionerProtocol,
+    IWorkspaceProvisionerProtocol,
+    IWorkspaceSymlinkProvisionerProtocol,
+)
 
 
 class WorkspaceContainer:
     """DI container wiring workspace capabilities and the agent orchestrator."""
 
     def __init__(self) -> None:
-        self.links: IWorkspaceSymlinkProvisionerProtocol = (
-            WorkspaceSymlinkProvisioner()
-        )
+        self.links: IWorkspaceSymlinkProvisionerProtocol = WorkspaceSymlinkProvisioner()
         self.artifacts: IWorkspaceArtifactProvisionerProtocol = (
             WorkspaceArtifactProvisioner()
         )

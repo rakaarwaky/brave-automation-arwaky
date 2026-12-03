@@ -11,33 +11,34 @@ import shutil
 from pathlib import Path
 from typing import Any
 
-from modules.shared.src.common.taxonomy_common_error import (
-    BraveBrowserError,
-    ConfigurationError,
-)
-from modules.shared.src.common.utility_common_logger import logger
-from modules.shared.src.common.utility_profile_credential import (
+from modules.feature_9router.src.utility_profile_credential import (
     load_profile_credentials_from_csv,
     validate_profile_name,
 )
-from modules.shared.src.common.utility_profile_discovery import (
+from modules.feature_9router.src.utility_profile_guard import brave_is_running
+from modules.shared.src.taxonomy_common_error import (
+    BraveBrowserError,
+    ConfigurationError,
+)
+from modules.shared.src.utility_common_logger import logger
+from modules.shared.src.utility_profile_discovery import (
     browser_user_data_dir,
     discover_profiles,
     display_name_index,
     local_state_path,
     read_local_state,
 )
-from modules.shared.src.common.utility_profile_guard import brave_is_running
-from modules.shared.src.common.utility_profile_mutation import (
+
+from .contract_profile_protocol import (
+    IProfileReconcilerProtocol,
+)
+from .utility_profile_mutation import (
     _backup_local_state,
     _profile_registry_lock,
     _write_local_state,
     ensure_profiles,
     rename_profile_dir,
     safe_prune_unknown,
-)
-from modules.shared.src.profile.contract_profile_protocol import (
-    IProfileReconcilerProtocol,
 )
 
 
@@ -179,7 +180,9 @@ class ProfileReconciler(IProfileReconcilerProtocol):
                 )
 
             if auto_fix:
-                _auto_fix_missing_and_mismatched(base, missing, mismatched, assume_not_running=assume_not_running)
+                _auto_fix_missing_and_mismatched(
+                    base, missing, mismatched, assume_not_running=assume_not_running
+                )
         except Exception:
             if backup_path and backup_path.exists():
                 with contextlib.suppress(OSError):
@@ -240,11 +243,7 @@ def _auto_fix_missing_and_mismatched(
     on_disk_dirs: set[str] = set()
     if base.is_dir():
         for entry in base.iterdir():
-            if (
-                entry.is_symlink()
-                or not entry.is_dir()
-                or entry.name.startswith(".")
-            ):
+            if entry.is_symlink() or not entry.is_dir() or entry.name.startswith("."):
                 continue
             if (entry / "Preferences").is_file():
                 on_disk_dirs.add(entry.name)
