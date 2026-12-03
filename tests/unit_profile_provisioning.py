@@ -5,6 +5,7 @@ Unit tests for Brave profile discovery and safe provisioning.
 from __future__ import annotations
 
 import fcntl
+import importlib as _importlib
 import json
 import os
 import stat
@@ -30,12 +31,19 @@ from modules.shared import (
     BraveBrowserError,
     ConfigurationError,
     ProfileCreds,
-    sort_credentials_by_site,
-    sort_password_rows,
-    sort_profile_names,
-    sort_profile_records,
 )
-from modules.shared.src.utility_profile_guard import socket_live as _socket_live
+
+_nr_cred_mod = _importlib.import_module(
+    "modules.feature_9router.src.utility_profile_credential"
+)
+sort_credentials_by_site = _nr_cred_mod.sort_credentials_by_site
+sort_password_rows = _nr_cred_mod.sort_password_rows
+sort_profile_names = _nr_cred_mod.sort_profile_names
+sort_profile_records = _nr_cred_mod.sort_profile_records
+_nr_guard_mod = _importlib.import_module(
+    "modules.feature_9router.src.utility_profile_guard"
+)
+_socket_live = _nr_guard_mod.socket_live
 
 
 class TestParseProfileCredentials:

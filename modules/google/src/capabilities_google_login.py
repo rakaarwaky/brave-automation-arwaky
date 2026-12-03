@@ -30,7 +30,13 @@ from modules.shared.src.taxonomy_common_error import (
 )
 from modules.shared.src.utility_common_logger import logger
 from modules.shared.src.utility_common_totp import generate_totp
-from modules.9router.src.utility_profile_credential import validate_profile_name
+
+# `modules.9router` begins with a digit, so it cannot be imported with
+# literal ``from`` syntax.  Resolve imports via importlib.
+_nr_cred_mod = importlib.import_module(
+    "modules.feature_9router.src.utility_profile_credential"
+)
+validate_profile_name = _nr_cred_mod.validate_profile_name
 from modules.shared.src.utility_profile_discovery import resolve_profile_dir
 
 from .contract_google_protocol import IGoogleLoginProtocol

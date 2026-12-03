@@ -6,14 +6,15 @@ Shared multi-consumer utilities (discovery, credential, guard) are
 consumed through the shared kernel at ``modules.shared.src``.
 """
 
+from modules.feature_9router.src.utility_profile_credential import (
+    parse_profile_credentials,
+    validate_profile_name,
+)
+from modules.feature_9router.src.utility_profile_guard import brave_is_running
 from modules.shared.src import utility_profile_discovery as discovery
 from modules.shared.src.taxonomy_common_constant import (
     SUPPORTED_BROWSERS,
     USER_DATA_DIR_ENV,
-)
-from modules.9router.src.utility_profile_credential import (
-    parse_profile_credentials,
-    validate_profile_name,
 )
 from modules.shared.src.utility_profile_discovery import (
     brave_user_data_dir,
@@ -26,7 +27,6 @@ from modules.shared.src.utility_profile_discovery import (
     local_state_path,
     read_local_state,
 )
-from modules.9router.src.utility_profile_guard import brave_is_running
 
 from . import capabilities_profile_exporter as exporter
 from . import capabilities_profile_importer as importer

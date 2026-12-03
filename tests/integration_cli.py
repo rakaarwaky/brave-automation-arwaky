@@ -6,25 +6,20 @@ Validates DI wiring between CliContainer, CliCommandSurface, and domain aggregat
 from __future__ import annotations
 
 import argparse
+import importlib as _importlib
 from pathlib import Path
 from unittest.mock import MagicMock
 
 import pytest
 
-from modules.cli.src.root_cli_container import CliContainer
-from modules.cli.src.surface_cli_command import CliCommandSurface
-from modules.shared.src.contract_9router_aggregate import (
-    INineRouterAggregate,
-)
 from modules.browser.src.contract_browser_exec_aggregate import (
     IBrowserExecOrchestrator,
 )
+from modules.cli.src.root_cli_container import CliContainer
+from modules.cli.src.surface_cli_command import CliCommandSurface
 from modules.google.src.contract_google_aggregate import IGoogleAggregate
 from modules.password.src.contract_password_aggregate import IPasswordAggregate
 from modules.profile.src.contract_profile_aggregate import IProfileAggregate
-from modules.workspace.src.contract_workspace_aggregate import (
-    IWorkspaceAggregate,
-)
 from modules.shared.src.taxonomy_common_vo import (
     BrowserExecResponse,
     GoogleRequest,
@@ -33,6 +28,14 @@ from modules.shared.src.taxonomy_common_vo import (
     PasswordResponse,
     ProfileResponse,
 )
+from modules.workspace.src.contract_workspace_aggregate import (
+    IWorkspaceAggregate,
+)
+
+_nr_aggregate_mod = _importlib.import_module(
+    "modules.feature_9router.src.contract_9router_aggregate"
+)
+INineRouterAggregate = _nr_aggregate_mod.INineRouterAggregate
 
 
 @pytest.fixture

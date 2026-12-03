@@ -4,12 +4,12 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from modules.workspace.src.contract_workspace_aggregate import (
-    IWorkspaceAggregate,
-)
 from modules.workspace.src.agent_workspace_orchestrator import WorkspaceOrchestrator
 from modules.workspace.src.capabilities_workspace_initializer import (
     WorkspaceProvisioner,
+)
+from modules.workspace.src.contract_workspace_aggregate import (
+    IWorkspaceAggregate,
 )
 from modules.workspace.src.contract_workspace_protocol import (
     IWorkspaceProvisionerProtocol,

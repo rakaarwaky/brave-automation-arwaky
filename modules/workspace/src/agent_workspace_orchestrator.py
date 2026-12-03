@@ -11,9 +11,6 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from modules.workspace.src.contract_workspace_aggregate import (
-    IWorkspaceAggregate,
-)
 from modules.shared.src.taxonomy_common_constant import (
     DEFAULT_VENV,
     XDG_CACHE_HOME,
@@ -22,6 +19,9 @@ from modules.shared.src.taxonomy_common_constant import (
     XDG_STATE_HOME,
 )
 from modules.shared.src.taxonomy_common_vo import ProfileDirectory
+from modules.workspace.src.contract_workspace_aggregate import (
+    IWorkspaceAggregate,
+)
 
 from .contract_workspace_protocol import (
     IWorkspaceArtifactProvisionerProtocol,

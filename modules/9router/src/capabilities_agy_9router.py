@@ -62,13 +62,6 @@ from .taxonomy_9router_constant import (
 from .utility_9router_sqlite import (
     existing_provider_emails,
 )
-from .utility_profile_credential import (
-    load_profile_credentials_from_csv,
-)
-from .utility_profile_guard import (
-    brave_is_running,
-    close_running_brave,
-)
 
 if TYPE_CHECKING:
     from playwright.async_api import Page
@@ -318,6 +311,11 @@ class AgyNineRouterAutomation(INineRouterAgyProtocol):
 
     def launch_brave_profile(self, profile: ProfileName) -> subprocess.Popen[Any]:
         """Launch Brave with the given profile on a CDP debugging port."""
+        import importlib as _il
+        _guard = _il.import_module("modules.feature_9router.src.utility_profile_guard")
+        brave_is_running = _guard.brave_is_running
+        close_running_brave = _guard.close_running_brave
+
         prof_str = str(profile)
 
         if brave_is_running():
@@ -806,6 +804,10 @@ class AgyNineRouterAutomation(INineRouterAgyProtocol):
 
     def load_connect_targets(self, csv_path: CsvPath | None = None) -> dict[str, Any]:
         """Load profile credentials for the connect batch from ``csv_path``."""
+        import importlib as _il
+        _cred = _il.import_module("modules.feature_9router.src.utility_profile_credential")
+        load_profile_credentials_from_csv = _cred.load_profile_credentials_from_csv
+
         path = str(csv_path.value) if csv_path is not None else "profile.csv"
         records = load_profile_credentials_from_csv(path)
         out: dict[str, Any] = {}

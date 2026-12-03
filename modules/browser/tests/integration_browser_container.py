@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from modules.browser.src.root_browser_container import BrowserContainer
 from modules.browser.src.contract_browser_aggregate import IBrowserAggregate
+from modules.browser.src.root_browser_container import BrowserContainer
 
 
 class TestBrowserContainer:

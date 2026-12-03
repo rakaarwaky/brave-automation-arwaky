@@ -16,6 +16,7 @@ from modules.profile.src.capabilities_profile_reconciler import ProfileReconcile
 from modules.profile.src.capabilities_profile_renamer import ProfileRenamer
 from modules.profile.src.capabilities_profile_reset import ProfileResetter
 from modules.profile.src.capabilities_profile_sync import ProfileSyncAutomation
+from modules.profile.src.contract_profile_aggregate import IProfileAggregate
 from modules.profile.src.contract_profile_protocol import (
     IProfileExporterProtocol,
     IProfileImporterProtocol,
@@ -25,7 +26,6 @@ from modules.profile.src.contract_profile_protocol import (
     IProfileResetterProtocol,
     IProfileSyncProtocol,
 )
-from modules.profile.src.contract_profile_aggregate import IProfileAggregate
 
 
 class TestProfileContract:

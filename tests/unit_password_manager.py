@@ -230,7 +230,12 @@ class TestPasswordCSVImport:
         assert imported["user+test"]["password"] == 'P@ssw0rd!,"#%^&*()_+{}:"<>?~`🚀🔑'
 
     def test_load_profile_credentials_from_csv_types(self, tmp_path: Path) -> None:
-        from modules.shared import load_profile_credentials_from_csv
+        import importlib as _importlib
+
+        _nr_cred_mod = _importlib.import_module(
+            "modules.feature_9router.src.utility_profile_credential"
+        )
+        load_profile_credentials_from_csv = _nr_cred_mod.load_profile_credentials_from_csv
 
         # 1. profile.csv format (profile, username, password)
         f1 = tmp_path / "prof.csv"
@@ -256,7 +261,7 @@ class TestPasswordCryptoAndSync:
     """Test password encryption, decryption, and cross-profile Login Data sync."""
 
     def test_encrypt_decrypt_roundtrip(self) -> None:
-        from modules.shared.src.utility_password_crypto import (
+        from modules.password.src.utility_password_crypto import (
             decrypt_brave_password,
             encrypt_brave_password,
         )
@@ -273,7 +278,7 @@ class TestPasswordCryptoAndSync:
     def test_sync_credentials_across_multiple_profiles(self, tmp_path: Path) -> None:
         import sqlite3
 
-        from modules.shared.src.utility_password_crypto import (
+        from modules.password.src.utility_password_crypto import (
             decrypt_brave_password,
             sync_credentials_to_profile_logins,
         )
@@ -336,7 +341,7 @@ class TestPasswordReset:
         import sqlite3
 
         from modules.password.src.capabilities_password_reset import reset_all_passwords
-        from modules.shared.src.utility_password_crypto import (
+        from modules.password.src.utility_password_crypto import (
             sync_credentials_to_profile_logins,
         )
 

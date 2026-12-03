@@ -169,6 +169,16 @@ class StorageDbPath:
         return self.value
 
 
+@dataclass(frozen=True)
+class CsvPath:
+    """Value object representing a profile credentials CSV file path."""
+
+    value: str
+
+    def __str__(self) -> str:
+        return self.value
+
+
 class SyncOutcome(TypedDict):
     """Result of synchronizing one profile to a Brave Sync Chain."""
 

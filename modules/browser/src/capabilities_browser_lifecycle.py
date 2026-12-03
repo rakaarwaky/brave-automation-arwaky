@@ -65,10 +65,10 @@ class BrowserProcessExecutor(IBrowserLifecycleProtocol):
             cmd.append("--headless=new")
         cmd.append("about:blank")
 
-        from modules.9router.src.utility_profile_guard import (
-            brave_is_running,
-            close_running_brave,
-        )
+        import importlib as _il
+        _guard = _il.import_module("modules.feature_9router.src.utility_profile_guard")
+        brave_is_running = _guard.brave_is_running
+        close_running_brave = _guard.close_running_brave
 
         if brave_is_running():
             logger.info(

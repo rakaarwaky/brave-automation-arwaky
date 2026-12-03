@@ -12,12 +12,12 @@ from modules.google.src.agent_google_orchestrator import GoogleOrchestrator
 from modules.google.src.capabilities_google_login import GoogleLoginAutomation
 from modules.google.src.capabilities_google_logout import GoogleLogoutAutomation
 from modules.google.src.capabilities_google_session import GoogleSessionStorage
+from modules.google.src.contract_google_aggregate import IGoogleAggregate
 from modules.google.src.contract_google_protocol import (
     IGoogleLoginProtocol,
     IGoogleLogoutProtocol,
     IGoogleSessionProtocol,
 )
-from modules.google.src.contract_google_aggregate import IGoogleAggregate
 
 
 class TestGoogleContract:

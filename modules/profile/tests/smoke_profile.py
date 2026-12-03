@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from modules.profile.src.contract_profile_aggregate import IProfileAggregate
 from modules.profile.src.contract_profile_protocol import (
     IProfileExporterProtocol,
     IProfileImporterProtocol,
@@ -11,7 +12,6 @@ from modules.profile.src.contract_profile_protocol import (
     IProfileResetterProtocol,
     IProfileSyncProtocol,
 )
-from modules.profile.src.contract_profile_aggregate import IProfileAggregate
 from modules.shared.src.taxonomy_common_vo import ProfileRequest, ProfileResponse
 
 

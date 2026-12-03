@@ -19,6 +19,9 @@ from contextlib import AbstractAsyncContextManager
 from typing import Any
 
 from modules.browser.src.contract_browser_aggregate import IBrowserAggregate
+from modules.browser.src.contract_browser_exec_aggregate import (
+    IBrowserExecOrchestrator,
+)
 from modules.shared.src.taxonomy_common_error import BraveBrowserError
 from modules.shared.src.taxonomy_common_vo import (
     BrowserExecOp,
@@ -46,7 +49,7 @@ from .utility_profile_port_registry import (
 
 
 # ─── Block 1: Module Declaration ─────────────────────────────
-class BrowserOrchestrator(IBrowserAggregate):
+class BrowserOrchestrator(IBrowserAggregate, IBrowserExecOrchestrator):
     """Single browser orchestrator: lifecycle, CDP, and exec primitives.
 
     Implements ``IBrowserAggregate`` (async launch/connect/teardown via

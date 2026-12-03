@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import csv
+import importlib as _importlib
 import os
 import sqlite3
 import tempfile
@@ -11,6 +12,10 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
+from modules.password.src.utility_password_crypto import (
+    decrypt_brave_password,
+    get_brave_encryption_key,
+)
 from modules.shared.src.taxonomy_common_constant import (
     PASSWORD_CSV_HEADER,
     PASSWORD_DEFAULT_URL,
@@ -19,15 +24,15 @@ from modules.shared.src.taxonomy_common_error import ConfigurationError
 from modules.shared.src.taxonomy_common_vo import ProfileCreds
 from modules.shared.src.utility_common_fs import ensure_private_dir
 from modules.shared.src.utility_common_logger import logger
-from modules.password.src.utility_password_crypto import (
-    decrypt_brave_password,
-    get_brave_encryption_key,
+
+# `modules.9router` begins with a digit, so it cannot be imported with
+# literal ``from`` syntax.  Resolve imports via importlib.
+_nr_cred_mod = _importlib.import_module(
+    "modules.feature_9router.src.utility_profile_credential"
 )
-from modules.9router.src.utility_profile_credential import (
-    load_profile_credentials_from_csv,
-    sort_password_rows,
-    validate_profile_name,
-)
+load_profile_credentials_from_csv = _nr_cred_mod.load_profile_credentials_from_csv
+sort_password_rows = _nr_cred_mod.sort_password_rows
+validate_profile_name = _nr_cred_mod.validate_profile_name
 from modules.shared.src.utility_profile_discovery import (
     brave_user_data_dir,
     get_existing_brave_profiles,

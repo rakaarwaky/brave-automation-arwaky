@@ -13,6 +13,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+from modules.feature_9router.src.utility_profile_guard import brave_is_running
 from modules.shared.src.taxonomy_common_error import BraveBrowserError
 from modules.shared.src.utility_common_fs import write_private_text
 from modules.shared.src.utility_common_logger import logger
@@ -21,7 +22,6 @@ from modules.shared.src.utility_profile_discovery import (
     local_state_path,
     read_local_state,
 )
-from modules.9router.src.utility_profile_guard import brave_is_running
 
 from .contract_profile_protocol import (
     IProfileResetterProtocol,

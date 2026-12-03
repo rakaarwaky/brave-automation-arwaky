@@ -11,15 +11,16 @@ import shutil
 from pathlib import Path
 from typing import Any
 
+from modules.feature_9router.src.utility_profile_credential import (
+    load_profile_credentials_from_csv,
+    validate_profile_name,
+)
+from modules.feature_9router.src.utility_profile_guard import brave_is_running
 from modules.shared.src.taxonomy_common_error import (
     BraveBrowserError,
     ConfigurationError,
 )
 from modules.shared.src.utility_common_logger import logger
-from modules.9router.src.utility_profile_credential import (
-    load_profile_credentials_from_csv,
-    validate_profile_name,
-)
 from modules.shared.src.utility_profile_discovery import (
     browser_user_data_dir,
     discover_profiles,
@@ -27,7 +28,6 @@ from modules.shared.src.utility_profile_discovery import (
     local_state_path,
     read_local_state,
 )
-from modules.9router.src.utility_profile_guard import brave_is_running
 
 from .contract_profile_protocol import (
     IProfileReconcilerProtocol,

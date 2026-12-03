@@ -220,10 +220,12 @@ class TestProfileReconcilerPrune:
         csv_file = tmp_path / "profile.csv"
         csv_file.write_text("no,profile,username,password\n", encoding="utf-8")
 
-        import modules.9router.src.utility_profile_guard as guard
+        import importlib as _il
 
-        # safe_prune_unknown resolves brave_is_running via importlib at call time,
-        # so patching the guard module attribute is sufficient.
+        # safe_prune_unknown resolves the guard module via importlib at call time
+        # using the digit-path ``modules.9router.src.utility_profile_guard`` (not
+        # the ``feature_9router`` alias), so patch the module it actually reads.
+        guard = _il.import_module("modules.9router.src.utility_profile_guard")
         monkeypatch.setattr(guard, "brave_is_running", lambda *a, **k: True)
 
         from modules.shared.src.taxonomy_common_error import BraveBrowserError

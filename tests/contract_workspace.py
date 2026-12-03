@@ -8,9 +8,6 @@ from __future__ import annotations
 
 import inspect
 
-from modules.workspace.src.contract_workspace_aggregate import (
-    IWorkspaceAggregate,
-)
 from modules.workspace.src.agent_workspace_orchestrator import WorkspaceOrchestrator
 from modules.workspace.src.capabilities_workspace_artifact_provisioner import (
     WorkspaceArtifactProvisioner,
@@ -20,6 +17,9 @@ from modules.workspace.src.capabilities_workspace_initializer import (
 )
 from modules.workspace.src.capabilities_workspace_symlink_provisioner import (
     WorkspaceSymlinkProvisioner,
+)
+from modules.workspace.src.contract_workspace_aggregate import (
+    IWorkspaceAggregate,
 )
 from modules.workspace.src.contract_workspace_protocol import (
     IWorkspaceProvisionerProtocol,

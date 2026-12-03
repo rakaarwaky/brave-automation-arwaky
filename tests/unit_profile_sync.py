@@ -9,6 +9,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+from modules.browser.src.contract_browser_aggregate import IBrowserAggregate
 from modules.cli.src.surface_cli_router import build_cli_parser
 from modules.profile.src.agent_profile_orchestrator import ProfileOrchestrator
 from modules.profile.src.capabilities_profile_sync import ProfileSyncAutomation
@@ -19,7 +20,6 @@ from modules.profile.src.contract_profile_protocol import (
     IProfileResetterProtocol,
     IProfileSyncProtocol,
 )
-from modules.browser.src.contract_browser_aggregate import IBrowserAggregate
 from modules.shared.src.taxonomy_common_error import (
     BraveAutomationError,
 )

@@ -5,6 +5,7 @@ Wires Profile capabilities to ProfileOrchestrator agent.
 
 from __future__ import annotations
 
+from modules.browser.src.contract_browser_aggregate import IBrowserAggregate
 from modules.profile.src.agent_profile_orchestrator import ProfileOrchestrator
 from modules.profile.src.capabilities_profile_exporter import ProfileExporter
 from modules.profile.src.capabilities_profile_importer import ProfileImporter
@@ -13,7 +14,6 @@ from modules.profile.src.capabilities_profile_reconciler import ProfileReconcile
 from modules.profile.src.capabilities_profile_renamer import ProfileRenamer
 from modules.profile.src.capabilities_profile_reset import ProfileResetter
 from modules.profile.src.capabilities_profile_sync import ProfileSyncAutomation
-from modules.browser.src.contract_browser_aggregate import IBrowserAggregate
 from modules.profile.src.contract_profile_aggregate import IProfileAggregate
 
 from .contract_profile_protocol import (

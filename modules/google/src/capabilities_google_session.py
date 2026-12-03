@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import importlib as _importlib
 import json
 import time
 from pathlib import Path
@@ -26,7 +27,13 @@ from modules.shared.src.utility_common_fs import (
     write_private_text,
 )
 from modules.shared.src.utility_common_logger import logger
-from modules.9router.src.utility_profile_credential import validate_profile_name
+
+# `modules.9router` begins with a digit, so it cannot be imported with
+# literal ``from`` syntax.  Resolve imports via importlib.
+_nr_cred_mod = _importlib.import_module(
+    "modules.feature_9router.src.utility_profile_credential"
+)
+validate_profile_name = _nr_cred_mod.validate_profile_name
 
 from .contract_google_protocol import IGoogleSessionProtocol
 

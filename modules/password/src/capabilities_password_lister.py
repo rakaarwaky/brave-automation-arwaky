@@ -2,15 +2,20 @@
 
 from __future__ import annotations
 
+import importlib as _importlib
 from collections.abc import Mapping
 from pathlib import Path
 
 from modules.shared.src.taxonomy_common_vo import ProfileCreds
 from modules.shared.src.utility_common_logger import logger
-from modules.9router.src.utility_profile_credential import (
-    load_profile_credentials_from_csv,
-    parse_profile_credentials,
+
+# `modules.9router` begins with a digit, so it cannot be imported with
+# literal ``from`` syntax.  Resolve imports via importlib.
+_nr_cred_mod = _importlib.import_module(
+    "modules.feature_9router.src.utility_profile_credential"
 )
+load_profile_credentials_from_csv = _nr_cred_mod.load_profile_credentials_from_csv
+parse_profile_credentials = _nr_cred_mod.parse_profile_credentials
 
 from .contract_password_protocol import (
     IPasswordListerProtocol,

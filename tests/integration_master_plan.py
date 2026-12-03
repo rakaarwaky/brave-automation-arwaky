@@ -12,6 +12,7 @@ Covers:
 
 from __future__ import annotations
 
+import importlib as _importlib
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
 
@@ -31,9 +32,11 @@ from modules.shared.src.utility_common_logger import (
     _SENSITIVE_KEYS,
     _redact_sensitive_data,
 )
-from modules.shared.src.utility_profile_credential import (
-    load_profile_credentials_from_csv,
+
+_nr_cred_mod = _importlib.import_module(
+    "modules.feature_9router.src.utility_profile_credential"
 )
+load_profile_credentials_from_csv = _nr_cred_mod.load_profile_credentials_from_csv
 from modules.workspace.src.capabilities_workspace_initializer import (
     WorkspaceProvisioner,
 )

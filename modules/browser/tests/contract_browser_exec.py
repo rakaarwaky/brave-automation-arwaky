@@ -9,8 +9,8 @@ import pytest
 
 from modules.browser.src.agent_browser_orchestrator import BrowserOrchestrator
 from modules.browser.src.capabilities_browser_executor import BrowserExecCapability
-from modules.browser.src.contract_browser_protocol import IBrowserExecProtocol
 from modules.browser.src.contract_browser_aggregate import IBrowserAggregate
+from modules.browser.src.contract_browser_protocol import IBrowserExecProtocol
 from modules.shared.src.taxonomy_common_error import BraveBrowserError
 from modules.shared.src.taxonomy_common_vo import (
     BrowserExecOp,
