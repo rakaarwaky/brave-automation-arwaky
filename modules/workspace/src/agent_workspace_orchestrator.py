@@ -11,7 +11,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from modules.shared.src.contract_workspace_aggregate import (
+from modules.workspace.src.contract_workspace_aggregate import (
     IWorkspaceAggregate,
 )
 from modules.shared.src.taxonomy_common_constant import (

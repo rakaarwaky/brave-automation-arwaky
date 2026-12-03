@@ -6,7 +6,7 @@ injected exporter, importer, lister, and resetter capability protocols.
 
 from __future__ import annotations
 
-from modules.shared.src.contract_password_aggregate import IPasswordAggregate
+from modules.password.src.contract_password_aggregate import IPasswordAggregate
 from modules.shared.src.taxonomy_common_error import (
     BraveAutomationError,
     ConfigurationError,

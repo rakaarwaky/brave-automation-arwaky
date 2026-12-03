@@ -43,6 +43,7 @@ from modules.shared.src.taxonomy_common_vo import (
     AuthUrl,
     BaseUrl,
     CallbackUrl,
+    CsvPath,
     EmailAddress,
     ProfileCount,
     ProfileName,
@@ -60,6 +61,13 @@ from .taxonomy_9router_constant import (
 )
 from .utility_9router_sqlite import (
     existing_provider_emails,
+)
+from .utility_profile_credential import (
+    load_profile_credentials_from_csv,
+)
+from .utility_profile_guard import (
+    brave_is_running,
+    close_running_brave,
 )
 
 if TYPE_CHECKING:
@@ -310,11 +318,6 @@ class AgyNineRouterAutomation(INineRouterAgyProtocol):
 
     def launch_brave_profile(self, profile: ProfileName) -> subprocess.Popen[Any]:
         """Launch Brave with the given profile on a CDP debugging port."""
-        from modules.9router.src.utility_profile_guard import (
-            brave_is_running,
-            close_running_brave,
-        )
-
         prof_str = str(profile)
 
         if brave_is_running():
@@ -801,13 +804,9 @@ class AgyNineRouterAutomation(INineRouterAgyProtocol):
         ok_count = sum(1 for r in results if r.get("ok"))
         return ok_count, len(results)
 
-    def load_connect_targets(self, csv_path: str | None = None) -> dict[str, Any]:
+    def load_connect_targets(self, csv_path: CsvPath | None = None) -> dict[str, Any]:
         """Load profile credentials for the connect batch from ``csv_path``."""
-        from modules.9router.src.utility_profile_credential import (
-            load_profile_credentials_from_csv,
-        )
-
-        path = csv_path or "profile.csv"
+        path = str(csv_path.value) if csv_path is not None else "profile.csv"
         records = load_profile_credentials_from_csv(path)
         out: dict[str, Any] = {}
         for name, record in records.items():

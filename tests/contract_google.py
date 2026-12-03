@@ -17,7 +17,7 @@ from modules.google.src.contract_google_protocol import (
     IGoogleLogoutProtocol,
     IGoogleSessionProtocol,
 )
-from modules.shared.src.contract_google_aggregate import IGoogleAggregate
+from modules.google.src.contract_google_aggregate import IGoogleAggregate
 
 
 class TestGoogleContract:

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from modules.profile.src.root_profile_container import ProfileContainer
-from modules.shared.src.contract_profile_aggregate import IProfileAggregate
+from modules.profile.src.contract_profile_aggregate import IProfileAggregate
 
 
 class TestProfileContainer:

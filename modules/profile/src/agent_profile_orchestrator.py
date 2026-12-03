@@ -14,8 +14,8 @@ from collections.abc import Coroutine
 from pathlib import Path
 from typing import Any
 
-from modules.shared.src.contract_browser_aggregate import IBrowserAggregate
-from modules.shared.src.contract_profile_aggregate import IProfileAggregate
+from modules.browser.src.contract_browser_aggregate import IBrowserAggregate
+from modules.profile.src.contract_profile_aggregate import IProfileAggregate
 from modules.shared.src.taxonomy_common_error import (
     BraveAutomationError,
     ConfigurationError,

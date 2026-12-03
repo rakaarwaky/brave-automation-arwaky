@@ -14,10 +14,10 @@ from modules.browser.src.capabilities_browser_kind_selector import BrowserKindSe
 from modules.browser.src.capabilities_browser_resolver import BrowserBinaryResolver
 from modules.browser.src.capabilities_browser_selector import BrowserPortSelector
 from modules.browser.src.capabilities_browser_session_flush import BrowserSessionFlusher
-from modules.shared.src.contract_browser_aggregate import (
+from modules.browser.src.contract_browser_aggregate import (
     IBrowserAggregate,
 )
-from modules.shared.src.contract_browser_exec_aggregate import (
+from modules.browser.src.contract_browser_exec_aggregate import (
     IBrowserExecOrchestrator,
 )
 from modules.shared.src.taxonomy_common_vo import PortNumber, ProfileName

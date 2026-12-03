@@ -6,12 +6,14 @@ root_*. The 9router aggregate contract lives in the shared kernel because it
 is consumed by the CLI and other features.
 """
 
-from modules.9router.src.contract_9router_aggregate import INineRouterAggregate
-
 from .agent_9router_orchestrator import NineRouterOrchestrator
 from .capabilities_agy_9router import AgyNineRouterAutomation
 from .capabilities_cline_9router import ClineNineRouterAutomation
 from .capabilities_kilocode_9router import KilocodeNineRouterAutomation
+
+# `modules.9router` begins with a digit, so it cannot be imported with
+# literal ``from`` syntax.  Use a relative import instead.
+from .contract_9router_aggregate import INineRouterAggregate
 from .contract_9router_protocol import (
     BraveProcess,
     INineRouterAgyProtocol,
@@ -47,8 +49,8 @@ from .utility_profile_credential import (
     validate_profile_name,
 )
 from .utility_profile_guard import (
-    detect_chromium_running,
-    detect_brave_running,
+    brave_is_running,
+    close_running_brave,
 )
 
 __all__ = [
@@ -77,15 +79,15 @@ __all__ = [
     "NineRouterContainer",
     "NineRouterDashboardSession",
     "NineRouterOrchestrator",
+    "brave_is_running",
+    "close_running_brave",
     "existing_provider_emails",
-    "resolve_db_path",
     "load_profile_credentials_from_csv",
     "parse_profile_credentials",
+    "resolve_db_path",
     "sort_credentials_by_site",
     "sort_password_rows",
     "sort_profile_names",
     "sort_profile_records",
     "validate_profile_name",
-    "detect_chromium_running",
-    "detect_brave_running",
 ]

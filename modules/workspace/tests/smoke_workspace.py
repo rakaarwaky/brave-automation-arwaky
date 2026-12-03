@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from modules.shared.src.contract_workspace_aggregate import (
+from modules.workspace.src.contract_workspace_aggregate import (
     IWorkspaceAggregate,
 )
 from modules.workspace.src.agent_workspace_orchestrator import WorkspaceOrchestrator

@@ -23,6 +23,7 @@ from modules.shared.src.taxonomy_common_vo import (
     AuthUrl,
     BaseUrl,
     CallbackUrl,
+    CsvPath,
     EmailAddress,
     ProfileCount,
     ProfileName,
@@ -126,7 +127,7 @@ class INineRouterAgyProtocol(ABC):
         ...
 
     @abstractmethod
-    def load_connect_targets(self, csv_path: str | None = None) -> dict[str, Any]:
+    def load_connect_targets(self, csv_path: CsvPath | None = None) -> dict[str, Any]:
         """Load profile credentials for the connect batch from ``csv_path``."""
         ...
 
@@ -199,7 +200,7 @@ class INineRouterKilocodeProtocol(ABC):
         ...
 
     @abstractmethod
-    def load_connect_targets(self, csv_path: str | None = None) -> dict[str, Any]:
+    def load_connect_targets(self, csv_path: CsvPath | None = None) -> dict[str, Any]:
         """Load profile credentials for the connect batch from ``csv_path``."""
         ...
 
@@ -261,7 +262,7 @@ class INineRouterClineProtocol(ABC):
         ...
 
     @abstractmethod
-    def load_connect_targets(self, csv_path: str | None = None) -> dict[str, Any]:
+    def load_connect_targets(self, csv_path: CsvPath | None = None) -> dict[str, Any]:
         """Load profile credentials for the connect batch from ``csv_path``."""
         ...
 

@@ -40,6 +40,7 @@ from modules.shared.src.taxonomy_common_constant import (
 from modules.shared.src.taxonomy_common_vo import (
     AuthUrl,
     BaseUrl,
+    CsvPath,
     EmailAddress,
     ProfileCount,
     ProfileName,
@@ -51,6 +52,7 @@ from .contract_9router_protocol import (
     INineRouterKilocodeProtocol,
 )
 from .taxonomy_9router_constant import (
+    NINE_ROUTER_KILOCODE_DEVICE_URL_PATTERN,
     NINE_ROUTER_KILOCODE_PROVIDER,
     NINE_ROUTER_KILOCODE_PROVIDER_PAGE,
     NINE_ROUTER_LOGIN_PATH,
@@ -58,38 +60,17 @@ from .taxonomy_9router_constant import (
 from .utility_9router_sqlite import (
     existing_provider_emails,
 )
+from .utility_profile_credential import (
+    load_profile_credentials_from_csv,
+)
+from .utility_profile_guard import (
+    brave_is_running,
+)
 
 logger = logging.getLogger(__name__)
 
 _DEFAULT_TIMEOUT_SECONDS: TimeoutSeconds = TimeoutSeconds(90)
 _DEFAULT_CHALLENGE_WAIT_SECONDS: TimeoutSeconds = TimeoutSeconds(900)
-
-_DEVICE_URL_RE = re.compile(r"https://app\.kilo\.ai/device-auth\?code=[A-Z0-9-]+")
-
-
-def _find_kilocode_add_button(page: Any) -> Any:
-    """Return the standalone "add Add" connection button on the kilocode page.
-
-    The 9router dashboard lists existing kilocode connections with per-row
-    Edit/Delete controls plus a single standalone "add Add" button that
-    generates a one-time device-auth code. Broad text regexes ("add connection",
-    "connect") match the "Test Connection" and "Add Model" buttons instead, so
-    this helper locates the button whose visible label is exactly "add Add".
-    Returns None when no enabled button with that label is visible.
-    """
-    for i in range(page.get_by_role("button").count()):
-        btn = page.get_by_role("button").nth(i)
-        try:
-            if not btn.is_visible():
-                continue
-            if btn.is_disabled():
-                continue
-        except (OSError, RuntimeError, ValueError, TimeoutError, PlaywrightError):
-            continue
-        label = btn.inner_text().strip().replace("\n", " ")
-        if label.lower() == "add add":
-            return btn
-    return None
 
 
 # ─── Block 1: Module Declaration ──────────────────────────
@@ -160,7 +141,9 @@ class KilocodeNineRouterAutomation(INineRouterKilocodeProtocol):
                 add_btn.click()
             m = None
             for _ in range(8):
-                m = _DEVICE_URL_RE.search(page.content())
+                m = re.compile(NINE_ROUTER_KILOCODE_DEVICE_URL_PATTERN).search(
+                    page.content()
+                )
                 if m:
                     break
                 page.wait_for_timeout(1000)
@@ -230,7 +213,9 @@ class KilocodeNineRouterAutomation(INineRouterKilocodeProtocol):
                 add_btn.click()
             m = None
             for _ in range(8):
-                m = _DEVICE_URL_RE.search(page.content())
+                m = re.compile(NINE_ROUTER_KILOCODE_DEVICE_URL_PATTERN).search(
+                    page.content()
+                )
                 if m:
                     break
                 page.wait_for_timeout(1000)
@@ -283,11 +268,9 @@ class KilocodeNineRouterAutomation(INineRouterKilocodeProtocol):
 
     def launch_brave_profile(self, profile: ProfileName | str) -> subprocess.Popen[Any]:
         """Launch Brave with the given profile on a CDP debugging port."""
+        from .utility_profile_guard import close_running_brave
+
         str(profile)
-        from modules.9router.src.utility_profile_guard import (
-            brave_is_running,
-            close_running_brave,
-        )
 
         if brave_is_running():
             logger.info("Closing active Brave to acquire CDP lock")
@@ -593,15 +576,36 @@ class KilocodeNineRouterAutomation(INineRouterKilocodeProtocol):
         logger.warning("Timed out waiting for kilocode connection of %s", email_str)
         return False
 
-    def load_connect_targets(self, csv_path: str | None = None) -> dict[str, Any]:
+    def load_connect_targets(self, csv_path: CsvPath | None = None) -> dict[str, Any]:
         """Load profile credentials for the connect batch from ``csv_path``."""
-        from modules.9router.src.utility_profile_credential import (
-            load_profile_credentials_from_csv,
-        )
-
-        path = csv_path or "profile.csv"
+        path = str(csv_path.value) if csv_path is not None else "profile.csv"
         records = load_profile_credentials_from_csv(path)
         out: dict[str, Any] = {}
         for name, record in records.items():
             out[name] = record
         return out
+
+
+def _find_kilocode_add_button(page: Any) -> Any:
+    """Return the standalone "add Add" connection button on the kilocode page.
+
+    The 9router dashboard lists existing kilocode connections with per-row
+    Edit/Delete controls plus a single standalone "add Add" button that
+    generates a one-time device-auth code. Broad text regexes ("add connection",
+    "connect") match the "Test Connection" and "Add Model" buttons instead, so
+    this helper locates the button whose visible label is exactly "add Add".
+    Returns None when no enabled button with that label is visible.
+    """
+    for i in range(page.get_by_role("button").count()):
+        btn = page.get_by_role("button").nth(i)
+        try:
+            if not btn.is_visible():
+                continue
+            if btn.is_disabled():
+                continue
+        except (OSError, RuntimeError, ValueError, TimeoutError, PlaywrightError):
+            continue
+        label = btn.inner_text().strip().replace("\n", " ")
+        if label.lower() == "add add":
+            return btn
+    return None

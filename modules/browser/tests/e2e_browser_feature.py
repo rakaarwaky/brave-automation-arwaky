@@ -6,7 +6,7 @@ The browser aggregate exposes an async context manager, not a typed request/resp
 from __future__ import annotations
 
 from modules.browser.src.root_browser_container import BrowserContainer
-from modules.shared.src.contract_browser_aggregate import IBrowserAggregate
+from modules.browser.src.contract_browser_aggregate import IBrowserAggregate
 
 
 class TestBrowserAggregateLifecycle:

@@ -19,7 +19,7 @@ from modules.profile.src.contract_profile_protocol import (
     IProfileResetterProtocol,
     IProfileSyncProtocol,
 )
-from modules.shared.src.contract_browser_aggregate import IBrowserAggregate
+from modules.browser.src.contract_browser_aggregate import IBrowserAggregate
 from modules.shared.src.taxonomy_common_error import (
     BraveAutomationError,
 )

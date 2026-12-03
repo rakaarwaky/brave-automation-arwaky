@@ -19,7 +19,7 @@ from modules.browser.src.contract_browser_protocol import (
     IBrowserResolverProtocol,
     IBrowserSelectorProtocol,
 )
-from modules.shared.src.contract_browser_aggregate import IBrowserAggregate
+from modules.browser.src.contract_browser_aggregate import IBrowserAggregate
 from modules.shared.src.taxonomy_common_vo import PortNumber
 
 

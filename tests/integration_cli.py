@@ -16,13 +16,13 @@ from modules.cli.src.surface_cli_command import CliCommandSurface
 from modules.shared.src.contract_9router_aggregate import (
     INineRouterAggregate,
 )
-from modules.shared.src.contract_browser_exec_aggregate import (
+from modules.browser.src.contract_browser_exec_aggregate import (
     IBrowserExecOrchestrator,
 )
-from modules.shared.src.contract_google_aggregate import IGoogleAggregate
-from modules.shared.src.contract_password_aggregate import IPasswordAggregate
-from modules.shared.src.contract_profile_aggregate import IProfileAggregate
-from modules.shared.src.contract_workspace_aggregate import (
+from modules.google.src.contract_google_aggregate import IGoogleAggregate
+from modules.password.src.contract_password_aggregate import IPasswordAggregate
+from modules.profile.src.contract_profile_aggregate import IProfileAggregate
+from modules.workspace.src.contract_workspace_aggregate import (
     IWorkspaceAggregate,
 )
 from modules.shared.src.taxonomy_common_vo import (

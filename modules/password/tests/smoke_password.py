@@ -16,7 +16,7 @@ from modules.password.src.contract_password_protocol import (
     IPasswordResetterProtocol,
 )
 from modules.password.src.root_password_container import PasswordContainer
-from modules.shared.src.contract_password_aggregate import IPasswordAggregate
+from modules.password.src.contract_password_aggregate import IPasswordAggregate
 from modules.shared.src.taxonomy_common_vo import (
     PasswordRequest,
     PasswordResponse,

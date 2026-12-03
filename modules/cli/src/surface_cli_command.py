@@ -17,11 +17,17 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any, cast
 
+from modules.browser.src.contract_browser_exec_aggregate import (
+    IBrowserExecOrchestrator,
+)
 from modules.cli.src.surface_cli_controller import run_interactive_wizard
 from modules.cli.src.surface_cli_router import build_cli_parser
 from modules.cli.src.surface_profile_command import cmd_profile_ensure
-from modules.shared.src.contract_browser_exec_aggregate import (
-    IBrowserExecOrchestrator,
+from modules.feature_9router.src.contract_9router_aggregate import (
+    INineRouterAggregate,
+)
+from modules.feature_9router.src.utility_profile_credential import (
+    load_profile_credentials_from_csv,
 )
 from modules.shared.src.taxonomy_common_error import (
     BraveAutomationError,
@@ -37,9 +43,6 @@ from modules.shared.src.taxonomy_common_vo import (
     ProfileRequest,
 )
 from modules.shared.src.utility_common_logger import logger
-from modules.9router.src.utility_profile_credential import (
-    load_profile_credentials_from_csv,
-)
 from modules.shared.src.utility_profile_discovery import (
     browser_user_data_dir,
     discover_profiles,
@@ -47,13 +50,11 @@ from modules.shared.src.utility_profile_discovery import (
 )
 
 _active_surface: CliCommandSurface | None = None
-from modules.9router.src.contract_9router_aggregate import (
-    INineRouterAggregate,
-)
-from modules.shared.src.contract_google_aggregate import IGoogleAggregate
-from modules.shared.src.contract_password_aggregate import IPasswordAggregate
-from modules.shared.src.contract_profile_aggregate import IProfileAggregate
-from modules.shared.src.contract_workspace_aggregate import (
+
+from modules.google.src.contract_google_aggregate import IGoogleAggregate
+from modules.password.src.contract_password_aggregate import IPasswordAggregate
+from modules.profile.src.contract_profile_aggregate import IProfileAggregate
+from modules.workspace.src.contract_workspace_aggregate import (
     IWorkspaceAggregate,
 )
 

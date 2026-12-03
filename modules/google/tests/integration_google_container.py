@@ -11,7 +11,7 @@ from modules.google.src.contract_google_protocol import (
     IGoogleSessionProtocol,
 )
 from modules.google.src.root_google_container import GoogleContainer
-from modules.shared.src.contract_google_aggregate import IGoogleAggregate
+from modules.google.src.contract_google_aggregate import IGoogleAggregate
 
 
 class TestGoogleContainerWiring:

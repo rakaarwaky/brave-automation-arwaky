@@ -18,7 +18,7 @@ from collections.abc import AsyncIterator, Mapping
 from contextlib import AbstractAsyncContextManager
 from typing import Any
 
-from modules.shared.src.contract_browser_aggregate import IBrowserAggregate
+from modules.browser.src.contract_browser_aggregate import IBrowserAggregate
 from modules.shared.src.taxonomy_common_error import BraveBrowserError
 from modules.shared.src.taxonomy_common_vo import (
     BrowserExecOp,

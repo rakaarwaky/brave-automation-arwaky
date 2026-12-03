@@ -17,14 +17,12 @@ import logging
 from collections.abc import Coroutine
 from typing import TYPE_CHECKING, Any
 
-from modules.9router.src.contract_9router_aggregate import (
-    INineRouterAggregate,
-)
-from modules.shared.src.contract_browser_aggregate import IBrowserAggregate
+from modules.browser.src.contract_browser_aggregate import IBrowserAggregate
 from modules.shared.src.taxonomy_common_vo import (
     AuthUrl,
     BaseUrl,
     CallbackUrl,
+    CsvPath,
     EmailAddress,
     OmniRouteRequest,
     OmniRouteResponse,
@@ -32,6 +30,7 @@ from modules.shared.src.taxonomy_common_vo import (
     TimeoutSeconds,
 )
 
+from .contract_9router_aggregate import INineRouterAggregate
 from .contract_9router_protocol import (
     BraveProcess,
     INineRouterAgyProtocol,
@@ -113,7 +112,8 @@ class NineRouterOrchestrator(INineRouterAggregate):
 
     def _run_agy_single(self, request: OmniRouteRequest) -> OmniRouteResponse:
         try:
-            creds = self.capability.load_connect_targets(request.csv_path)
+            _csv = CsvPath(request.csv_path) if request.csv_path else None
+            creds = self.capability.load_connect_targets(_csv)
             if request.profile_name not in creds:
                 return OmniRouteResponse(
                     op="agy_connect",
@@ -215,7 +215,8 @@ class NineRouterOrchestrator(INineRouterAggregate):
                     len(existing),
                     sorted(existing)[:5],
                 )
-            creds = self.capability.load_connect_targets(request.csv_path)
+            _csv = CsvPath(request.csv_path) if request.csv_path else None
+            creds = self.capability.load_connect_targets(_csv)
             total = len(creds)
             for idx, (profile_name, account) in enumerate(creds.items(), start=1):
                 acct_email = str(self.capability.normalize_email(account))
@@ -345,7 +346,8 @@ class NineRouterOrchestrator(INineRouterAggregate):
 
         import time as _time
 
-        targets = self.kilocode.load_connect_targets(request.csv_path)
+        _csv = CsvPath(request.csv_path) if request.csv_path else None
+        targets = self.kilocode.load_connect_targets(_csv)
         if request.profile_name:
             if request.profile_name not in targets:
                 return OmniRouteResponse(
@@ -497,7 +499,8 @@ class NineRouterOrchestrator(INineRouterAggregate):
 
         import time as _time
 
-        targets = self.cline.load_connect_targets(request.csv_path)
+        _csv = CsvPath(request.csv_path) if request.csv_path else None
+        targets = self.cline.load_connect_targets(_csv)
         if request.profile_name:
             if request.profile_name not in targets:
                 return OmniRouteResponse(

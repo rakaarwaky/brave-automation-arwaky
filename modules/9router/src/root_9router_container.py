@@ -11,10 +11,7 @@ from __future__ import annotations
 import logging
 from functools import cached_property
 
-from modules.9router.src.contract_9router_aggregate import (
-    INineRouterAggregate,
-)
-from modules.shared.src.contract_browser_aggregate import IBrowserAggregate
+from modules.browser.src.contract_browser_aggregate import IBrowserAggregate
 from modules.shared.src.taxonomy_common_vo import (
     OmniRouteRequest,
     OmniRouteResponse,
@@ -24,6 +21,7 @@ from .agent_9router_orchestrator import NineRouterOrchestrator
 from .capabilities_agy_9router import AgyNineRouterAutomation
 from .capabilities_cline_9router import ClineNineRouterAutomation
 from .capabilities_kilocode_9router import KilocodeNineRouterAutomation
+from .contract_9router_aggregate import INineRouterAggregate
 from .contract_9router_protocol import (
     INineRouterAgyProtocol,
     INineRouterClineProtocol,

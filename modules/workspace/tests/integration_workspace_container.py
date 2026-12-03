@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from modules.shared.src.contract_workspace_aggregate import (
+from modules.workspace.src.contract_workspace_aggregate import (
     IWorkspaceAggregate,
 )
 from modules.workspace.src.root_workspace_container import WorkspaceContainer

@@ -11,8 +11,8 @@ import concurrent.futures
 from collections.abc import Coroutine
 from typing import Any
 
-from modules.shared.src.contract_browser_aggregate import IBrowserAggregate
-from modules.shared.src.contract_google_aggregate import IGoogleAggregate
+from modules.browser.src.contract_browser_aggregate import IBrowserAggregate
+from modules.google.src.contract_google_aggregate import IGoogleAggregate
 from modules.shared.src.taxonomy_common_error import (
     BraveAutomationError,
     ConfigurationError,

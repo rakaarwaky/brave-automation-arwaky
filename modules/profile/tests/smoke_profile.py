@@ -11,7 +11,7 @@ from modules.profile.src.contract_profile_protocol import (
     IProfileResetterProtocol,
     IProfileSyncProtocol,
 )
-from modules.shared.src.contract_profile_aggregate import IProfileAggregate
+from modules.profile.src.contract_profile_aggregate import IProfileAggregate
 from modules.shared.src.taxonomy_common_vo import ProfileRequest, ProfileResponse
 
 
