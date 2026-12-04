@@ -168,3 +168,10 @@ credentials adhering strictly to the native Chromium Password Manager CSV format
 | Backlog | Task tracking for the native password manager feature | [BACKLOG.md](BACKLOG.md) |
 | Roadmap | Timeline, phasing, and dependencies | [ROADMAP.md](../../ROADMAP.md) |
 | Architecture | System boundaries, tech stack, and infra | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
+
+## Status — current state
+
+What is true now (as of 2026-12-04, at HEAD `75bc27f`), with evidence:
+
+- All four FR-PASSWORD capabilities are implemented in `modules/password/src`; the CLI exposes `baa password {list,generate,export,import,reset}` (`baa --help`).
+- Evidence: 9 passed test; 19 passed test (2026-12-04).

@@ -132,3 +132,10 @@ request to the underlying feature aggregates (`profile`, `password`, `google`,
 | Backlog | Task tracking for the command-line interface feature | [BACKLOG.md](BACKLOG.md) |
 | Roadmap | Timeline, phasing, and dependencies | [ROADMAP.md](../../ROADMAP.md) |
 | Architecture | System boundaries, tech stack, and infra | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
+
+## Status — current state
+
+What is true now (as of 2026-12-04, at HEAD `75bc27f`), with evidence:
+
+- All three FR-CLI capabilities are implemented in `modules/cli/src`; the CLI exposes `baa {interactive,init,profile,password,google,nr,browser}` plus `--version` and `--list` flags (`baa --help`).
+- Evidence: CLI routing and interactive-mode tests pass in the full suite (262 passed, 1 skipped, 2026-12-04).

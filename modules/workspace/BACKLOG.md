@@ -2,7 +2,7 @@
 
 ## Progress Overview
 
-Done: `pytest modules/workspace/tests -q` → 1 passed, at HEAD, on 2026-10-15 In Progress: None Blocked: None Next Action: None
+All three FR-WORKSPACE capabilities (symlink/XDG provisioning, artifact provisioning, composite initialization) are implemented and exercised by `baa init`. No open workspace work items.
 
 ## Backlog Status
 
@@ -10,31 +10,31 @@ Done: `pytest modules/workspace/tests -q` → 1 passed, at HEAD, on 2026-10-15 I
 
 | Aspect | Detail |
 |--------|--------|
-| State | New |
-| Done | — |
+| State | Done |
+| Done | `baa init` creates `.baa/` symlinks to `$XDG_STATE_HOME/baa` and `$XDG_DATA_HOME/baa`; `pytest tests/contract_workspace.py -q` → 3 passed at HEAD `75bc27f` (2026-12-04) |
 | In Progress | None |
 | Risk | None |
-| Updated | 2026-11-04 |
+| Updated | 2026-12-04 |
 
 ### FR-WORKSPACE-002: Workspace Artifact Provisioning
 
 | Aspect | Detail |
 |--------|--------|
-| State | New |
-| Done | — |
+| State | Done |
+| Done | Template `profile.csv` and `.gitignore` rules provisioned with 0600 on private artifacts |
 | In Progress | None |
 | Risk | None |
-| Updated | 2026-11-04 |
+| Updated | 2026-12-04 |
 
 ### FR-WORKSPACE-003: Composite Workspace Initialization
 
 | Aspect | Detail |
 |--------|--------|
-| State | New |
-| Done | — |
+| State | Done |
+| Done | `baa init` runs symlink + artifact provisioning as one composite step |
 | In Progress | None |
 | Risk | None |
-| Updated | 2026-11-04 |
+| Updated | 2026-12-04 |
 
 ## Reference
 

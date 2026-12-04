@@ -49,3 +49,10 @@ The shared layer manages XDG base directory paths, profile metadata (Local State
 | Backlog | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |
 | Roadmap | Timeline, phasing, and dependencies | [ROADMAP.md](../../ROADMAP.md) |
 | Architecture | System boundaries, tech stack, and infra | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
+
+## Status — current state
+
+What is true now (as of 2026-12-04, at HEAD `75bc27f`), with evidence:
+
+- All five DT-SHARED data shapes are in use: CSV parsing (FR-SHARED-005), Local State read/write (profile feature), Login Data SQLite inject/wipe (password feature), session cookie files under `$XDG_DATA_HOME/baa/session/`, and the XDG 0700/0600 layout created by `baa init`.
+- Evidence: full suite `pytest tests/ -q` → 262 passed, 1 skipped; `lint-arwaky-cli scan modules` → 0 violations.

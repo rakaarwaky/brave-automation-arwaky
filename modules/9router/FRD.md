@@ -120,3 +120,11 @@ names cannot start with a digit it is imported via ``importlib`` as
 | Backlog | Task tracking for the 9router provider automation feature | [BACKLOG.md](BACKLOG.md) |
 | Roadmap | Timeline, phasing, and dependencies | [ROADMAP.md](../../ROADMAP.md) |
 | Architecture | System boundaries, tech stack, and infra | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
+
+## Status — current state
+
+What is true now (as of 2026-12-04, at HEAD `75bc27f`), with evidence:
+
+- All three FR-NR capabilities are implemented in `modules/9router/src` with the shared kernel in `modules/shared/src/9router` (imported via the `modules.shared.src.ninerouter` alias).
+- `baa nr {agy,kilocode,cline}` dispatches through the NineRouterOrchestrator aggregate (`baa nr --help`).
+- Live-dashboard validation against `http://localhost:20128/dashboard/` is the open item; unit/contract test coverage is still thin compared to the other features (see [BACKLOG.md](BACKLOG.md)).

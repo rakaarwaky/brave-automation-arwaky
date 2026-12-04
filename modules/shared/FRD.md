@@ -276,3 +276,11 @@ XDG directory resolution, structured logging with secret redaction, browser
 | Backlog | Task tracking for the shared foundation feature | [BACKLOG.md](BACKLOG.md) |
 | Roadmap | Timeline, phasing, and dependencies | [ROADMAP.md](../../ROADMAP.md) |
 | Architecture | System boundaries, tech stack, and infra | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
+
+## Status — current state
+
+What is true now (as of 2026-12-04, at HEAD `75bc27f`), with evidence:
+
+- All seven FR-SHARED capabilities are implemented in `modules/shared/src`; every feature module imports its VOs, contracts, and utilities from the shared layer (`lint-arwaky-cli scan modules` → 0 violations).
+- Evidence: TOTP unit tests (6 passed) and filesystem tests pass in the full suite (262 passed, 1 skipped, 2026-12-04).
+- The shared 9router kernel lives under `modules/shared/src/9router` and is imported through the `modules.shared.src.ninerouter` alias.

@@ -132,3 +132,10 @@ The module follows the **1 FR = 1 Capability** design, where each Functional Req
 | Backlog | Task tracking for the workspace provisioner feature | [BACKLOG.md](BACKLOG.md) |
 | Roadmap | Timeline, phasing, and dependencies | [ROADMAP.md](../../ROADMAP.md) |
 | Architecture | System boundaries, tech stack, and infra | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
+
+## Status — current state
+
+What is true now (as of 2026-12-04, at HEAD `75bc27f`), with evidence:
+
+- All three FR-WORKSPACE capabilities are implemented in `modules/workspace/src`; `baa init` exercises the composite initialization path.
+- Evidence: 3 passed test (2026-12-04).

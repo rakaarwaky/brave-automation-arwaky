@@ -1,6 +1,6 @@
 ---
 trigger: always
-description: "{{Project}} operational guide."
+description: "brave-automation-arwaky (`baa`) operational guide."
 ---
 
 # brave-automation-arwaky (`baa`)
@@ -9,9 +9,10 @@ description: "{{Project}} operational guide."
 
 `baa` is a Linux CLI that provisions local Brave browser profiles into Chromium's
 `Local State`, generates native Chromium Password Manager CSV imports, and automates
-Google login/logout/session persistence across isolated profiles. The pipeline runs
-discovery → provisioning → launch → automation → persistence, orchestrated by per-feature
-orchestrator agents behind single aggregates, wired in the CLI root container.
+Google login/logout/session persistence and 9router provider connections across
+isolated profiles. The pipeline runs discovery → provisioning → launch → automation
+→ persistence, orchestrated by per-feature orchestrator agents behind single
+aggregates, wired in the CLI root container.
 
 ## Runtime
 
@@ -31,16 +32,19 @@ orchestrator agents behind single aggregates, wired in the CLI root container.
 .
 ├── AGENTS.md      # this operational guide
 ├── PRD.md         # product requirements
-├── ARCHITECTURE.md# layering and contracts
+├── ROADMAP.md     # timeline and PR status
+├── CONTRIBUTING.md# branch, commit, and PR conventions
+├── ARCHITECTURE.md# AES layering rules and contracts
 ├── README.md      # usage and install
 ├── modules/
-│   ├── shared/      # taxonomy VOs, constants, errors, contracts, utilities
-│   ├── browser/     # Brave process lifecycle and CDP connection feature
-│   ├── profile/     # Brave profile provisioning feature
-│   ├── password/    # native password manager CSV feature
-│   ├── google/      # Google login/logout/session feature
-│   ├── workspace/   # workspace initialization feature
-│   └── cli/         # argparse surface and CLI root container
+│   ├── shared/    # taxonomy VOs, constants, errors, contracts, utilities (+ DATA.md)
+│   ├── browser/   # Brave process lifecycle and CDP connection feature
+│   ├── profile/   # Brave profile provisioning feature
+│   ├── password/  # native password manager CSV feature
+│   ├── google/    # Google login/logout/session feature
+│   ├── 9router/   # 9router provider-connection feature (imported as modules.9router)
+│   ├── workspace/ # workspace initialization feature
+│   └── cli/       # argparse surface and CLI root container
 └── tests/         # contract, unit, integration, e2e tests
 ```
 
@@ -48,12 +52,12 @@ orchestrator agents behind single aggregates, wired in the CLI root container.
 
 | Category | Command | Scope | CI Gate |
 |----------|---------|-------|---------|
-| Test (all) | `python3 -m pytest tests/ -q` | whole suite | ci.yml |
-| Test (area) | `python3 -m pytest tests/unit_password_manager.py -q` | one area | ci.yml |
-| Test (file) | `python3 -m pytest tests/contract_browser.py -q` | one file | ci.yml |
-| Lint | `python3 -m ruff check modules` | style + imports | ci.yml |
-| Type Check | `python3 -m mypy modules` | types | ci.yml |
-| Arch Scan | `lint-arwaky scan modules` | architecture scanner | ci.yml |
+| Test (all) | `python3 -m pytest tests/ -q` | whole suite | ci.yml: test |
+| Test (area) | `python3 -m pytest tests/unit_password_manager.py -q` | one area | ci.yml: test |
+| Test (file) | `python3 -m pytest tests/contract_browser.py -q` | one file | ci.yml: test |
+| Lint | `python3 -m ruff check modules` | style + imports | — |
+| Type Check | `python3 -m mypy modules` | types | — |
+| Arch Scan | `lint-arwaky-cli scan modules` | architecture scanner | ci.yml: lint |
 
 ## Reference
 
@@ -65,3 +69,13 @@ orchestrator agents behind single aggregates, wired in the CLI root container.
 | ARCHITECTURE | Layering, contracts, and naming | [ARCHITECTURE.md](ARCHITECTURE.md) |
 | README | Usage, install, and quick start | [README.md](README.md) |
 | FRD | Per-feature contracts | `modules/<feature>/FRD.md` |
+
+## Status — current state
+
+What is true now (as of 2026-12-04, at HEAD `75bc27f`), with evidence:
+
+- Test suite: `python3 -m pytest tests/ -q` → 262 passed, 1 skipped.
+- Lint: `ruff check modules` → all checks passed.
+- Arch scan: `lint-arwaky-cli scan modules` → 0 violations.
+- Type check: `mypy modules` reports 58 pre-existing errors across 12 files (baseline; not a CI gate).
+- Note: `lint-arwaky-cli` v3.18.8 has no `docs` subcommand, so doc verification runs through `lint-arwaky-cli scan` plus manual cross-link checks.
