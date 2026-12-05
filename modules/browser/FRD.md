@@ -314,11 +314,3 @@ connections through Playwright.
 | Backlog | Task tracking for the browser automation & cdp feature | [BACKLOG.md](BACKLOG.md) |
 | Roadmap | Timeline, phasing, and dependencies | [ROADMAP.md](../../ROADMAP.md) |
 | Architecture | System boundaries, tech stack, and infra | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
-
-## Status — current state
-
-What is true now (as of 2026-12-04, at HEAD `75bc27f`), with evidence:
-
-- All eight FR-BROWSER capabilities are implemented in `modules/browser/src`; `baa browser exec` and `baa browser screenshot` dispatch through the composite driver facade (`baa --help`).
-- Evidence: 8 passed test (2026-12-04); full suite `pytest tests/ -q` → 262 passed, 1 skipped.
-- The p95 latency / success-rate metrics are design targets, measured by `modules/browser/benches`.

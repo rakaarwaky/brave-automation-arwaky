@@ -188,11 +188,3 @@ Maintain shared value objects, error hierarchies, contract ABCs, and cross-cutti
 |----------|---------|------|
 | ROADMAP | Timeline, phasing, and dependencies | [ROADMAP.md](ROADMAP.md) |
 | Architecture | System boundaries, tech stack, and infra | [ARCHITECTURE.md](ARCHITECTURE.md) |
-
-## Status — current state
-
-What is true now (as of 2026-12-04, at HEAD `75bc27f`), with evidence:
-
-- All eight PR-BAA entries are implemented in `modules/` (browser, profile, password, google, 9router, workspace, shared, cli); the CLI exposes `init`, `profile`, `password`, `google`, `nr`, `browser`, and `interactive` subcommands (`baa --help`).
-- Evidence: `pytest tests/ -q` → 262 passed, 1 skipped (2026-12-04); `ruff check modules` → clean; `lint-arwaky-cli scan modules` → 0 violations.
-- PR-BAA-008 (9router) remains In Progress pending live-dashboard integration validation — see [ROADMAP.md](ROADMAP.md).

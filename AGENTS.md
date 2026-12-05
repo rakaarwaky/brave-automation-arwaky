@@ -69,13 +69,3 @@ aggregates, wired in the CLI root container.
 | ARCHITECTURE | Layering, contracts, and naming | [ARCHITECTURE.md](ARCHITECTURE.md) |
 | README | Usage, install, and quick start | [README.md](README.md) |
 | FRD | Per-feature contracts | `modules/<feature>/FRD.md` |
-
-## Status — current state
-
-What is true now (as of 2026-12-04, at HEAD `75bc27f`), with evidence:
-
-- Test suite: `python3 -m pytest tests/ -q` → 262 passed, 1 skipped.
-- Lint: `ruff check modules` → all checks passed.
-- Arch scan: `lint-arwaky-cli scan modules` → 0 violations.
-- Type check: `mypy modules` reports 58 pre-existing errors across 12 files (baseline; not a CI gate).
-- Note: `lint-arwaky-cli` v3.18.8 has no `docs` subcommand, so doc verification runs through `lint-arwaky-cli scan` plus manual cross-link checks.

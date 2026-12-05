@@ -276,10 +276,3 @@ metadata into Chromium's `Local State` JSON, creation of profile `Preferences`,
 | Backlog | Task tracking for the brave profile management feature | [BACKLOG.md](BACKLOG.md) |
 | Roadmap | Timeline, phasing, and dependencies | [ROADMAP.md](../../ROADMAP.md) |
 | Architecture | System boundaries, tech stack, and infra | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
-
-## Status — current state
-
-What is true now (as of 2026-12-04, at HEAD `75bc27f`), with evidence:
-
-- All seven FR-PROFILE capabilities are implemented in `modules/profile/src`; the CLI exposes `baa profile {list,ensure,import,export,reset,rename,reconcile,sync}` (`baa --help`).
-- Evidence: profile contract tests (9 passed) and provisioning unit tests (37 passed) run green; sync tests pass in the full suite (262 passed, 1 skipped, 2026-12-04).

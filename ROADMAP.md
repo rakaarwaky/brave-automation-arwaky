@@ -75,9 +75,3 @@ Seven of eight project requirements are Done and shipping: browser process/CDP, 
 |---|---|---|
 | PRD | Business goals, user stories, and scope | [PRD.md](PRD.md) |
 | Architecture | System boundaries, tech stack, and infra | [ARCHITECTURE.md](ARCHITECTURE.md) |
-## Status — current state
-
-What is true now (as of 2026-12-04, at HEAD `75bc27f`), with evidence:
-
-- Seven of eight PR-BAA entries are Done: browser, CLI, Google, password, profile, and shared/workspace features all ship with passing contract + unit tests (full suite 262 passed, 1 skipped).
-- PR-BAA-008 (9router) is In Progress: capabilities are implemented and `baa nr` dispatches, but live-dashboard validation against `http://localhost:20128/dashboard/` is still open.

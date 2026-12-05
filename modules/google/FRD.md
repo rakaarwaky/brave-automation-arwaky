@@ -132,11 +132,3 @@ DevTools Protocol (CDP) and native session cookie persistence.
 | Backlog | Task tracking for the google automation feature | [BACKLOG.md](BACKLOG.md) |
 | Roadmap | Timeline, phasing, and dependencies | [ROADMAP.md](../../ROADMAP.md) |
 | Architecture | System boundaries, tech stack, and infra | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
-
-## Status — current state
-
-What is true now (as of 2026-12-04, at HEAD `75bc27f`), with evidence:
-
-- All three FR-GOOGLE capabilities are implemented in `modules/google/src`; the CLI exposes `baa google {login,logout,session list|clear}` (`baa --help`).
-- Evidence: 5 passed test; 15 passed test (2026-12-04).
-- One skip in the corresponding unit test file is a live-session dogfood guard that skips when no Google session is available.
