@@ -2,7 +2,7 @@
 
 ## Progress Overview
 
-Done: `pytest modules/google/tests -q` → 8 passed at HEAD, on 2026-10-15 In Progress: None Blocked: None Next Action: None — no open rows
+All three FR-GOOGLE capabilities (login, logout, session storage) are implemented and exposed through `baa google {login,logout,session list|clear}`. No open Google work items.
 
 ## Backlog Status
 
@@ -10,31 +10,31 @@ Done: `pytest modules/google/tests -q` → 8 passed at HEAD, on 2026-10-15 In Pr
 
 | Aspect | Detail |
 |--------|--------|
-| State | New |
-| Done | — |
+| State | Done |
+| Done | `baa google login` implements TOTP-aware login with challenge polling; `pytest tests/contract_google.py -q` → 5 passed at HEAD `75bc27f` (2026-12-04) |
 | In Progress | None |
-| Risk | None |
-| Updated | 2026-11-04 |
+| Risk | Manual CAPTCHA/2FA intervention still required for accounts that serve a challenge |
+| Updated | 2026-12-04 |
 
 ### FR-GOOGLE-002: Google Logout Automation
 
 | Aspect | Detail |
 |--------|--------|
-| State | New |
-| Done | — |
+| State | Done |
+| Done | `baa google logout` signs out and purges session cookies |
 | In Progress | None |
 | Risk | None |
-| Updated | 2026-11-04 |
+| Updated | 2026-12-04 |
 
 ### FR-GOOGLE-003: Google Session Storage
 
 | Aspect | Detail |
 |--------|--------|
-| State | New |
-| Done | — |
+| State | Done |
+| Done | `baa google session list|clear` persists/retrieves/clears session cookies under `$XDG_DATA_HOME/baa/session/<profile>/` |
 | In Progress | None |
-| Risk | None |
-| Updated | 2026-11-04 |
+| Risk | One unit test (`unit_google_automation.py`) skips by design when no live Google session is available (2026-12-04) |
+| Updated | 2026-12-04 |
 
 ## Reference
 
