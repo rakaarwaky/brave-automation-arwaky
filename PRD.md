@@ -37,6 +37,8 @@
 - XDG-compliant workspace initialization (`baa init`).
 - Headless/CDP browser subprocess management with Playwright.
 - Google account login automation, dynamic RFC 6238 TOTP 2FA handling, and session cookie persistence driven by `profile.csv`.
+- 9router gateway provider-connection automation (Antigravity, Kilo Code, Cline) via `baa nr`.
+- Browser automation primitives (tab, navigation, screenshot) over per-profile CDP sessions.
 
 ### Out of Scope
 
@@ -162,29 +164,23 @@ Discover, register, backup, reconcile, and sync Brave profiles in Chromium Local
 2. `baa profile ensure` registers missing profiles into Local State.
 3. `baa profile sync` connects profiles into sync chains.
 
-### PR-BAA-007: Workspace Module
+### PR-BAA-007: Shared Foundation and Workspace Module
 
 #### User Stories
 
 | As a | I want | So that | Priority |
 |------|--------|---------|----------|
-| Developer | Consistent taxonomy Value Objects, contracts, and utilities | Features interoperate cleanly across strict architecture layers | P2 |
+| Developer | Consistent taxonomy value objects, domain contracts, shared utilities, and a reproducible XDG workspace | Features interoperate cleanly across strict architecture layers and every `baa` run starts from the same local layout | P2 |
 
 #### Proposed Solution
 
-Maintain shared value objects, error hierarchies, contract ABCs, and cross-cutting filesystem and logging utilities in a common shared layer.
+Maintain shared value objects, error hierarchies, contract ABCs, and cross-cutting filesystem and logging utilities in a common shared layer. Provision XDG directories, configure local `.baa/` symlinks, produce a template `profile.csv`, and set up gitignore rules via `baa init`.
 
 #### Main User Flow
 
-1. Feature modules import value objects and protocol contracts from shared.
+1. Feature modules import value objects and protocol contracts from the shared layer.
 2. Boundary crossings enforce taxonomy types instead of raw primitives.
-3. Shared utilities provide consistent path, logging, and cryptographic primitives.
-
-Provision XDG directories, configure local symlinks, produce template `profile.csv`, and set up gitignore rules via `baa init`.
-
-1. User runs `baa init`.
-2. Workspace provisioner creates XDG directories and `.baa/` symlinks.
-3. Template `profile.csv` and default configs are established.
+3. `baa init` creates XDG directories, `.baa/` symlinks, and the template `profile.csv`.
 
 ## Reference
 
