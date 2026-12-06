@@ -2,13 +2,7 @@
 
 ## Progress Overview
 
-Done: 9router feature module scaffolded with capabilities (agy /
-kilocode / cline), agent, root container, shared kernel (taxonomy /
-contract / utility) in `modules/shared/src/9router` (imported via the
-`ninerouter` alias).
-Blocked: None
-Next Action: Unit/contract tests + live integration against
-`http://localhost:20128/dashboard/` with a valid 9router dashboard password.
+The 9router feature module is scaffolded with capabilities (agy / kilocode / cline), agent, root container, and shared kernel in `modules/shared/src/9router` (imported via the `ninerouter` alias). The CLI exposes `baa nr {agy,kilocode,cline}`. Live-dashboard integration against `http://localhost:20128/dashboard/` with a valid dashboard password remains the open item.
 
 ## Backlog Status
 
@@ -17,30 +11,30 @@ Next Action: Unit/contract tests + live integration against
 | Aspect | Detail |
 |--------|--------|
 | State | In Progress |
-| Done | Capability + protocol + aggregate wiring for 9router (`antigravity`) |
-| In Progress | Unit/contract tests, live dashboard validation |
+| Done | Capability + protocol + aggregate wiring for 9router (`antigravity`); `baa nr agy` dispatches through the dashboard dialog flow |
+| In Progress | Live dashboard validation, unit/contract tests against `~/.9router/db/data.sqlite` |
 | Risk | Requires manual CAPTCHA/2FA intervention for some Google accounts |
-| Updated | 2026-12-01 |
+| Updated | 2026-12-04 |
 
 ### FR-NR-002: Kilocode Provider Connection
 
 | Aspect | Detail |
 |--------|--------|
 | State | In Progress |
-| Done | Capability + protocol + aggregate wiring |
-| In Progress | Unit/contract tests, live dashboard validation |
+| Done | Capability + protocol + aggregate wiring; `baa nr kilocode` drives device-auth |
+| In Progress | Live dashboard validation, unit/contract tests |
 | Risk | None |
-| Updated | 2026-12-01 |
+| Updated | 2026-12-04 |
 
 ### FR-NR-003: Cline Provider Connection
 
 | Aspect | Detail |
 |--------|--------|
 | State | In Progress |
-| Done | Protocol + capability wired through aggregate |
-| In Progress | Unit/contract tests, live dashboard validation |
+| Done | Protocol + capability wired through aggregate; `baa nr cline` drives OAuth redirect |
+| In Progress | Live dashboard validation, unit/contract tests |
 | Risk | Requires manual CAPTCHA/2FA intervention for some Google accounts |
-| Updated | 2026-12-01 |
+| Updated | 2026-12-04 |
 
 ## Reference
 
