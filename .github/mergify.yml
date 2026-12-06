@@ -1,6 +1,6 @@
 defaults:
   queue_rule:
-    update_method: merge
+    update_method: rebase
     merge_method: squash
     checks_timeout: 15m
     merge_conditions:
@@ -8,7 +8,7 @@ defaults:
       - check-success = test
 
 merge_queue:
-  max_parallel_checks: 1
+  max_parallel_checks: 2
   status_comments: outcomes
   queue_controls_comment: true
 
@@ -40,9 +40,6 @@ pull_request_rules:
 
   - name: auto-merge-queue
     conditions:
-      - or:
-          - check-success=~ci
-          - check-neutral=~ci
       - -draft
       - -closed
       - author = rakaarwaky
