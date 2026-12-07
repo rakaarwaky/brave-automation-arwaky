@@ -2,7 +2,12 @@
 
 ## Progress Overview
 
-Seven of eight project requirements are Done and shipping: browser process/CDP, the CLI command surface, Google session automation, password storage, profile lifecycle, and the shared foundation + workspace. One entry — 9router provider automation — is In Progress, pending live-dashboard validation.
+Seven of eight project requirements are Done and shipping: browser process/CDP,
+the CLI command surface (including the interactive menu), Google session
+automation, password storage, profile lifecycle, and the shared foundation +
+workspace. The 9router provider-connection feature shipped in v0.3.0 with the
+interactive 9router provider menu wired into `baa interactive`; its remaining
+work is live-dashboard validation.
 
 ## Roadmap Status
 
@@ -40,7 +45,7 @@ Seven of eight project requirements are Done and shipping: browser process/CDP, 
 | Priority | P2 |
 | State | In Progress |
 | Backlog | [BACKLOG.md](modules/9router/BACKLOG.md) |
-| Updated | 2026-12-04 |
+| Updated | 2026-12-07 |
 
 ### PR-BAA-005: Password Storage Management
 
