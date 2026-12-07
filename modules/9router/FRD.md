@@ -16,10 +16,12 @@ OAuth-redirect provider connections.
   column (not ``provider_connections`` + ``payload`` JSON).
 
 The feature package is named ``modules/9router``; because Python package
-names cannot start with a digit it is imported via ``importlib`` as
-``modules.9router``. Its shared kernel (taxonomy, contracts, utility) lives in
-``modules/shared/src/9router`` and is imported through the
-``modules.shared.src.ninerouter`` alias.
+names cannot start with a digit it is imported through a digit-safe
+``sys.modules`` alias registered in the shared kernel. Production source
+and tests import the package as ``modules.feature_9router``; the legacy
+``modules.shared.src.ninerouter`` alias now re-points at the flat shared
+kernel package itself (the feature's own protocol, taxonomy, and utility
+layers live flat in ``modules/9router/src``).
 
 ## Functional Requirements
 

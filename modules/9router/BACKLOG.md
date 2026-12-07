@@ -2,7 +2,14 @@
 
 ## Progress Overview
 
-The 9router feature module is scaffolded with capabilities (agy / kilocode / cline), agent, root container, and shared kernel in `modules/shared/src/9router` (imported via the `ninerouter` alias). The CLI exposes `baa nr {agy,kilocode,cline}`. Live-dashboard integration against `http://localhost:20128/dashboard/` with a valid dashboard password remains the open item.
+The 9router feature module ships capabilities (agy / kilocode / cline), the
+orchestrator, the root container, and the shared kernel in
+`modules/shared/src` (the package is imported through the digit-safe
+`modules.feature_9router` alias; the legacy `modules.shared.src.ninerouter`
+alias now re-points at the flat shared kernel package itself). The CLI exposes
+`baa nr {agy,kilocode,cline}` and the interactive 9router provider-connections
+menu. Live-dashboard validation against `http://localhost:20128/dashboard/`
+with a valid dashboard password remains the open item.
 
 ## Backlog Status
 
