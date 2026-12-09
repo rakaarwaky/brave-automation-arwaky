@@ -63,7 +63,7 @@ jobs:
       - name: Determine next version
         id: version
         run: |
-          last_tag=$(git tag --merged HEAD --sort=-v:refname | grep -E '^v[0-9]+\\.[0-9]+\\.[0-9]+$' | head -1 || true)
+          last_tag=$(git tag --merged HEAD --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -1 || true)
           if [ -z "$last_tag" ]; then
             base="0.0.0"
           else
@@ -133,7 +133,7 @@ jobs:
         id: version
         run: |
           RAW_SUBJECT=$(git log -1 --format=%s "${{ github.event.pull_request.merge_commit_sha }}")
-          VERSION=$(echo "$RAW_SUBJECT" | sed -E -e 's/^chore\\(release\\):[[:space:]]*v?//' -e 's/[[:space:]]*\\(#[0-9]+\\)$//' | xargs)
+          VERSION=$(echo "$RAW_SUBJECT" | sed -E -e 's/^chore\(release\):[[:space:]]*v?//' -e 's/[[:space:]]*\(#[0-9]+\)$//' | xargs)
           echo "tag=${VERSION}" >> "$GITHUB_OUTPUT"
 
       - name: Create and push tag
