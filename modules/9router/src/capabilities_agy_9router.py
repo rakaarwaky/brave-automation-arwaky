@@ -484,7 +484,10 @@ class AgyNineRouterAutomation(INineRouterAgyProtocol):
             def _capture_request(req: Any) -> None:
                 nonlocal callback_url
                 u = req.url
-                if "localhost:51121" in u or ("code=" in u and "localhost" in u):
+                # A valid callback is the Antigravity local server (localhost:51121).
+                # A bare "code=" on accounts.google.com is the consent redirect and
+                # never reaches the local server, so it must not overwrite.
+                if "localhost:51121" in u:
                     callback_url = u
                     logger.info("Captured agy callback request URL: %s", u[:120])
 
@@ -518,9 +521,7 @@ class AgyNineRouterAutomation(INineRouterAgyProtocol):
                         "callback_url": callback_url,
                     }
 
-                if "localhost:51121/oauth/callback" in cur or (
-                    "code=" in cur and "localhost" in cur
-                ):
+                if "localhost:51121/oauth/callback" in cur:
                     callback_url = cur
                     logger.info("Captured agy callback URL: %s", callback_url[:120])
                     try:
@@ -708,13 +709,12 @@ class AgyNineRouterAutomation(INineRouterAgyProtocol):
                         body,
                         re.IGNORECASE,
                     ):
-                        logger.warning("Google security challenge for %s", email_str)
-                        page.close()
-                        return {
-                            "ok": False,
-                            "email": email_str,
-                            "message": "security_challenge",
-                        }
+                        logger.warning(
+                            "Google security challenge for %s — waiting for manual resolution",
+                            email_str,
+                        )
+                        page.wait_for_timeout(3_000)
+                        continue
 
                     if "myaccount.google.com" in cur:
                         try:
@@ -760,11 +760,21 @@ class AgyNineRouterAutomation(INineRouterAgyProtocol):
                         continue
 
                     logger.debug("Google page state unclear, waiting...")
-                    page.wait_for_timeout(1000)
+                    try:
+                        page.wait_for_timeout(1000)
+                    except (TargetClosedError, OSError, RuntimeError, ValueError):
+                        page.close()
+                        logger.warning("agy auth interrupted for %s (browser closed).", email_str)
+                        return {"ok": False, "email": email_str, "message": "browser_closed"}
                     continue
 
                 logger.debug("Waiting on unknown page: %s", cur[:120])
-                page.wait_for_timeout(1000)
+                try:
+                    page.wait_for_timeout(1000)
+                except (TargetClosedError, OSError, RuntimeError, ValueError):
+                    page.close()
+                    logger.warning("agy auth interrupted for %s (browser closed).", email_str)
+                    return {"ok": False, "email": email_str, "message": "browser_closed"}
 
             page.close()
             logger.warning("agy auth timed out for %s.", email_str)
