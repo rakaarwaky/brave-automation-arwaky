@@ -91,8 +91,11 @@ def brave_is_running(user_data_dir: Path | str | None = None) -> bool | None:
             return True
         if sock_state is False:
             return False
-        return None
+        # No lock and no socket → no running instance
+        return False
     except OSError:
+        if sock_state is True:
+            return True
         return None
 
     host, _, pid_text = target.rpartition("-")
