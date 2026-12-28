@@ -2,14 +2,14 @@
 
 This changelog shows the current release only.
 Older releases are available as git tags on GitHub Releases.
-## [0.3.2] - 2026-12-12
+## [0.3.3] - 2026-12-28
+
+### Fixed
+
+- *(ci)* Remove unsupported uv-version input from setup-uv in release workflow (#46)
 
 ### Other
 
-- Fix agy OAuth wait to allow manual challenge resolution (#42)
+- Fix brave profile guard to report false when no lock or socket exists (#48)
 
-- Only capture localhost:51121 callbacks so a bare code= on
-  the accounts.google.com consent redirect cannot overwrite it
-- Continue polling past Google security challenges instead of
-  aborting, giving the user time to resolve them manually
-- Bail out with browser_closed if the browser closes mid-wait
+Return true on unexpected socket state errors so stale detection doesn't mask a running instance
